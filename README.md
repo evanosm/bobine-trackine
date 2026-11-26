@@ -124,7 +124,7 @@ un texte sélectionné puis le suivre).
    gh release download v1.0.1 --repo evanosm/bobine-trackine --pattern '*.bobine-ext'
    unzip genez.trackine-1.0.1.bobine-ext -d paquet
    cd ~/Documents/dev/genez-suite-web
-   node scripts/publish-extension.mjs /tmp/trackine-1.0.0/paquet
+   node scripts/publish-extension.mjs /tmp/trackine-1.0.1/paquet
    ```
 
 Le script refuse de republier une version existante. Par l'API (`bobine-plugin publish`), un programme natif n'est
