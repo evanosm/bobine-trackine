@@ -1,0 +1,65 @@
+{
+  "id": "genez.trackine",
+  "kind": "plugin",
+  "name": { "fr": "Trackine", "en": "Trackine" },
+  "description": {
+    "fr": "Suivi et stabilisation 2D. Stabilise un plan qui tremble, ou accroche un texte à ce qu'il recouvre dans la vidéo. Le résultat arrive en images clés ordinaires, proposées avant d'être appliquées et annulables.",
+    "en": "2D tracking and stabilization. Steadies a shaky shot, or pins a text to what it covers in the video. The result comes as ordinary keyframes, shown before they are applied and undoable."
+  },
+  "author": "Genez",
+  "version": "1.0.0",
+  "api": "1",
+  "engines": { "bobine": ">=0.3.4" },
+  "permissions": ["project:read", "project:write", "media:frames", "native:worker"],
+  "contributes": {
+    "commands": [
+      {
+        "id": "stabilize",
+        "title": { "fr": "Stabiliser le plan", "en": "Stabilize the shot" }
+      },
+      {
+        "id": "follow",
+        "title": {
+          "fr": "Accrocher le texte à ce qu'il recouvre",
+          "en": "Pin the text to what it covers"
+        }
+      }
+    ],
+    "menus": {
+      "plugins": ["stabilize", "follow"],
+      "clip": ["stabilize", "follow"]
+    },
+    "settings": [
+      {
+        "type": "number",
+        "id": "smoothing",
+        "label": { "fr": "Lissage (0 léger, 100 fort)", "en": "Smoothing (0 light, 100 strong)" },
+        "default": 50,
+        "min": 0,
+        "max": 100
+      },
+      {
+        "type": "toggle",
+        "id": "autocrop",
+        "label": {
+          "fr": "Recadrage automatique (cache les bords)",
+          "en": "Automatic crop (hides the edges)"
+        },
+        "default": true
+      },
+      {
+        "type": "toggle",
+        "id": "follow-scale",
+        "label": { "fr": "Suivre aussi l'échelle", "en": "Follow the scale too" },
+        "default": false
+      }
+    ]
+  },
+  "main": "dist/main.js",
+  "native": {
+    "darwin-arm64": "bin/trackine-worker-darwin-arm64",
+    "darwin-x64": "bin/trackine-worker-darwin-x64",
+    "linux-x64": "bin/trackine-worker-linux-x64",
+    "windows-x64": "bin/trackine-worker-windows-x64.exe"
+  }
+}
