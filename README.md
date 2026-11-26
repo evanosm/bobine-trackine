@@ -130,4 +130,4 @@ accepté que d'un compte admin (rôle admin, second facteur, session de moins de
 
 ## Licence
 
-Copyright (c) 2026 Genez. Tous droits réservés. Le code est visible, pas réutilisable (voir `LICENSE`).
+Licence MIT, copyright (c) 2026 Genez (voir `LICENSE`). Le moteur repris de Bobine est publié sous la même licence.

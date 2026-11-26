@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "Trackine, plugin de suivi et de stabilisation 2D pour Bobine.",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@12.21.0",
   "engines": {
