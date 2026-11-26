@@ -1,7 +1,14 @@
 // Logique de Trackine : tourne dans l'iframe isolée du plugin. Bobine décode les images
 // (`media.frames`), le programme natif calcule (`native.call`), le plugin propose des images clés
 // (`project.propose`) que l'utilisateur applique ou annule.
-import { activeSequence, BobineError, bobine, flicks, type Sequence } from "@bobine/plugin-sdk";
+import {
+  activeSequence,
+  BobineError,
+  bobine,
+  flicks,
+  LIMITS,
+  type Sequence,
+} from "@bobine/plugin-sdk";
 import {
   followCommands,
   regionUnderText,
@@ -19,13 +26,12 @@ import {
   seconds,
   videoClipAt,
 } from "./model";
-import { mediaFrames, nativeCall } from "./native";
 import { analysisFps, type StabilizeResult, stabilizeCommands } from "./stabilize";
 
 type Settings = { smoothing: number; autocrop: boolean; followScale: boolean };
 
 /** Délai d'un calcul natif : 10 minutes, le plafond de Bobine. */
-const NATIVE_TIMEOUT_S = 600;
+const NATIVE = { timeout: LIMITS.nativeMaxTimeout };
 
 async function settings(): Promise<Settings> {
   const s = await bobine.settings.get();
@@ -74,22 +80,21 @@ bobine.command("stabilize", async () => {
   const options = await settings();
 
   try {
-    const frames = await mediaFrames(bobine, {
+    const frames = await bobine.media.frames({
       clip: clip.id,
       width: 480,
       height: 480,
       format: "gray",
       fps: analysisFps(seconds(clip.duration)),
     });
-    const result = await nativeCall<StabilizeResult>(
-      bobine,
+    const result = await bobine.native.call<StabilizeResult>(
       "stabilize",
       {
         frames: frames.header,
         smoothing: options.smoothing / 100,
         max_zoom: options.autocrop ? 1.5 : 1,
       },
-      NATIVE_TIMEOUT_S,
+      NATIVE,
     );
     const commands = stabilizeCommands(clip, result, source, fitOf(sequence, source));
     if (commands.length === 0) return;
@@ -130,7 +135,7 @@ bobine.command("follow", async () => {
     seconds(video.duration),
   );
   try {
-    const frames = await mediaFrames(bobine, {
+    const frames = await bobine.media.frames({
       clip: video.id,
       from,
       to,
@@ -141,11 +146,10 @@ bobine.command("follow", async () => {
     });
     const box = textSize(text.clip.source.text, text.clip.source.style);
     const rect = regionUnderText(sequence, text.clip, box, video, source, frames);
-    const result = await nativeCall<TrackResult>(
-      bobine,
+    const result = await bobine.native.call<TrackResult>(
       "track_region",
       { frames: frames.header, rect, scale: options.followScale },
-      NATIVE_TIMEOUT_S,
+      NATIVE,
     );
     const { poses, stopped } = trustedPoses(result);
     if (poses.length < 2) return bobine.ui.notify("info", say("lostAtStart"));

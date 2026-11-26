@@ -1,7 +1,8 @@
 # Trackine
 
 Plugin de suivi et de stabilisation 2D pour [Bobine](https://genez.app/bobine), l'éditeur vidéo de Genez.
-Identifiant : `genez.trackine`.
+Identifiant : `genez.trackine`. Demande Bobine 0.4.0 ou plus récente (la première qui exécute un programme natif de
+plugin).
 
 ## Ce qu'il fait
 
@@ -71,8 +72,9 @@ refusé (`bad_path`). Il avance la progression ligne par ligne et s'arrête quan
 
 ## Développer
 
-Il faut Node 22.12 ou plus récent, pnpm et Rust (stable). Le SDK n'est pas encore sur npm : clone-le à côté de ce
-dépôt, la dépendance pointe vers `../bobine-plugin-sdk`.
+Il faut Node 22.12 ou plus récent, pnpm et Rust (stable). Le SDK (0.2.0 ou plus récent : `native.call`,
+`media.frames`) n'est pas encore sur npm : clone-le à côté de ce dépôt, la dépendance pointe vers
+`../bobine-plugin-sdk`. La CI le prend à un commit fixé dans `.github/workflows/`.
 
 ```sh
 git clone https://github.com/evanosm/bobine-plugin-sdk.git
@@ -118,9 +120,9 @@ un texte sélectionné puis le suivre).
    `.dev.vars`) ; `--dry-run` construit et signe sans rien envoyer :
 
    ```sh
-   mkdir -p /tmp/trackine-1.0.0 && cd /tmp/trackine-1.0.0
-   gh release download v1.0.0 --repo evanosm/bobine-trackine --pattern '*.bobine-ext'
-   unzip genez.trackine-1.0.0.bobine-ext -d paquet
+   mkdir -p /tmp/trackine-1.0.1 && cd /tmp/trackine-1.0.1
+   gh release download v1.0.1 --repo evanosm/bobine-trackine --pattern '*.bobine-ext'
+   unzip genez.trackine-1.0.1.bobine-ext -d paquet
    cd ~/Documents/dev/genez-suite-web
    node scripts/publish-extension.mjs /tmp/trackine-1.0.0/paquet
    ```

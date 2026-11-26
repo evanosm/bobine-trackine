@@ -7,9 +7,9 @@
     "en": "2D tracking and stabilization. Steadies a shaky shot, or pins a text to what it covers in the video. The result comes as ordinary keyframes, shown before they are applied and undoable."
   },
   "author": "Genez",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "api": "1",
-  "engines": { "bobine": ">=0.3.4" },
+  "engines": { "bobine": ">=0.4.0" },
   "permissions": ["project:read", "project:write", "media:frames", "native:worker"],
   "contributes": {
     "commands": [
