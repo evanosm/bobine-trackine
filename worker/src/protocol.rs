@@ -86,6 +86,16 @@ fn confidence_name(c: Confidence) -> &'static str {
     }
 }
 
+/// Réglages du suivi pour des images de cette taille : la marge de recherche (mouvement maximal
+/// entre deux images) vaut 15 % du plus grand côté, 48 px au moins (96 px pour 640 px de large).
+/// Une caméra à la main bouge vite à 15 images par seconde.
+pub fn region_params(width: usize, height: usize) -> RegionParams {
+    RegionParams {
+        search_margin: (0.15 * width.max(height) as f64).max(48.0),
+        ..RegionParams::default()
+    }
+}
+
 /// Suit la zone `rect` (pixels des images) posée sur la première image, jusqu'à la dernière ou
 /// jusqu'à ce que le suivi soit perdu : les images après la perte ne sont pas renvoyées.
 fn track_region(
@@ -115,8 +125,8 @@ fn track_region(
     let first = set
         .next_frame()?
         .ok_or_else(|| Failure::new("bad_header", "no frames"))?;
-    let mut tracker =
-        RegionTracker::new(&first, rect, mode, RegionParams::default()).map_err(|e| match e {
+    let mut tracker = RegionTracker::new(&first, rect, mode, region_params(set.width, set.height))
+        .map_err(|e| match e {
             RegionError::InvalidFrame => {
                 Failure::new("bad_region", "the region is outside the image or too small")
             }
@@ -487,6 +497,12 @@ mod tests {
             after < before / 50.0,
             "à-coups {after} (sans correction {before})"
         );
+    }
+
+    #[test]
+    fn the_search_margin_grows_with_the_frame_size() {
+        assert_eq!(region_params(640, 360).search_margin, 96.0);
+        assert_eq!(region_params(160, 120).search_margin, 48.0);
     }
 
     #[test]

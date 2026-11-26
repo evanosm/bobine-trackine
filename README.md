@@ -33,7 +33,8 @@ Limites connues :
 - La stabilisation corrige une similitude (déplacement, rotation, zoom), pas la perspective ni le rolling shutter.
   Une coupe dans le clip est traitée comme une image immobile.
 - Images analysées : 15 par seconde (moins au-delà de 200 s), réduites à 480 px pour la stabilisation et 640 px pour
-  le suivi. Un tremblement plus rapide que 7 Hz n'est pas entièrement corrigé.
+  le suivi. Un tremblement plus rapide que 7 Hz n'est pas entièrement corrigé. Le suivi d'un texte accepte un saut de 15 % de
+  l'image (96 px sur 640) entre deux images analysées ; au-delà, il s'arrête.
 - La taille du texte est estimée d'après sa police et son nombre de lettres (Bobine ne la donne pas aux plugins) :
   la zone suivie peut être un peu plus grande ou plus petite que le texte dessiné.
 - Une courbe d'accélération sur les images clés existantes de la vidéo n'est pas suivie (interpolation linéaire).
