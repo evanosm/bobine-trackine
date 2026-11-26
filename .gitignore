@@ -1,0 +1,5 @@
+node_modules/
+package/
+worker/target/
+*.bobine-ext
+.DS_Store
