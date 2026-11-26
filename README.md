@@ -1,0 +1,132 @@
+# Trackine
+
+Plugin de suivi et de stabilisation 2D pour [Bobine](https://genez.app/bobine), l'éditeur vidéo de Genez.
+Identifiant : `genez.trackine`.
+
+## Ce qu'il fait
+
+Deux commandes, dans le menu Plugins, la palette (Ctrl+K) et le clic droit sur un clip :
+
+- **Stabiliser le plan.** Prend le clip vidéo sélectionné (sinon celui sous la tête de lecture), mesure le
+  mouvement de la caméra d'une image à l'autre et propose des images clés de position, de rotation et d'échelle qui
+  annulent le tremblement. L'image est légèrement agrandie pour cacher les bords (150 % au plus).
+- **Accrocher le texte à ce qu'il recouvre.** Sélectionne un clip texte posé au-dessus d'une vidéo. Trackine suit
+  la zone de la vidéo cachée sous le texte au début du clip, sur toute la durée du texte, et propose des images clés
+  de position (et d'échelle si le réglage est actif). Quand la zone n'est plus reconnue, le suivi s'arrête là et
+  Trackine le dit, plutôt que d'inventer la suite.
+
+Dans les deux cas, Bobine montre la proposition sur la timeline : tu l'appliques ou tu l'annules. Une fois
+appliquée, c'est une étape de l'historique (« Trackine : Stabiliser le plan »), annulable, et les images clés sont
+ordinaires : visibles et modifiables comme les autres. L'animation existante de la position, de la rotation et de
+l'échelle du clip est remplacée.
+
+Réglages, dans « Mes extensions » :
+
+| Réglage                     | Défaut | Effet                                                                                                           |
+| --------------------------- | ------ | --------------------------------------------------------------------------------------------------------------- |
+| Lissage (0 léger, 100 fort) | 50     | Écart type du lissage de la trajectoire : de 0,17 s à 1,33 s. Plus fort = caméra plus calme, plus de recadrage. |
+| Recadrage automatique       | oui    | Agrandit l'image juste assez pour cacher les bords. Sans lui, des bords noirs peuvent apparaître.               |
+| Suivre aussi l'échelle      | non    | Le texte grandit et rapetisse avec la zone suivie.                                                              |
+
+Limites connues :
+
+- La stabilisation corrige une similitude (déplacement, rotation, zoom), pas la perspective ni le rolling shutter.
+  Une coupe dans le clip est traitée comme une image immobile.
+- Images analysées : 15 par seconde (moins au-delà de 200 s), réduites à 480 px pour la stabilisation et 640 px pour
+  le suivi. Un tremblement plus rapide que 7 Hz n'est pas entièrement corrigé.
+- La taille du texte est estimée d'après sa police et son nombre de lettres (Bobine ne la donne pas aux plugins) :
+  la zone suivie peut être un peu plus grande ou plus petite que le texte dessiné.
+- Une courbe d'accélération sur les images clés existantes de la vidéo n'est pas suivie (interpolation linéaire).
+
+## Comment c'est fait
+
+```
+bobine.json        manifeste (source de vérité : permissions, commandes, réglages, programmes natifs)
+src/               logique du plugin en TypeScript (SDK @bobine/plugin-sdk), tourne dans l'iframe isolée de Bobine
+test/              tests du plugin (vitest)
+worker/            programme natif en Rust : moteur de suivi et protocole 1 des programmes natifs de Bobine
+scripts/build.mjs  assemble le dossier du plugin dans package/ (hors git)
+```
+
+Le plugin demande les images à Bobine (`media.frames`, niveaux de gris), qui les décode et les écrit dans le dossier
+de travail du programme natif. Le plugin passe ensuite le nom du lot au programme natif (`native.call`), reçoit de
+la géométrie et pose les images clés par `project.propose`.
+
+Le moteur (`worker/src/`, sauf `frames.rs`, `protocol.rs` et `main.rs`) vient de `crates/tracking` de Bobine au tag
+`avant-refresh` : Lucas-Kanade pyramidal, RANSAC à graine fixe, lissage gaussien de la trajectoire. Il est pur
+(images en gris en entrée, géométrie en sortie), déterministe (mêmes images, même résultat) et ne dépend ni
+d'OpenCV ni d'une bibliothèque GPL : `nalgebra`, `rayon`, `serde`, `serde_json` (MIT ou Apache-2.0).
+
+Protocole du programme natif (`trackine-worker --bobine-worker 1`, une ligne JSON par message) :
+
+| Méthode        | Paramètres                                                                                                            | Réponse                                                                                                                                                 |
+| -------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ping`         | aucun                                                                                                                 | `"pong"`                                                                                                                                                |
+| `track_region` | `frames` (champ `header` renvoyé par `media.frames`), `rect: {x, y, w, h}` en pixels de ces images, `scale` (booléen) | `poses` : une pose par image suivie (`t`, `x`, `y` du centre, `scale`, `rotation` en radians, `confidence`), `lost`, `total`                            |
+| `stabilize`    | `frames`, `smoothing` (0 à 1), `max_zoom` (1 à 1,5)                                                                   | `corrections` : par image, `p' = scale · R(rotation) · p + (dx, dy)`, origine au centre de l'image ; `zoom`, `needed_zoom`, `zoom_capped`, `unreliable` |
+
+Le programme ne lit que les fichiers du dossier `BOBINE_WORK_DIR` : un chemin absolu ou qui contient `..` est
+refusé (`bad_path`). Il avance la progression ligne par ligne et s'arrête quand stdin se ferme.
+
+## Développer
+
+Il faut Node 22.12 ou plus récent, pnpm et Rust (stable). Le SDK n'est pas encore sur npm : clone-le à côté de ce
+dépôt, la dépendance pointe vers `../bobine-plugin-sdk`.
+
+```sh
+git clone https://github.com/evanosm/bobine-plugin-sdk.git
+(cd bobine-plugin-sdk && pnpm install && pnpm build)
+git clone https://github.com/evanosm/bobine-trackine.git
+cd bobine-trackine
+pnpm install
+pnpm build      # logique JS + programme natif de ta machine dans package/
+pnpm check      # règles de Bobine sur package/ (bobine-plugin check)
+pnpm test       # tests du plugin
+(cd worker && cargo test)
+```
+
+`package/bobine.json` ne déclare que les programmes natifs présents : un dossier de développement n'a que celui de
+ta machine. `pnpm build:js` reconstruit seulement la logique.
+
+### Essayer dans Bobine
+
+1. Dans Bobine, menu **Plugins > Charger une extension en développement…**, puis choisis le dossier `package/`
+   (pas la racine du dépôt).
+2. Pose une vidéo sur la timeline, sélectionne-la, puis lance **Stabiliser le plan** depuis le menu Plugins.
+3. Pour le suivi, ajoute un texte au-dessus de la vidéo, sélectionne-le, puis lance **Accrocher le texte à ce qu'il
+   recouvre**.
+
+Après `pnpm build`, désactive puis réactive le plugin dans « Mes extensions » : le programme natif est relancé au
+prochain appel. Son stderr arrive dans le journal de Bobine.
+
+Sans clic, depuis le dépôt de Bobine (dossier de configuration isolé, voir `docs/agent/captures.md` là-bas) : écrire
+`<EDITOR_CONFIG_DIR>/data/extensions/extensions.json` avec une source `{"type": "dev", "path": ".../package"}`, puis
+lancer `pnpm tauri dev` avec `VITE_CAPTURE_MEDIA=<vidéo>` et
+`VITE_CAPTURE_OPEN=run:plugin.genez.trackine.stabilize` (ou `textanim,run:plugin.genez.trackine.follow` pour poser
+un texte sélectionné puis le suivre).
+
+## Publier une version
+
+1. Monte la version dans `bobine.json` (et `package.json`), commite.
+2. Pousse un tag `v<version>` (par exemple `git tag v1.0.1 && git push origin v1.0.1`). La CI `release.yml` compile le
+   programme natif pour macOS arm64 et x64, Linux x64 et Windows x64, assemble un seul paquet
+   `genez.trackine-<version>.bobine-ext` qui les contient tous, le vérifie avec `bobine-plugin check` et le joint à
+   la GitHub Release du tag.
+3. Télécharge le paquet de la release et décompresse-le dans un dossier, puis publie-le sur la marketplace depuis le
+   poste admin de `genez-suite-web` (clé de signature dans `~/.genez/extensions-signing/`, clés Supabase dans
+   `.dev.vars`) ; `--dry-run` construit et signe sans rien envoyer :
+
+   ```sh
+   mkdir -p /tmp/trackine-1.0.0 && cd /tmp/trackine-1.0.0
+   gh release download v1.0.0 --repo evanosm/bobine-trackine --pattern '*.bobine-ext'
+   unzip genez.trackine-1.0.0.bobine-ext -d paquet
+   cd ~/Documents/dev/genez-suite-web
+   node scripts/publish-extension.mjs /tmp/trackine-1.0.0/paquet
+   ```
+
+Le script refuse de republier une version existante. Par l'API (`bobine-plugin publish`), un programme natif n'est
+accepté que d'un compte admin (rôle admin, second facteur, session de moins de 12 h). Un dossier issu de `pnpm build` n'a que le programme de ta machine : publie toujours le paquet de la CI.
+
+## Licence
+
+Copyright (c) 2026 Genez. Tous droits réservés. Le code est visible, pas réutilisable (voir `LICENSE`).

@@ -1,0 +1,71 @@
+# Tests du programme natif (macOS, Linux, Windows) et du plugin, à chaque push sur main et PR.
+# Le SDK n'est pas encore sur npm : il est pris dans son dépôt public, à un commit fixé, à côté
+# de ce dépôt (même disposition qu'en local : ../bobine-plugin-sdk).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  worker:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          rustup default stable
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+
+  plugin:
+    runs-on: ubuntu-latest
+    env:
+      SDK_COMMIT: 4b6b172a423156be0050016695004b85518257e1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: trackine
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: evanosm/bobine-plugin-sdk
+          ref: 4b6b172a423156be0050016695004b85518257e1
+          path: bobine-plugin-sdk
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: trackine/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - name: SDK
+        working-directory: bobine-plugin-sdk
+        run: |
+          test "$(git rev-parse HEAD)" = "$SDK_COMMIT"
+          pnpm install --frozen-lockfile
+          pnpm build
+      - name: Plugin
+        working-directory: trackine
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm lint
+          pnpm typecheck
+          pnpm test
+      - name: Dossier du plugin vérifié (programme natif Linux)
+        working-directory: trackine
+        run: |
+          pnpm build
+          pnpm check
