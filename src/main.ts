@@ -22,6 +22,7 @@ import {
 } from "./follow";
 import { formatNumber, say, type TextKey } from "./i18n";
 import { fileName, fitOf, fpsOf, seconds } from "./model";
+import { createNull } from "./nullObject";
 import {
   type Action,
   asPanelMessage,
@@ -33,7 +34,7 @@ import {
 } from "./options";
 import { analysisFps, type StabilizeResult, stabilizeTrajectory } from "./stabilize";
 import { commandTarget, panelTarget, type Target } from "./target";
-import { applyToClip } from "./trajectory";
+import { applyToClip, type NullRequest, nullRequest } from "./trajectory";
 
 /** Délai d'un calcul natif : 10 minutes, le plafond de Bobine. */
 const NATIVE = { timeout: LIMITS.nativeMaxTimeout };
@@ -44,7 +45,14 @@ const NATIVE = { timeout: LIMITS.nativeMaxTimeout };
 const MAX_FRAMES: Record<Action, number> = { stabilize: 3000, follow: 2000 };
 
 /** Ce qu'un calcul propose : une étape d'historique, et les messages avant et après. */
-type Proposal = { label: string; commands: PluginCommand[]; done: string; before?: string };
+type Proposal = {
+  label: string;
+  commands: PluginCommand[];
+  /** Sortie « Objet nul » : créée par Bobine à la place des commandes. */
+  nullRequest?: NullRequest;
+  done: string;
+  before?: string;
+};
 
 /** Le calcul a été annulé entre deux étapes (pas d'erreur à montrer). */
 class Cancelled extends Error {}
@@ -94,6 +102,7 @@ async function cancel(): Promise<void> {
 /** Codes d'erreur connus (Bobine ou programme natif) → message clair ; les autres sont nommés. */
 const KNOWN: Record<string, TextKey> = {
   not_ready: "notReady",
+  unknown_method: "nullNeedsUpdate",
   busy: "busy",
   decode_failed: "decodeFailed",
   too_uniform: "tooUniform",
@@ -178,15 +187,28 @@ async function follow(
     return null;
   }
   const path = trackedPath(sequence, text, video, source, result, poses);
-  // Sortie « Le texte » : il reçoit lui-même la trajectoire. Une sortie « Objet nul » poserait
-  // `path` sur un nul et y lierait le texte (API de Bobine à venir).
-  const commands = applyToClip(text.id, pinTrajectory(text, path, followOf(options)));
   const last = poses[poses.length - 1];
   const before =
     stopped && last ? say("followStopped", { at: formatNumber(last.t - from) }) : undefined;
   const hidden = (result.gaps ?? []).length > 0;
   const done = stopped ? "" : hidden ? say("followedHidden") : say("followed");
-  return { label: say("followLabel"), commands, done, before };
+  const label = say("followLabel");
+  if (options.output === "null") {
+    // Sortie « Objet nul » : le nul porte la trajectoire du point suivi (rotation et taille si
+    // on les suit), le texte lui est lié et garde son image à son début.
+    const follow = followOf(options);
+    const carried = {
+      position: path.position,
+      ...(follow.rotation ? { rotation: path.rotation } : {}),
+      ...(follow.scale ? { scale: path.scale } : {}),
+    };
+    const request = nullRequest(label, carried, text.timeline_start, text.duration, [text.id]);
+    if (!request) return null;
+    return { label, commands: [], nullRequest: request, done: done && say("nulled"), before };
+  }
+  // Sortie « Le texte » : il reçoit lui-même la trajectoire.
+  const commands = applyToClip(text.id, pinTrajectory(text, path, followOf(options)));
+  return { label, commands, done, before };
 }
 
 // ── Lancer ───────────────────────────────────────────────────────────────────────────────────
@@ -218,13 +240,12 @@ async function run(target: Target, options: Options, sequence: Sequence): Promis
         : await follow(target, options, sequence);
     // Le calcul est fini : un autre peut partir pendant que la proposition attend une réponse.
     setBusy(false);
-    if (!proposal || proposal.commands.length === 0) return;
+    if (!proposal || (proposal.commands.length === 0 && !proposal.nullRequest)) return;
     // Dit tout de suite où le suivi s'arrête : la proposition attend la réponse de l'utilisateur.
     if (proposal.before) await bobine.ui.notify("info", proposal.before);
-    const { applied } = await bobine.project.propose({
-      label: proposal.label,
-      commands: proposal.commands,
-    });
+    const { applied } = proposal.nullRequest
+      ? await createNull(bobine, proposal.nullRequest)
+      : await bobine.project.propose({ label: proposal.label, commands: proposal.commands });
     if (applied && proposal.done) await bobine.ui.notify("ok", proposal.done);
   } catch (error) {
     // Annulé : le programme natif a été arrêté (`stopped`) ou le calcul s'est arrêté à une étape.

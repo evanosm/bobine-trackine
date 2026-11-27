@@ -4,6 +4,7 @@ import {
   type Job,
   type Options,
   optionsFrom,
+  outputsFor,
   PRESETS,
   presetOf,
   remaining,
@@ -62,8 +63,8 @@ describe("réglages d'un calcul", () => {
     expect(asPanelMessage({ type: "run", clip: "c1", options: { ...BASE, smoothing: 500 } })).toBe(
       null,
     );
-    // Sortie « objet nul » refusée tant que Bobine ne sait pas en créer.
-    expect(asPanelMessage({ type: "run", clip: "c1", options: { ...BASE, output: "null" } })).toBe(
+    // Une sortie inconnue est refusée.
+    expect(asPanelMessage({ type: "run", clip: "c1", options: { ...BASE, output: "nul" } })).toBe(
       null,
     );
     expect(asPanelMessage({ type: "cancel" })).toEqual({ type: "cancel" });
@@ -87,5 +88,16 @@ describe("réglages d'un calcul", () => {
     expect(remaining(job, 10_000)).toBe(30);
     expect(remaining({ ...job, progress: 0.01 }, 10_000)).toBe(null);
     expect(remaining({ ...job, progress: null }, 10_000)).toBe(null);
+  });
+});
+
+describe("sortie d'un suivi", () => {
+  it("propose l'objet nul seulement si Bobine sait en créer", () => {
+    expect(outputsFor(false)).toEqual(["clip"]);
+    expect(outputsFor(true)).toEqual(["clip", "null"]);
+    expect(optionsFrom({ "follow-null": true }).output).toBe("null");
+    expect(
+      asPanelMessage({ type: "run", clip: "c1", options: { ...BASE, output: "null" } }),
+    ).not.toBe(null);
   });
 });

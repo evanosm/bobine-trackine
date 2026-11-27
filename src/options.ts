@@ -6,11 +6,16 @@ import type { Follow } from "./follow";
 export type Action = "stabilize" | "follow";
 
 /**
- * Où va le résultat d'un suivi : les images clés du texte lui-même, ou (plus tard) un objet nul
- * animé auquel le texte est lié. Seules les sorties que Bobine sait faire sont proposées.
+ * Où va le résultat d'un suivi : les images clés du texte lui-même, ou un objet nul animé
+ * auquel le texte est lié (Bobine 0.5 et plus : `outputsFor`).
  */
 export type Output = "clip" | "null";
-export const OUTPUTS: Output[] = ["clip"];
+export const OUTPUTS: Output[] = ["clip", "null"];
+
+/** Sorties proposées : l'objet nul seulement si Bobine sait en créer. */
+export function outputsFor(canCreateNull: boolean): Output[] {
+  return canCreateNull ? OUTPUTS : ["clip"];
+}
 
 export type Options = {
   /** Stabiliser : caméra fluide (le mouvement voulu reste) ou fixe (comme sur un pied). */
@@ -42,7 +47,7 @@ export function optionsFrom(settings: Record<string, unknown>): Options {
     maxCrop: number(settings["max-crop"], MAX_CROP, MIN_CROP, MAX_CROP),
     scale: flag(settings["follow-scale"], false),
     rotation: flag(settings["follow-rotation"], false),
-    output: "clip",
+    output: flag(settings["follow-null"], false) ? "null" : "clip",
   };
 }
 

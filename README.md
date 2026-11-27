@@ -17,7 +17,8 @@ bibliothèque :
   cachée sous le texte au début du clip, sur toute la durée du texte, et propose des images clés de position (et de
   taille, de rotation si on le demande). Si quelque chose passe devant la zone, elle suit la caméra le temps d'être
   retrouvée (2 s au plus). Quand elle n'est plus reconnue, le suivi s'arrête là et Trackine le dit, plutôt que
-  d'inventer la suite.
+  d'inventer la suite. Avec Bobine 0.5 ou plus, le résultat peut aussi être un **objet nul** animé auquel le texte
+  est lié (sortie « Objet nul ») : on y lie ensuite d'autres clips dans l'Inspector.
 
 Dans les deux cas, Bobine montre la proposition sur la timeline : tu l'appliques ou tu l'annules. Une fois
 appliquée, c'est une étape de l'historique (« Trackine : Stabiliser le plan »), annulable, et les images clés sont
@@ -40,6 +41,7 @@ Réglages des commandes, dans « Mes extensions » :
 | Stabiliser : recadrage max (%) | 150    | Agrandissement maximal ; au-delà, des bords restent visibles.                                     |
 | Accrocher : suivre la taille   | non    | Le texte grandit et rapetisse avec la zone suivie.                                                |
 | Accrocher : suivre la rotation | non    | Le texte tourne avec la zone suivie.                                                              |
+| Accrocher : créer un objet nul | non    | Bobine 0.5 ou plus : un nul porte la trajectoire, le texte lui est lié.                           |
 
 Limites connues :
 
@@ -71,8 +73,8 @@ scripts/quality/   plans de test à vérité terrain (FFmpeg) ; mesure : worker/
 Le plugin demande les images à Bobine (`media.frames`, niveaux de gris), qui les décode et les écrit dans le dossier
 de travail du programme natif. Le plugin passe ensuite le nom du lot au programme natif (`native.call`), reçoit de
 la géométrie, en fait une trajectoire (`src/trajectory.ts` : position, rotation, échelle au fil du temps) et la pose
-en images clés par `project.propose`. La trajectoire est séparée de la façon de l'appliquer : elle pourra animer un
-objet nul auquel on lie d'autres clips quand Bobine en aura.
+en images clés par `project.propose`, ou sur un objet nul par `project.null.create` (Bobine 0.5 ; pas encore dans le SDK,
+typé dans `src/nullObject.ts`). Le panneau ne propose l'objet nul que si Bobine sait en créer (sonde sans effet).
 
 Le moteur (`worker/src/`, sauf `frames.rs`, `protocol.rs` et `main.rs`) vient de `crates/tracking` de Bobine au tag
 `avant-refresh` : Lucas-Kanade pyramidal, RANSAC à graine fixe, lissage gaussien de la trajectoire. Il est pur

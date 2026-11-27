@@ -67,13 +67,12 @@ export type Track = {
 };
 
 /**
- * Une transaction lisible : l'animation existante de chaque propriété touchée est effacée
- * (`ClearAnimation`), puis toutes les images clés sont collées en une seule commande
- * (`PasteKeyframes`), en interpolation linéaire. Tout reste visible et modifiable ensuite.
+ * Images clés linéaires des pistes non vides, aux instants relatifs à la première (`start`) :
+ * la forme de `PasteKeyframes` et de `project.null.create`. `null` si toutes sont vides.
  */
-export function keyframeCommands(clip: string, tracks: Track[]): PluginCommand[] {
+export function copiedKeys(tracks: Track[]): { start: number; keys: CopiedKeyframe[] } | null {
   const used = tracks.filter((t) => t.samples.length > 0);
-  if (used.length === 0) return [];
+  if (used.length === 0) return null;
   const start = Math.min(...used.map((t) => t.samples[0]?.time ?? 0));
   const keys: CopiedKeyframe[] = [];
   for (const track of used) {
@@ -86,6 +85,19 @@ export function keyframeCommands(clip: string, tracks: Track[]): PluginCommand[]
       });
     }
   }
+  return { start, keys };
+}
+
+/**
+ * Une transaction lisible : l'animation existante de chaque propriété touchée est effacée
+ * (`ClearAnimation`), puis toutes les images clés sont collées en une seule commande
+ * (`PasteKeyframes`), en interpolation linéaire. Tout reste visible et modifiable ensuite.
+ */
+export function keyframeCommands(clip: string, tracks: Track[]): PluginCommand[] {
+  const used = tracks.filter((t) => t.samples.length > 0);
+  const copied = copiedKeys(used);
+  if (!copied) return [];
+  const { start, keys } = copied;
   return [
     ...used.map((t): PluginCommand => ({ type: "ClearAnimation", clip, prop: t.prop, at: start })),
     { type: "PasteKeyframes", clip, at: start, keys },

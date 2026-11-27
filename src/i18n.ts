@@ -47,6 +47,14 @@ const TEXTS = {
     fr: "Texte accroché. Là où la zone était cachée, il suit la caméra.",
     en: "Text pinned. Where the area was hidden, it follows the camera.",
   },
+  nulled: {
+    fr: "Objet nul créé, le texte le suit. Lie-lui d'autres clips dans l'Inspector.",
+    en: "Null object created, the text follows it. Link more clips to it in the Inspector.",
+  },
+  nullNeedsUpdate: {
+    fr: "Pour créer un objet nul, mets Bobine à jour (0.5 ou plus).",
+    en: "To create a null object, update Bobine (0.5 or later).",
+  },
   followStopped: {
     fr: "Suivi arrêté à {at} s : la zone n'est plus reconnue.",
     en: "Tracking stopped at {at} s: the area is no longer recognised.",

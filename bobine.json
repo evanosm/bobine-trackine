@@ -67,6 +67,15 @@
         "id": "follow-rotation",
         "label": { "fr": "Accrocher : suivre la rotation", "en": "Pin: follow the rotation" },
         "default": false
+      },
+      {
+        "type": "toggle",
+        "id": "follow-null",
+        "label": {
+          "fr": "Accrocher : créer un objet nul (Bobine 0.5)",
+          "en": "Pin: create a null object (Bobine 0.5)"
+        },
+        "default": false
       }
     ],
     "panels": [

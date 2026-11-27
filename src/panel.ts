@@ -13,6 +13,7 @@ import {
 import { regionUnderText, textSize } from "./follow";
 import { formatDuration, formatNumber, LANG, say, type TextKey } from "./i18n";
 import { fileName, fpsOf, mediaTimeAt, seconds } from "./model";
+import { canCreateNull } from "./nullObject";
 import {
   type Action,
   asPanelMessage,
@@ -20,8 +21,9 @@ import {
   MAX_CROP,
   MIN_CROP,
   type Options,
-  OUTPUTS,
+  type Output,
   optionsFrom,
+  outputsFor,
   PRESETS,
   type PresetId,
   presetOf,
@@ -91,10 +93,17 @@ fillSelect(cameraEl, [
   ["smooth", say("cameraSmooth")],
   ["locked", say("cameraLocked")],
 ]);
-fillSelect(
-  outputEl,
-  OUTPUTS.map((o) => [o, say(o === "clip" ? "outputClip" : "outputNull")]),
-);
+/** Sorties d'un suivi que cette version de Bobine sait faire (l'objet nul dès la 0.5). */
+let outputs: Output[] = outputsFor(false);
+
+function setOutputs(next: Output[]): void {
+  outputs = next;
+  fillSelect(
+    outputEl,
+    outputs.map((o) => [o, say(o === "clip" ? "outputClip" : "outputNull")]),
+  );
+}
+setOutputs(outputs);
 
 // ── État ─────────────────────────────────────────────────────────────────────────────────────
 let project: Project | null = null;
@@ -235,7 +244,7 @@ function draw(): void {
   // recadrage, la sortie tant qu'il n'y en a qu'une.
   $("smoothing-row").hidden = o.camera === "locked";
   $("max-crop-row").hidden = !o.crop;
-  $("output-row").hidden = OUTPUTS.length < 2;
+  $("output-row").hidden = outputs.length < 2;
   runEl.textContent = say(action === "stabilize" ? "runStabilize" : "runFollow");
   runEl.disabled = busy;
 }
@@ -254,7 +263,7 @@ cameraEl.addEventListener("change", () => {
   change({ ...options, camera: cameraEl.value === "locked" ? "locked" : "smooth" });
 });
 outputEl.addEventListener("change", () => {
-  const output = OUTPUTS.find((o) => o === outputEl.value);
+  const output = outputs.find((o) => o === outputEl.value);
   if (output) change({ ...options, output });
 });
 cropEl.addEventListener("change", () => change({ ...options, crop: cropEl.checked }));
@@ -352,6 +361,8 @@ bobine.on("message", (data) => {
 async function init(): Promise<void> {
   applyTheme(await bobine.theme.get());
   options = optionsFrom(await bobine.settings.get());
+  setOutputs(outputsFor(await canCreateNull(bobine)));
+  if (!outputs.includes(options.output)) options = { ...options, output: "clip" };
   [project, selection] = await Promise.all([bobine.project.get(), bobine.selection.get()]);
   update();
   // La logique répond par son état (un calcul en cours ?).
