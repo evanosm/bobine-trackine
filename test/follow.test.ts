@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   followCommands,
   type Pose,
+  pinTrajectory,
   regionUnderText,
   type TrackResult,
   textSize,
+  trackedPath,
   trustedPoses,
 } from "../src/follow";
 import { SECOND, STYLE, sequence, textClip, videoClip } from "./fixtures";
@@ -63,7 +65,10 @@ describe("accrocher le texte", () => {
       { kind: "video", clips: [video] },
     ]);
     const poses = [pose(1, 100, 100), pose(1.5, 110, 95), pose(2, 100, 120)];
-    const commands = followCommands(seq, text, video, SOURCE, track(poses), poses, false);
+    const commands = followCommands(seq, text, video, SOURCE, track(poses), poses, {
+      scale: false,
+      rotation: false,
+    });
     expect(commands.map((c) => c.type)).toEqual(["ClearAnimation", "PasteKeyframes"]);
     const keys = keysOf(commands);
     expect(keys.map((k) => k.offset)).toEqual([0, SECOND / 2, SECOND]);
@@ -81,7 +86,12 @@ describe("accrocher le texte", () => {
       { kind: "video", clips: [video] },
     ]);
     const poses = [pose(0, 100, 100), { ...pose(1, 100, 100), scale: 1.5 }];
-    const keys = keysOf(followCommands(seq, text, video, SOURCE, track(poses), poses, true));
+    const keys = keysOf(
+      followCommands(seq, text, video, SOURCE, track(poses), poses, {
+        scale: true,
+        rotation: false,
+      }),
+    );
     expect(keys.filter((k) => k.prop === "scale").map((k) => k.value)).toEqual([1, 1.5]);
   });
 
@@ -103,5 +113,62 @@ describe("accrocher le texte", () => {
     const poses = [pose(0, 1, 1), pose(1, 1, 1, "doubtful"), pose(2, 1, 1)];
     expect(trustedPoses(track(poses)).stopped).toBe(false);
     expect(trustedPoses(track(poses, 10, true))).toEqual({ poses, stopped: true });
+  });
+
+  it("garde les poses d'une zone cachée puis retrouvée : ce ne sont pas des doutes", () => {
+    const poses = [
+      pose(0, 1, 1),
+      pose(1, 2, 1, "hidden"),
+      pose(2, 3, 1, "hidden"),
+      pose(3, 4, 1, "hidden"),
+      pose(4, 5, 1),
+    ];
+    expect(trustedPoses(track(poses))).toEqual({ poses, stopped: false });
+  });
+
+  it("donne la trajectoire du point suivi en pixels de séquence, prête pour un objet nul", () => {
+    const text = textClip("titre", "Salut", SECOND, 2 * SECOND);
+    const video = videoClip("v1");
+    const seq = sequence([
+      { kind: "video", clips: [text] },
+      { kind: "video", clips: [video] },
+    ]);
+    const poses = [pose(1, 320, 180), { ...pose(2, 330, 180), scale: 2, rotation: Math.PI / 2 }];
+    const path = trackedPath(seq, text, video, SOURCE, track(poses), poses);
+    expect(path.position.map((s) => s.time)).toEqual([0, SECOND]);
+    // Centre de l'image analysée = centre de la séquence ; 10 px d'image = 30 px de séquence.
+    expect(path.position[0]?.value).toEqual({ x: 0, y: 0 });
+    expect(path.position[1]?.value).toEqual({ x: 30, y: 0 });
+    expect(path.rotation?.map((s) => s.value)).toEqual([0, 90]);
+    expect(path.scale?.map((s) => s.value)).toEqual([1, 2]);
+  });
+
+  it("fait tourner et grandir le texte avec la zone en gardant son écart au point suivi", () => {
+    const text = textClip("titre", "Salut") as Clip;
+    text.props.transform.position = { type: "static", value: { x: 100, y: 0 } };
+    const path = {
+      position: [
+        { time: 0, value: { x: 0, y: 0 } },
+        { time: SECOND, value: { x: 10, y: 0 } },
+      ],
+      rotation: [
+        { time: 0, value: 0 },
+        { time: SECOND, value: 90 },
+      ],
+      scale: [
+        { time: 0, value: 1 },
+        { time: SECOND, value: 2 },
+      ],
+    };
+    const pinned = pinTrajectory(text, path, { scale: true, rotation: true });
+    // Écart (100, 0) tourné de 90° dans le sens horaire (y vers le bas) et doublé : (0, 200).
+    expect(pinned.position[1]?.value.x).toBeCloseTo(10, 9);
+    expect(pinned.position[1]?.value.y).toBeCloseTo(200, 9);
+    expect(pinned.rotation?.[1]?.value).toBe(90);
+    expect(pinned.scale?.[1]?.value).toBe(2);
+    const still = pinTrajectory(text, path, { scale: false, rotation: false });
+    expect(still.position[1]?.value).toEqual({ x: 110, y: 0 });
+    expect(still.rotation).toBeUndefined();
+    expect(still.scale).toBeUndefined();
   });
 });

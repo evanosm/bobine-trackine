@@ -28,10 +28,12 @@ function valueAt(keys: CopiedKeyframe[], prop: string, offset: number) {
 }
 
 describe("stabiliser le plan", () => {
-  it("analyse à 15 images par seconde, moins pour un long clip", () => {
-    expect(analysisFps(4)).toBe(15);
-    expect(analysisFps(600)).toBe(5);
-    expect(analysisFps(100_000)).toBe(1);
+  it("analyse chaque image de la séquence (30 par seconde au plus), moins pour un long clip", () => {
+    expect(analysisFps(4, 25, 3000)).toBe(25);
+    expect(analysisFps(4, 29.97, 3000)).toBe(30);
+    expect(analysisFps(4, 60, 3000)).toBe(30);
+    expect(analysisFps(600, 30, 3000)).toBe(5);
+    expect(analysisFps(100_000, 30, 3000)).toBe(1);
   });
 
   it("efface position, rotation et échelle puis colle les images clés en une proposition", () => {

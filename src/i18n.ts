@@ -4,60 +4,121 @@ const french =
   typeof navigator !== "undefined" && navigator.language.toLowerCase().startsWith("fr");
 
 const TEXTS = {
+  // Pourquoi rien n'est possible (notifications des commandes, état vide du panneau).
+  panelEmpty: { fr: "Sélectionne un clip vidéo ou un texte", en: "Select a video clip or a text" },
   noVideo: {
-    fr: "Choisis d'abord un clip vidéo, ou place la tête de lecture sur un clip vidéo.",
-    en: "Select a video clip first, or put the playhead over a video clip.",
+    fr: "Sélectionne un clip vidéo ou place la tête de lecture dessus.",
+    en: "Select a video clip or put the playhead over one.",
   },
+  noText: { fr: "Sélectionne le texte à accrocher.", en: "Select the text to pin." },
   notReady: {
-    fr: "Ce média est encore en cours d'analyse : réessaie dans un instant.",
-    en: "This media is still being analysed: try again in a moment.",
+    fr: "Le média est encore en analyse, réessaie dans un instant.",
+    en: "The media is still being analysed, try again in a moment.",
   },
+  still: { fr: "Ce clip est une image fixe.", en: "This clip is a still image." },
+  noVideoBelow: {
+    fr: "Pose ce texte sur un clip vidéo.",
+    en: "Place this text over a video clip.",
+  },
+
+  // Stabiliser.
   stabilizeLabel: { fr: "Stabiliser le plan", en: "Stabilize the shot" },
-  stabilized: {
-    fr: "Plan stabilisé, recadrage {zoom} %.",
-    en: "Shot stabilized, {zoom} % crop.",
-  },
+  stabilized: { fr: "Plan stabilisé, recadrage {zoom} %.", en: "Shot stabilized, {zoom} % crop." },
   edgesLeft: {
-    fr: "Plan stabilisé ; des bords restent visibles (il faudrait {needed} %). Baisse le lissage pour les cacher.",
-    en: "Shot stabilized; some edges stay visible ({needed} % would be needed). Lower the smoothing to hide them.",
+    fr: "Plan stabilisé, des bords restent visibles : baisse le lissage ou monte le recadrage.",
+    en: "Shot stabilized, some edges show: lower the smoothing or raise the crop.",
   },
   noCrop: {
-    fr: "Plan stabilisé sans recadrage : des bords peuvent apparaître.",
-    en: "Shot stabilized without crop: edges may show.",
+    fr: "Plan stabilisé sans recadrage, des bords peuvent apparaître.",
+    en: "Shot stabilized without crop, edges may show.",
   },
   unreliable: {
-    fr: " {count} images sans mouvement mesurable (flou, coupe) ont été laissées telles quelles.",
-    en: " {count} frames without measurable motion (blur, cut) were left as they are.",
+    fr: " {count} images trop floues restent telles quelles.",
+    en: " {count} frames too blurry to measure stay as they are.",
   },
-  noText: {
-    fr: "Sélectionne d'abord le clip texte à accrocher, posé au-dessus d'une vidéo.",
-    en: "Select the text clip to pin first, placed above a video.",
-  },
-  noVideoBelow: {
-    fr: "Aucune vidéo sous ce texte au début du clip : pose-le au-dessus d'un clip vidéo.",
-    en: "No video under this text at the start of the clip: place it above a video clip.",
-  },
+
+  // Accrocher.
   followLabel: { fr: "Accrocher le texte", en: "Pin the text" },
-  tooUniform: {
-    fr: "La zone sous le texte est trop unie pour être suivie : place le texte sur un détail contrasté.",
-    en: "The area under the text is too plain to track: place the text over a contrasted detail.",
-  },
-  badRegion: {
-    fr: "Le texte ne recouvre pas assez l'image de la vidéo pour la suivre.",
-    en: "The text does not cover enough of the video picture to track it.",
-  },
   followed: {
     fr: "Texte accroché sur toute sa durée.",
     en: "Text pinned over its whole duration.",
   },
+  followedHidden: {
+    fr: "Texte accroché. Là où la zone était cachée, il suit la caméra.",
+    en: "Text pinned. Where the area was hidden, it follows the camera.",
+  },
   followStopped: {
-    fr: "Suivi arrêté à {at} s : la zone n'est plus reconnue. Texte accroché jusque-là, immobile ensuite.",
-    en: "Tracking stopped at {at} s: the area is no longer recognised. Text pinned until then, still afterwards.",
+    fr: "Suivi arrêté à {at} s : la zone n'est plus reconnue.",
+    en: "Tracking stopped at {at} s: the area is no longer recognised.",
   },
   lostAtStart: {
-    fr: "La zone sous le texte se perd dès les premières images : rien n'a été proposé.",
-    en: "The area under the text is lost from the first frames: nothing was proposed.",
+    fr: "La zone sous le texte se perd tout de suite, rien n'a été proposé.",
+    en: "The area under the text is lost right away, nothing was proposed.",
   },
+  tooUniform: {
+    fr: "La zone sous le texte est trop unie : pose-le sur un détail contrasté.",
+    en: "The area under the text is too plain: place it over a contrasted detail.",
+  },
+  badRegion: {
+    fr: "Le texte ne recouvre pas assez la vidéo.",
+    en: "The text does not cover enough of the video.",
+  },
+
+  // Calcul.
+  busy: {
+    fr: "Un calcul de Trackine est déjà en cours.",
+    en: "A Trackine job is already running.",
+  },
+  runCancelled: { fr: "Calcul annulé.", en: "Job cancelled." },
+  decodeFailed: {
+    fr: "Les images de ce clip sont illisibles.",
+    en: "The frames of this clip cannot be read.",
+  },
+  failed: { fr: "Le calcul a échoué ({code}).", en: "The job failed ({code})." },
+
+  // Panneau.
+  fieldPreset: { fr: "Préréglage", en: "Preset" },
+  presetLight: { fr: "Léger", en: "Light" },
+  presetMedium: { fr: "Moyen", en: "Medium" },
+  presetStrong: { fr: "Fort", en: "Strong" },
+  presetTripod: { fr: "Trépied", en: "Tripod" },
+  presetPosition: { fr: "Position", en: "Position" },
+  presetFull: { fr: "Complet", en: "Full" },
+  presetCustom: { fr: "Personnalisé", en: "Custom" },
+  fieldCamera: { fr: "Caméra", en: "Camera" },
+  cameraSmooth: { fr: "Fluide", en: "Smooth" },
+  cameraLocked: { fr: "Fixe", en: "Locked" },
+  tipCamera: {
+    fr: "Fixe : comme sur un pied, tout mouvement est annulé",
+    en: "Locked: like a tripod, all motion is removed",
+  },
+  fieldSmoothing: { fr: "Lissage", en: "Smoothing" },
+  tipSmoothing: {
+    fr: "Plus fort : caméra plus calme, image plus recadrée",
+    en: "Stronger: calmer camera, more crop",
+  },
+  fieldCrop: { fr: "Recadrer", en: "Crop" },
+  tipCrop: {
+    fr: "Agrandit juste assez pour cacher les bords",
+    en: "Zooms in just enough to hide the edges",
+  },
+  fieldMaxCrop: { fr: "Recadrage max", en: "Max crop" },
+  fieldFollow: { fr: "Suivre", en: "Follow" },
+  followScale: { fr: "Taille", en: "Size" },
+  followRotation: { fr: "Rotation", en: "Rotation" },
+  fieldOutput: { fr: "Sortie", en: "Output" },
+  outputClip: { fr: "Le texte", en: "The text" },
+  outputNull: { fr: "Objet nul", en: "Null object" },
+  runStabilize: { fr: "Stabiliser", en: "Stabilize" },
+  runFollow: { fr: "Accrocher le texte", en: "Pin the text" },
+  clipMeta: { fr: "{size} · {fps} im./s · {duration} s", en: "{size} · {fps} fps · {duration} s" },
+  textMeta: { fr: "Sur {name}", en: "Over {name}" },
+  jobTitle: { fr: "En cours", en: "Running" },
+  jobCancel: { fr: "Annuler", en: "Cancel" },
+  jobPreparing: { fr: "Lecture des images…", en: "Reading frames…" },
+  jobPercent: { fr: "{percent} %", en: "{percent} %" },
+  jobLeft: { fr: "{percent} % · encore {time}", en: "{percent} % · {time} left" },
+  jobCancelling: { fr: "Arrêt…", en: "Stopping…" },
 } as const;
 
 export type TextKey = keyof typeof TEXTS;
@@ -68,8 +129,21 @@ export function say(key: TextKey, values: Record<string, string | number> = {}):
   return text.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ""));
 }
 
-/** Nombre lisible (virgule décimale en français). */
+/** Nombre lisible (virgule décimale en français, décimales inutiles retirées). */
 export function formatNumber(value: number, digits = 1): string {
-  const text = value.toFixed(digits);
+  const text = String(Number(value.toFixed(digits)));
   return french ? text.replace(".", ",") : text;
 }
+
+/** Durée lisible : « 40 s », « 12 min », « 1 h 20 min ». */
+export function formatDuration(seconds: number): string {
+  if (seconds < 60) return `${Math.max(1, Math.round(seconds))} s`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m === 0 ? `${h} h` : `${h} h ${m} min`;
+}
+
+/** Langue des textes (attribut `lang` du panneau). */
+export const LANG = french ? "fr" : "en";

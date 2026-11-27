@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trackine</title>
+    <link rel="stylesheet" href="panel.css" />
+    <script src="panel.js" defer></script>
+  </head>
+  <body>
+    <main class="panel" id="panel" data-state="empty" data-action="stabilize">
+      <section class="job" id="job" aria-labelledby="job-title" hidden>
+        <div class="job-head">
+          <h2 class="job-title" id="job-title">En cours</h2>
+          <button class="ghost" id="job-cancel" type="button">Annuler</button>
+        </div>
+        <p class="job-name" id="job-name"></p>
+        <div
+          class="job-bar"
+          id="job-bar"
+          role="progressbar"
+          aria-labelledby="job-title"
+          aria-valuemin="0"
+          aria-valuemax="100"
+        >
+          <span class="job-fill" id="job-fill"></span>
+        </div>
+        <p class="job-status" id="job-status" aria-live="polite"></p>
+      </section>
+
+      <section class="clip" aria-live="polite">
+        <figure class="frame">
+          <canvas id="thumb" aria-hidden="true"></canvas>
+          <figcaption class="frame-note" id="note"></figcaption>
+        </figure>
+        <p class="clip-name" id="name"></p>
+        <p class="clip-meta" id="meta"></p>
+      </section>
+
+      <form class="form" id="form" novalidate>
+        <div class="row">
+          <label class="label" for="preset" id="preset-label">Préréglage</label>
+          <select class="select" id="preset"></select>
+        </div>
+
+        <fieldset class="group" data-action="stabilize">
+          <div class="row">
+            <label class="label" for="camera" id="camera-label">Caméra</label>
+            <select class="select" id="camera"></select>
+          </div>
+          <div class="row" id="smoothing-row">
+            <label class="label" for="smoothing" id="smoothing-label">Lissage</label>
+            <span class="input">
+              <input id="smoothing" type="number" min="0" max="100" step="5" inputmode="numeric" />
+            </span>
+          </div>
+          <div class="row">
+            <span class="label" id="crop-label">Recadrer</span>
+            <span class="switches">
+              <label class="switch">
+                <input id="crop" type="checkbox" aria-labelledby="crop-label" />
+              </label>
+            </span>
+          </div>
+          <div class="row" id="max-crop-row">
+            <label class="label" for="max-crop" id="max-crop-label">Recadrage max</label>
+            <span class="input">
+              <input id="max-crop" type="number" min="100" max="150" step="5" inputmode="numeric" />
+              <span class="unit">%</span>
+            </span>
+          </div>
+        </fieldset>
+
+        <fieldset class="group" data-action="follow">
+          <div class="row">
+            <span class="label" id="follow-label">Suivre</span>
+            <span class="switches">
+              <label class="switch">
+                <input id="scale" type="checkbox" />
+                <span class="switch-text" id="scale-label">Taille</span>
+              </label>
+              <label class="switch">
+                <input id="rotation" type="checkbox" />
+                <span class="switch-text" id="rotation-label">Rotation</span>
+              </label>
+            </span>
+          </div>
+          <div class="row" id="output-row">
+            <label class="label" for="output" id="output-label">Sortie</label>
+            <select class="select" id="output"></select>
+          </div>
+        </fieldset>
+      </form>
+
+      <footer class="run">
+        <button class="primary" id="run" type="button">Stabiliser</button>
+      </footer>
+    </main>
+  </body>
+</html>

@@ -157,3 +157,38 @@ export function fitOf(sequence: Sequence, size: { width: number; height: number 
 export function seconds(flicks: number): number {
   return flicks / FLICKS_PER_SECOND;
 }
+
+export type Media = { id: string; path: string; info: MediaInfo };
+
+/** Le média d'un clip et son analyse, ou `null` s'il n'est pas encore analysé. */
+export function mediaOf(project: Project, clip: Clip): Media | null {
+  if (clip.source.type !== "media") return null;
+  const id = clip.source.id;
+  const asset = project.media.find((m) => m.id === id) as
+    | { id: string; path?: string; info?: MediaInfo | null }
+    | undefined;
+  const info = asset?.info;
+  if (!asset || !info || info.width <= 0 || info.height <= 0) return null;
+  return { id, path: typeof asset.path === "string" ? asset.path : "", info };
+}
+
+export function fpsOf(rate: { num: number; den: number }): number {
+  return rate.den > 0 ? rate.num / rate.den : 0;
+}
+
+/**
+ * Instant du média (secondes) montré par `clip` à l'instant `at` de la timeline (secondes) ; le
+ * milieu du clip si `at` tombe en dehors.
+ */
+export function mediaTimeAt(clip: Clip, at: number): number {
+  const rate = clip.props.speed?.rate ?? 1;
+  const start = seconds(clip.timeline_start);
+  const length = seconds(clip.duration);
+  const local = at >= start && at < start + length ? at - start : length / 2;
+  return seconds(clip.source_in) + local * rate;
+}
+
+/** Nom du fichier d'un média, sans son dossier. */
+export function fileName(path: string): string {
+  return path.split(/[\\/]/).pop() ?? "";
+}

@@ -3,13 +3,14 @@
   "kind": "plugin",
   "name": { "fr": "Trackine", "en": "Trackine" },
   "description": {
-    "fr": "Suivi et stabilisation 2D. Stabilise un plan qui tremble, ou accroche un texte à ce qu'il recouvre dans la vidéo. Le résultat arrive en images clés ordinaires, proposées avant d'être appliquées et annulables.",
-    "en": "2D tracking and stabilization. Steadies a shaky shot, or pins a text to what it covers in the video. The result comes as ordinary keyframes, shown before they are applied and undoable."
+    "fr": "Stabilise un plan qui tremble, ou accroche un texte à ce qu'il recouvre dans la vidéo, même quand quelque chose passe devant. Le résultat arrive en images clés ordinaires, proposées avant d'être appliquées.",
+    "en": "Steadies a shaky shot, or pins a text to what it covers in the video, even when something passes in front. The result comes as ordinary keyframes, shown before they are applied."
   },
   "author": "Genez",
-  "version": "1.0.1",
+  "icon": "assets/icon.svg",
+  "version": "1.1.0",
   "api": "1",
-  "engines": { "bobine": ">=0.4.0" },
+  "engines": { "bobine": ">=0.4.2" },
   "permissions": ["project:read", "project:write", "media:frames", "native:worker"],
   "contributes": {
     "commands": [
@@ -19,10 +20,7 @@
       },
       {
         "id": "follow",
-        "title": {
-          "fr": "Accrocher le texte à ce qu'il recouvre",
-          "en": "Pin the text to what it covers"
-        }
+        "title": { "fr": "Accrocher le texte", "en": "Pin the text" }
       }
     ],
     "menus": {
@@ -33,25 +31,49 @@
       {
         "type": "number",
         "id": "smoothing",
-        "label": { "fr": "Lissage (0 léger, 100 fort)", "en": "Smoothing (0 light, 100 strong)" },
+        "label": { "fr": "Stabiliser : lissage", "en": "Stabilize: smoothing" },
         "default": 50,
         "min": 0,
         "max": 100
       },
       {
         "type": "toggle",
+        "id": "locked",
+        "label": { "fr": "Stabiliser : caméra fixe", "en": "Stabilize: locked camera" },
+        "default": false
+      },
+      {
+        "type": "toggle",
         "id": "autocrop",
-        "label": {
-          "fr": "Recadrage automatique (cache les bords)",
-          "en": "Automatic crop (hides the edges)"
-        },
+        "label": { "fr": "Stabiliser : recadrer", "en": "Stabilize: crop" },
         "default": true
+      },
+      {
+        "type": "number",
+        "id": "max-crop",
+        "label": { "fr": "Stabiliser : recadrage max (%)", "en": "Stabilize: max crop (%)" },
+        "default": 150,
+        "min": 100,
+        "max": 150
       },
       {
         "type": "toggle",
         "id": "follow-scale",
-        "label": { "fr": "Suivre aussi l'échelle", "en": "Follow the scale too" },
+        "label": { "fr": "Accrocher : suivre la taille", "en": "Pin: follow the size" },
         "default": false
+      },
+      {
+        "type": "toggle",
+        "id": "follow-rotation",
+        "label": { "fr": "Accrocher : suivre la rotation", "en": "Pin: follow the rotation" },
+        "default": false
+      }
+    ],
+    "panels": [
+      {
+        "id": "trackine",
+        "title": { "fr": "Trackine", "en": "Trackine" },
+        "where": "library"
       }
     ]
   },
@@ -61,5 +83,6 @@
     "darwin-x64": "bin/trackine-worker-darwin-x64",
     "linux-x64": "bin/trackine-worker-linux-x64",
     "windows-x64": "bin/trackine-worker-windows-x64.exe"
-  }
+  },
+  "ui": "dist/panel.html"
 }

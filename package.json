@@ -1,6 +1,6 @@
 {
   "name": "bobine-trackine",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
   "description": "Trackine, plugin de suivi et de stabilisation 2D pour Bobine.",
   "license": "MIT",

@@ -3,7 +3,7 @@
 # Crate autonome : la table `[workspace]` vide en fait sa propre racine.
 [package]
 name = "trackine-worker"
-version = "1.0.1"
+version = "1.1.0"
 edition = "2024"
 publish = false
 license = "MIT"

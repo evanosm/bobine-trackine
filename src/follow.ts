@@ -1,6 +1,7 @@
 // « Accrocher le texte à ce qu'il recouvre » (fonctions pures, testées) : la boîte du texte est
-// projetée sur la vidéo du dessous pour donner la zone à suivre, puis les poses suivies
-// deviennent des images clés de position (et d'échelle) du texte.
+// projetée sur la vidéo du dessous pour donner la zone à suivre ; les poses suivies donnent la
+// trajectoire du point suivi (`trackedPath`, ce que porterait un objet nul), puis celle du texte
+// qui garde sa place par rapport à lui (`pinTrajectory`).
 import {
   type Clip,
   flicks,
@@ -9,9 +10,9 @@ import {
   type TextStyle,
   type Vec2,
 } from "@bobine/plugin-sdk";
-import { keyframeCommands, type Sample, simplifyNumber, simplifyVec, TOLERANCE } from "./keyframes";
+import type { Sample } from "./keyframes";
 import { fitOf, motionAt, placement } from "./model";
-import { dedupe } from "./stabilize";
+import { applyToClip, type Trajectory } from "./trajectory";
 
 /**
  * Taille approchée d'un texte en pixels de séquence. Bobine la mesure en Rust (polices réelles),
@@ -70,14 +71,18 @@ export function regionUnderText(
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
 }
 
-/** Pose suivie (pixels des images analysées), `t` en secondes depuis le début du clip vidéo. */
+/**
+ * Pose suivie (pixels des images analysées), `t` en secondes depuis le début du clip vidéo.
+ * `hidden` : la zone était cachée (un passant, un objet devant) ; sa place est déduite du
+ * mouvement de la caméra puis recalée sur l'endroit où elle réapparaît.
+ */
 export type Pose = {
   t: number;
   x: number;
   y: number;
   scale: number;
   rotation: number;
-  confidence: "reliable" | "doubtful" | "lost";
+  confidence: "reliable" | "doubtful" | "hidden" | "lost";
 };
 
 export type TrackResult = {
@@ -86,6 +91,8 @@ export type TrackResult = {
   total: number;
   lost: boolean;
   poses: Pose[];
+  /** Moments où la zone était cachée (secondes depuis le début du clip vidéo). */
+  gaps?: { from: number; to: number }[];
 };
 
 /** Images douteuses de suite au-delà desquelles on s'arrête plutôt que d'inventer. */
@@ -98,7 +105,7 @@ export const MAX_DOUBTFUL_RUN = 3;
 export function trustedPoses(result: TrackResult): { poses: Pose[]; stopped: boolean } {
   let run = 0;
   for (const [i, pose] of result.poses.entries()) {
-    run = pose.confidence === "reliable" ? 0 : run + 1;
+    run = pose.confidence === "doubtful" || pose.confidence === "lost" ? run + 1 : 0;
     if (run >= MAX_DOUBTFUL_RUN) {
       return { poses: result.poses.slice(0, i - run + 1), stopped: true };
     }
@@ -107,10 +114,81 @@ export function trustedPoses(result: TrackResult): { poses: Pose[]; stopped: boo
 }
 
 /**
- * Images clés du texte : sa position de départ plus le déplacement du point suivi, ramené en
- * pixels de séquence à travers le placement de la vidéo à chaque instant. Avec `withScale`,
- * l'échelle du texte suit celle de la zone.
+ * Trajectoire du point suivi, en pixels de séquence (origine au centre), instants depuis le début
+ * du texte : position du point, rotation (degrés) et échelle depuis la première pose. La vidéo
+ * peut elle-même bouger : chaque pose passe par son placement à cet instant.
  */
+export function trackedPath(
+  sequence: Sequence,
+  text: Clip,
+  video: Clip,
+  source: { width: number; height: number },
+  result: TrackResult,
+  poses: Pose[],
+): Trajectory {
+  const first = poses[0];
+  if (!first) return { position: [] };
+  const fit = fitOf(sequence, source);
+  const toSource = source.width / result.width;
+  const offset = text.timeline_start - video.timeline_start;
+  const videoAt = (pose: Pose) => motionAt(video, flicks(pose.t));
+  const onSequence = (pose: Pose): Vec2 =>
+    placement(videoAt(pose), fit).toSequence({
+      x: pose.x * toSource - source.width / 2,
+      y: pose.y * toSource - source.height / 2,
+    });
+  const turn = (pose: Pose) => (pose.rotation * 180) / Math.PI + videoAt(pose).rotation;
+  const size = (pose: Pose) => pose.scale * videoAt(pose).scale;
+  const position: Sample<Vec2>[] = [];
+  const rotation: Sample<number>[] = [];
+  const scale: Sample<number>[] = [];
+  for (const pose of poses) {
+    const time = flicks(pose.t) - offset;
+    if (time < 0 || time > text.duration) continue;
+    position.push({ time, value: onSequence(pose) });
+    rotation.push({ time, value: turn(pose) - turn(first) });
+    scale.push({ time, value: size(pose) / (size(first) || 1) });
+  }
+  return { position, rotation, scale };
+}
+
+/** Ce que le texte suit en plus de la position. */
+export type Follow = { scale: boolean; rotation: boolean };
+
+/**
+ * Trajectoire du texte accroché au point suivi : il garde son écart au point, tourné et mis à
+ * l'échelle avec lui si on le demande ; sa rotation et son échelle de départ sont gardées.
+ */
+export function pinTrajectory(text: Clip, path: Trajectory, follow: Follow): Trajectory {
+  const start = path.position[0]?.value;
+  if (!start) return { position: [] };
+  const base = motionAt(text, 0);
+  const gap = { x: base.position.x - start.x, y: base.position.y - start.y };
+  const position: Sample<Vec2>[] = [];
+  const rotation: Sample<number>[] = [];
+  const scale: Sample<number>[] = [];
+  for (const [i, p] of path.position.entries()) {
+    const s = follow.scale ? (path.scale?.[i]?.value ?? 1) : 1;
+    const degrees = follow.rotation ? (path.rotation?.[i]?.value ?? 0) : 0;
+    const r = (degrees * Math.PI) / 180;
+    position.push({
+      time: p.time,
+      value: {
+        x: p.value.x + s * (Math.cos(r) * gap.x - Math.sin(r) * gap.y),
+        y: p.value.y + s * (Math.sin(r) * gap.x + Math.cos(r) * gap.y),
+      },
+    });
+    rotation.push({ time: p.time, value: base.rotation + degrees });
+    scale.push({ time: p.time, value: base.scale * s });
+  }
+  return {
+    position,
+    ...(follow.rotation ? { rotation } : {}),
+    ...(follow.scale ? { scale } : {}),
+  };
+}
+
+/** Commandes qui accrochent le texte (sa trajectoire posée sur lui-même). */
 export function followCommands(
   sequence: Sequence,
   text: Clip,
@@ -118,42 +196,8 @@ export function followCommands(
   source: { width: number; height: number },
   result: TrackResult,
   poses: Pose[],
-  withScale: boolean,
+  follow: Follow,
 ): PluginCommand[] {
-  const first = poses[0];
-  if (!first) return [];
-  const fit = fitOf(sequence, source);
-  const toSource = source.width / result.width;
-  const offset = text.timeline_start - video.timeline_start;
-  const onSequence = (pose: Pose): Vec2 => {
-    const place = placement(motionAt(video, flicks(pose.t)), fit);
-    return place.toSequence({
-      x: pose.x * toSource - source.width / 2,
-      y: pose.y * toSource - source.height / 2,
-    });
-  };
-  const videoScale = (pose: Pose) => motionAt(video, flicks(pose.t)).scale;
-  const origin = onSequence(first);
-  const base = motionAt(text, 0);
-  const position: Sample<Vec2>[] = [];
-  const scale: Sample<number>[] = [];
-  for (const pose of poses) {
-    const time = flicks(pose.t) - offset;
-    if (time < 0 || time > text.duration) continue;
-    const at = onSequence(pose);
-    position.push({
-      time,
-      value: { x: base.position.x + at.x - origin.x, y: base.position.y + at.y - origin.y },
-    });
-    scale.push({
-      time,
-      value: (base.scale * pose.scale * videoScale(pose)) / (videoScale(first) || 1),
-    });
-  }
-  return keyframeCommands(text.id, [
-    { prop: "position", samples: simplifyVec(dedupe(position), TOLERANCE.position) },
-    ...(withScale
-      ? [{ prop: "scale" as const, samples: simplifyNumber(dedupe(scale), TOLERANCE.scale) }]
-      : []),
-  ]);
+  const path = trackedPath(sequence, text, video, source, result, poses);
+  return applyToClip(text.id, pinTrajectory(text, path, follow));
 }

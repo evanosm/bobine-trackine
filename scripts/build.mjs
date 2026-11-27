@@ -5,7 +5,8 @@
 //   node scripts/build.mjs --release     exige les quatre programmes natifs (paquet publié)
 //
 // package/bobine.json est la copie du manifeste, dont `native` ne garde que les plateformes dont
-// le binaire est présent : un dossier de développement n'a que celui de sa machine.
+// le binaire est présent : un dossier de développement n'a que celui de sa machine. Le programme
+// natif est compilé dans $CARGO_TARGET_DIR (sinon worker/target), jamais dans package/.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -29,17 +30,24 @@ function currentPlatform() {
   return known[key] ?? null;
 }
 
-// 1. Logique : un script classique (Bobine le charge par un <script> simple, pas en module).
+// 1. Logique et panneau : des scripts classiques (Bobine les charge par un <script> simple, pas
+// en module), plus la page et la feuille de style du panneau.
 rmSync(join(out, "dist"), { recursive: true, force: true });
 mkdirSync(join(out, "dist"), { recursive: true });
 await build({
-  entryPoints: [join(root, "src/main.ts")],
+  entryPoints: [join(root, "src/main.ts"), join(root, "src/panel.ts")],
   bundle: true,
   format: "iife",
   target: "es2022",
-  outfile: join(out, "dist/main.js"),
+  outdir: join(out, "dist"),
   logLevel: "warning",
 });
+for (const file of ["panel.html", "panel.css"]) {
+  copyFileSync(join(root, "src", file), join(out, "dist", file));
+}
+// Icône du plugin (menus, onglet de la bibliothèque), citée par `icon` dans le manifeste.
+mkdirSync(join(out, "assets"), { recursive: true });
+copyFileSync(join(root, "assets/icon.svg"), join(out, "assets/icon.svg"));
 
 // 2. Programme natif de cette machine, compilé hors de package/ (un dossier target/ y
 // dépasserait les plafonds d'un paquet).
@@ -53,9 +61,10 @@ if (!args.has("--no-worker")) {
     ["build", "--release", "--locked", "--manifest-path", join(root, "worker/Cargo.toml")],
     { stdio: "inherit" },
   );
+  const targetDir = process.env.CARGO_TARGET_DIR ?? join(root, "worker/target");
   const exe = process.platform === "win32" ? "trackine-worker.exe" : "trackine-worker";
   mkdirSync(join(out, "bin"), { recursive: true });
-  copyFileSync(join(root, "worker/target/release", exe), join(out, target));
+  copyFileSync(join(targetDir, "release", exe), join(out, target));
 }
 
 // 3. Manifeste : seulement les plateformes dont le binaire est là.
