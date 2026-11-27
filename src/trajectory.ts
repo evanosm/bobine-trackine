@@ -2,7 +2,7 @@
 // position, rotation et échelle au fil du temps, séparé de la façon de l'appliquer : les images
 // clés du clip lui-même (`applyToClip`) ou un objet nul animé auquel on lie des clips
 // (`nullRequest`, Bobine 0.5).
-import type { CopiedKeyframe, PluginCommand, Vec2 } from "@bobine/plugin-sdk";
+import type { NullRequest, PluginCommand, Vec2 } from "@bobine/plugin-sdk";
 import {
   copiedKeys,
   keyframeCommands,
@@ -59,21 +59,6 @@ function tracksOf(t: Trajectory): Track[] {
     ...(s.scale ? [{ prop: "scale" as const, samples: s.scale }] : []),
   ];
 }
-
-/**
- * Paramètres de `project.null.create` (Bobine 0.5) : un objet nul animé, auquel les clips
- * `children` sont liés (ils gardent leur image à leur début puis suivent le nul). Temps en
- * flicks ; `keys` relatifs au début du nul, comme `PasteKeyframes`.
- */
-export type NullRequest = {
-  label: string;
-  at: number;
-  duration?: number;
-  keys: CopiedKeyframe[];
-  children: string[];
-  /** Instant de la séquence où les enfants gardent leur image (début de chaque clip sinon). */
-  parentAt?: number;
-};
 
 /**
  * Objet nul qui porte la trajectoire `t` (instants relatifs à `clipStart`, début sur la timeline

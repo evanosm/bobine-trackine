@@ -1,6 +1,6 @@
 import { type Bobine, BobineError } from "@bobine/plugin-sdk";
 import { describe, expect, it } from "vitest";
-import { canCreateNull, createNull } from "../src/nullObject";
+import { canCreateNull } from "../src/nullObject";
 
 /** Faux Bobine dont `call` répond par `answer` et retient les appels. */
 function fake(answer: (method: string, params: unknown) => unknown) {
@@ -25,12 +25,5 @@ describe("objet nul de Bobine", () => {
     expect(await canCreateNull(v05.bobine)).toBe(true);
     expect(await canCreateNull(v04.bobine)).toBe(false);
     expect(v05.calls).toEqual([["project.null.create", {}]]);
-  });
-
-  it("envoie la demande telle quelle et rend l'id du nul", async () => {
-    const { bobine, calls } = fake(() => ({ applied: true, null: "n1" }));
-    const request = { label: "Accrocher", at: 0, duration: 10, keys: [], children: ["titre"] };
-    expect(await createNull(bobine, request)).toEqual({ applied: true, null: "n1" });
-    expect(calls).toEqual([["project.null.create", request]]);
   });
 });

@@ -9,6 +9,7 @@ import {
   bobine,
   flicks,
   LIMITS,
+  type NullRequest,
   type PluginCommand,
   type Sequence,
 } from "@bobine/plugin-sdk";
@@ -22,7 +23,6 @@ import {
 } from "./follow";
 import { formatNumber, say, type TextKey } from "./i18n";
 import { fileName, fitOf, fpsOf, seconds } from "./model";
-import { createNull } from "./nullObject";
 import {
   type Action,
   asPanelMessage,
@@ -34,7 +34,7 @@ import {
 } from "./options";
 import { analysisFps, type StabilizeResult, stabilizeTrajectory } from "./stabilize";
 import { commandTarget, panelTarget, type Target } from "./target";
-import { applyToClip, type NullRequest, nullRequest } from "./trajectory";
+import { applyToClip, nullRequest } from "./trajectory";
 
 /** Délai d'un calcul natif : 10 minutes, le plafond de Bobine. */
 const NATIVE = { timeout: LIMITS.nativeMaxTimeout };
@@ -244,7 +244,7 @@ async function run(target: Target, options: Options, sequence: Sequence): Promis
     // Dit tout de suite où le suivi s'arrête : la proposition attend la réponse de l'utilisateur.
     if (proposal.before) await bobine.ui.notify("info", proposal.before);
     const { applied } = proposal.nullRequest
-      ? await createNull(bobine, proposal.nullRequest)
+      ? await bobine.project.createNull(proposal.nullRequest)
       : await bobine.project.propose({ label: proposal.label, commands: proposal.commands });
     if (applied && proposal.done) await bobine.ui.notify("ok", proposal.done);
   } catch (error) {

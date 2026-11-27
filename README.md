@@ -94,7 +94,7 @@ refusé (`bad_path`). Il avance la progression ligne par ligne et s'arrête quan
 
 ## Développer
 
-Il faut Node 22.12 ou plus récent, pnpm et Rust (stable). Le SDK (0.3.0 ou plus récent : `native.call`,
+Il faut Node 22.12 ou plus récent, pnpm et Rust (stable). Le SDK (0.4.0 ou plus récent : `native.call`,
 `media.frames`, `media.thumbnail`, `post`) n'est pas encore sur npm : clone-le à côté de ce dépôt, la dépendance pointe vers
 `../bobine-plugin-sdk`. La CI le prend à un commit fixé dans `.github/workflows/`.
 
