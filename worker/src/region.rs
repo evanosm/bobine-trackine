@@ -169,7 +169,14 @@ pub struct RegionTracker {
     model: Homography,
     velocity: Point,
     last: TrackStep,
+    /// Modèle et résultat de la dernière image FIABLE : point de départ d'une reprise.
+    reliable_model: Homography,
+    reliable: TrackStep,
 }
+
+/// Corrélation minimale pour reprendre une zone retrouvée après une occultation (plus exigeant
+/// que le suivi ordinaire : on ne veut pas accrocher un motif voisin qui lui ressemble).
+const REACQUIRE_CORRELATION: f64 = 0.8;
 
 impl RegionTracker {
     /// Pose le cadre `pattern` sur `frame`.
@@ -222,6 +229,14 @@ impl RegionTracker {
         let ref_patch = Patch::sample(&reference, &corners, &Homography::IDENTITY);
         let pose = pose_of(corners, &origin_corners);
         let points = ref_points.len();
+        let first = TrackStep {
+            pose,
+            confidence: Confidence::Reliable,
+            inliers: points,
+            points,
+            rms: 0.0,
+            correlation: 1.0,
+        };
         Ok(Self {
             mode,
             params,
@@ -234,14 +249,9 @@ impl RegionTracker {
             ref_patch,
             model: Homography::IDENTITY,
             velocity: Point::default(),
-            last: TrackStep {
-                pose,
-                confidence: Confidence::Reliable,
-                inliers: points,
-                points,
-                rms: 0.0,
-                correlation: 1.0,
-            },
+            last: first,
+            reliable_model: Homography::IDENTITY,
+            reliable: first,
         })
     }
 
@@ -263,6 +273,11 @@ impl RegionTracker {
 
     pub fn is_lost(&self) -> bool {
         self.last.confidence == Confidence::Lost
+    }
+
+    /// Dernier résultat fiable (la pose de départ si aucune image ne l'a été depuis).
+    pub fn last_reliable(&self) -> TrackStep {
+        self.reliable
     }
 
     /// Zone de recherche autour de la dernière pose (pour l'affichage en pointillés).
@@ -293,8 +308,136 @@ impl RegionTracker {
             self.velocity = step.pose.center.minus(self.last.pose.center);
             self.prev = next;
         }
+        if step.confidence == Confidence::Reliable {
+            self.reliable_model = self.model;
+            self.reliable = step;
+        }
         self.last = step;
         step
+    }
+
+    /// Reprise après une occultation : cherche la zone de la dernière image fiable dans `frame`,
+    /// autour de `center` (centre prédit) et à `radius` pixels au plus, par corrélation du motif
+    /// de référence, puis affine par Lucas-Kanade contre l'image de référence. Rend une image
+    /// `Reliable` si la zone est retrouvée sans doute possible (le suivi reprend alors par
+    /// `step`), sinon `None` (l'état du suivi ne change pas).
+    pub fn reacquire(
+        &mut self,
+        frame: &GrayFrame,
+        center: Point,
+        radius: f64,
+    ) -> Option<TrackStep> {
+        let next = Pyramid::new(frame, self.lk.levels);
+        let inside = Rect::new(
+            1.0,
+            1.0,
+            next.width() as f64 - 3.0,
+            next.height() as f64 - 3.0,
+        );
+        let base = self.reliable_model;
+        let shift = center.minus(self.reliable.pose.center);
+        let moved = |dx: f64, dy: f64| {
+            let t = Similarity::translation(shift.x + dx, shift.y + dy);
+            base.then(&Homography::from_similarity(&t))
+        };
+        let score = |model: &Homography| {
+            let corners = self.ref_corners.map(|c| model.apply(c));
+            if !corners.iter().all(|&c| inside.contains(c)) {
+                return f64::NEG_INFINITY;
+            }
+            self.ref_patch
+                .correlation(&Patch::sample(&next, &self.ref_corners, model))
+        };
+        // Grille grossière (pas de 4 px), puis fine (1 px) autour du meilleur.
+        // `best` passé en paramètre : la fermeture n'emprunte rien qu'on relise entre deux passes.
+        let scan = |best: &mut (f64, f64, f64), from: (f64, f64), reach: f64, step: f64| {
+            let n = (reach / step).ceil() as i64;
+            for j in -n..=n {
+                for i in -n..=n {
+                    let (dx, dy) = (from.0 + i as f64 * step, from.1 + j as f64 * step);
+                    if dx.hypot(dy) > radius + step {
+                        continue;
+                    }
+                    if let Some(model) = moved(dx, dy) {
+                        let s = score(&model);
+                        if s > best.0 {
+                            *best = (s, dx, dy);
+                        }
+                    }
+                }
+            }
+        };
+        let mut best = (f64::NEG_INFINITY, 0.0, 0.0);
+        scan(&mut best, (0.0, 0.0), radius, 4.0);
+        let coarse = (best.1, best.2);
+        scan(&mut best, coarse, 4.0, 1.0);
+        if best.0 < REACQUIRE_CORRELATION - 0.1 {
+            return None;
+        }
+        let guess = moved(best.1, best.2)?;
+        let (src, dst) = self.direct_matches(&next, &guess, 2.0);
+        let (model, inliers, rms) = self.fit(&src, &dst)?;
+        let corners = self.ref_corners.map(|c| model.apply(c));
+        if !corners.iter().all(|&c| inside.contains(c)) || !is_convex(&corners) {
+            return None;
+        }
+        let correlation =
+            self.ref_patch
+                .correlation(&Patch::sample(&next, &self.ref_corners, &model));
+        let ratio = inliers as f64 / self.ref_points.len() as f64;
+        if inliers < reliable_points(self.mode)
+            || ratio < 0.5
+            || correlation < REACQUIRE_CORRELATION
+            || rms > 1.0
+        {
+            return None;
+        }
+        let step = TrackStep {
+            pose: pose_of(corners, &self.origin_corners),
+            confidence: Confidence::Reliable,
+            inliers,
+            points: self.ref_points.len(),
+            rms,
+            correlation,
+        };
+        self.model = model;
+        self.prev = next;
+        self.velocity = Point::default();
+        self.last = step;
+        self.reliable_model = model;
+        self.reliable = step;
+        Some(step)
+    }
+
+    /// Points de référence suivis directement de l'image de référence vers `next` en partant de
+    /// `guess` ; gardés s'ils finissent à moins de `tolerance` pixels de leur départ.
+    fn direct_matches(
+        &self,
+        next: &Pyramid,
+        guess: &Homography,
+        tolerance: f64,
+    ) -> (Vec<Point>, Vec<Point>) {
+        let fine = LkParams {
+            levels: 1,
+            ..self.lk
+        };
+        let guesses: Vec<Point> = self.ref_points.iter().map(|&p| guess.apply(p)).collect();
+        let direct = track_points(
+            &self.reference,
+            next,
+            &self.ref_points,
+            Some(&guesses),
+            &fine,
+        );
+        let mut src = Vec::new();
+        let mut dst = Vec::new();
+        for (i, t) in direct.iter().enumerate() {
+            if t.status == PointStatus::Tracked && t.position.distance(guesses[i]) < tolerance {
+                src.push(self.ref_points[i]);
+                dst.push(t.position);
+            }
+        }
+        (src, dst)
     }
 
     /// Nouveau modèle référence → `next`, nombre d'inliers et écart moyen.
@@ -323,26 +466,7 @@ impl RegionTracker {
         // Second passage contre l'image de référence quand la zone lui ressemble encore.
         let sim = similarity_of(&self.ref_corners, &first.0);
         if (sim.scale() - 1.0).abs() < 0.1 && sim.angle().abs() < 6f64.to_radians() {
-            let fine = LkParams {
-                levels: 1,
-                ..self.lk
-            };
-            let guesses: Vec<Point> = self.ref_points.iter().map(|&p| first.0.apply(p)).collect();
-            let direct = track_points(
-                &self.reference,
-                next,
-                &self.ref_points,
-                Some(&guesses),
-                &fine,
-            );
-            let mut src2 = Vec::new();
-            let mut dst2 = Vec::new();
-            for (i, t) in direct.iter().enumerate() {
-                if t.status == PointStatus::Tracked && t.position.distance(guesses[i]) < 1.5 {
-                    src2.push(self.ref_points[i]);
-                    dst2.push(t.position);
-                }
-            }
+            let (src2, dst2) = self.direct_matches(next, &first.0, 1.5);
             if src2.len() >= src.len().min(reliable_points(self.mode))
                 && let Some(refined) = self.fit(&src2, &dst2)
                 && refined.1 >= first.1

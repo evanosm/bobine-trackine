@@ -3,3 +3,4 @@ package/
 worker/target/
 *.bobine-ext
 .DS_Store
+quality/clips/

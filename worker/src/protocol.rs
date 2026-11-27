@@ -11,8 +11,8 @@
 
 use crate::frames::{Failure, FrameSet};
 use crate::geometry::Similarity;
-use crate::image::Rect;
-use crate::region::{Confidence, RegionError, RegionParams, RegionTracker, TrackMode};
+use crate::image::{GrayFrame, Point, Rect};
+use crate::region::{Confidence, RegionError, RegionParams, RegionTracker, TrackMode, TrackStep};
 use crate::stabilize::{MotionEstimator, MotionParams, Smoothing, StabilizeParams, stabilize};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -145,22 +145,78 @@ fn track_region(
             "confidence": confidence_name(step.confidence),
         })
     };
-    let mut poses = vec![pose(set.timestamps[0], &tracker.last())];
-    let mut lost = false;
+    // Une zone cachée (passant, flou) n'arrête pas le suivi : après une perte ou
+    // `MAX_DOUBTFUL_RUN` images douteuses de suite, elle suit le mouvement de l'image entière (la
+    // caméra) depuis sa dernière image fiable, et on la cherche autour de cette position pendant
+    // `MAX_HIDDEN_SECONDS` au plus. Retrouvée, les poses du trou (« hidden ») sont recalées pour
+    // finir sur elle ; jamais retrouvée, le suivi s'arrête à la dernière image fiable.
     let total = set.count;
+    let max_hidden = (MAX_HIDDEN_SECONDS * fps_of(&set.timestamps)).ceil() as usize;
+    let margin = region_params(set.width, set.height).search_margin;
+    let mut poses = vec![pose(set.timestamps[0], &tracker.last())];
+    // Poses douteuses en attente : gardées si une image fiable suit avant la fin de la série.
+    let mut doubtful = Vec::new();
+    // Dernières images (la courante comprise) : de quoi mesurer la caméra depuis la dernière
+    // image fiable quand la zone se cache.
+    let mut history: Vec<GrayFrame> = vec![first];
+    let mut last_reliable = 0usize;
+    let mut hiding: Option<Hiding> = None;
+    let mut gaps = Vec::new();
+    let mut lost = false;
     progress(1.0 / total as f64);
     for index in 1..total {
         let Some(frame) = set.next_frame()? else {
             break;
         };
-        let step = tracker.step(&frame);
-        if step.confidence == Confidence::Lost {
-            lost = true;
-            break;
+        let t = set.timestamps[index];
+        history.push(frame.clone());
+        if history.len() > MAX_DOUBTFUL_RUN + 1 {
+            history.remove(0);
         }
-        poses.push(pose(set.timestamps[index], &step));
+        if let Some(h) = hiding.as_mut() {
+            if index - h.since > max_hidden {
+                lost = true;
+                break;
+            }
+            h.push(t, &frame);
+            let radius = (margin + 4.0 * (index - h.since) as f64).min(2.0 * margin);
+            if let Some(step) = tracker.reacquire(&frame, h.center(), radius) {
+                gaps.push(json!({ "from": set.timestamps[h.since], "to": t }));
+                if let Some(h) = hiding.take() {
+                    poses.extend(h.finish(step.pose.center));
+                }
+                poses.push(pose(t, &step));
+                last_reliable = index;
+            }
+        } else {
+            let step = tracker.step(&frame);
+            match step.confidence {
+                Confidence::Reliable => {
+                    poses.append(&mut doubtful);
+                    poses.push(pose(t, &step));
+                    last_reliable = index;
+                }
+                Confidence::Doubtful if doubtful.len() + 1 < MAX_DOUBTFUL_RUN => {
+                    doubtful.push(pose(t, &step));
+                }
+                _ => {
+                    doubtful.clear();
+                    // Images depuis la dernière fiable (comprise), toutes dans `history`.
+                    let keep = (index - last_reliable + 1).min(history.len());
+                    let since = index + 1 - keep;
+                    let frames = &history[history.len() - keep..];
+                    let times = &set.timestamps[since..=index];
+                    hiding = Some(Hiding::start(since, tracker.last_reliable(), frames, times));
+                }
+            }
+        }
         progress((index + 1) as f64 / total as f64);
     }
+    // Encore cachée à la fin : le suivi s'arrête à la dernière image fiable.
+    if hiding.is_some() {
+        lost = true;
+    }
+    poses.append(&mut doubtful);
     progress(1.0);
     Ok(json!({
         "width": set.width,
@@ -169,7 +225,87 @@ fn track_region(
         "lost": lost,
         "rect": { "x": rect.x, "y": rect.y, "w": rect.width, "h": rect.height },
         "poses": poses,
+        "gaps": gaps,
     }))
+}
+
+/// Images douteuses de suite au-delà desquelles la zone est tenue pour cachée.
+const MAX_DOUBTFUL_RUN: usize = 3;
+/// Durée maximale d'une occultation : au-delà, le suivi s'arrête à la dernière image fiable.
+const MAX_HIDDEN_SECONDS: f64 = 2.0;
+
+/// Zone cachée : elle suit le mouvement de l'image entière (la caméra) depuis sa dernière image
+/// fiable, en attendant d'être retrouvée.
+struct Hiding {
+    /// Index de la dernière image fiable.
+    since: usize,
+    /// Son résultat.
+    from: TrackStep,
+    estimator: MotionEstimator,
+    /// Mouvement de la caméra depuis l'image `since` jusqu'à la dernière image vue.
+    carried: Similarity,
+    /// Instant et mouvement cumulé de chaque image cachée.
+    steps: Vec<(f64, Similarity)>,
+}
+
+impl Hiding {
+    /// `frames` et `times` : de l'image `since` (comprise) à l'image courante.
+    fn start(since: usize, from: TrackStep, frames: &[GrayFrame], times: &[f64]) -> Hiding {
+        let mut hiding = Hiding {
+            since,
+            from,
+            estimator: MotionEstimator::new(MotionParams::default()),
+            carried: Similarity::IDENTITY,
+            steps: Vec::new(),
+        };
+        for (i, frame) in frames.iter().enumerate() {
+            if i == 0 {
+                hiding.estimator.push(frame);
+            } else {
+                hiding.push(times[i], frame);
+            }
+        }
+        hiding
+    }
+
+    /// Image cachée suivante : le mouvement de la caméra s'ajoute (identité si non mesurable).
+    fn push(&mut self, t: f64, frame: &GrayFrame) {
+        if let Some(motion) = self.estimator.push(frame) {
+            self.carried = self.carried.then(&motion.transform);
+        }
+        self.steps.push((t, self.carried));
+    }
+
+    /// Centre de la zone portée par la caméra, dans la dernière image vue.
+    fn center(&self) -> Point {
+        self.carried.apply(self.from.pose.center)
+    }
+
+    /// Zone retrouvée en `found` (dernière image vue) : poses des images cachées d'avant, recalées
+    /// pour finir sur elle (l'écart est réparti sur le trou, nul au début, entier à la fin).
+    fn finish(self, found: Point) -> Vec<Value> {
+        let error = found.minus(self.center());
+        let n = self.steps.len();
+        let from = self.from;
+        self.steps
+            .iter()
+            .take(n.saturating_sub(1))
+            .enumerate()
+            .map(|(k, (t, cum))| {
+                let c = cum
+                    .apply(from.pose.center)
+                    .plus(error.scale((k + 1) as f64 / n as f64));
+                json!({
+                    "t": t,
+                    "x": c.x,
+                    "y": c.y,
+                    "scale": from.pose.scale * cum.scale(),
+                    "rotation": from.pose.rotation + cum.angle(),
+                    "confidence": "hidden",
+                })
+            })
+            .collect()
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -181,6 +317,9 @@ struct StabilizeRequest {
     /// Zoom maximal pour cacher les bords : 1 = aucun recadrage, 1,5 au plus.
     #[serde(default = "default_zoom")]
     max_zoom: f64,
+    /// Caméra fixe, comme sur un pied : tout mouvement est annulé (`smoothing` ignoré).
+    #[serde(default)]
+    locked: bool,
 }
 
 fn half() -> f64 {
@@ -249,8 +388,12 @@ fn stabilize_frames(
     }
     let fps = fps_of(&set.timestamps);
     let settings = StabilizeParams {
-        smoothing: Smoothing::Smooth {
-            strength: smoothing_strength(p.smoothing, fps),
+        smoothing: if p.locked {
+            Smoothing::Locked
+        } else {
+            Smoothing::Smooth {
+                strength: smoothing_strength(p.smoothing, fps),
+            }
         },
         max_zoom: p.max_zoom.clamp(1.0, 1.5),
         ..StabilizeParams::default()
@@ -411,6 +554,49 @@ mod tests {
     }
 
     #[test]
+    fn a_region_hidden_by_a_passer_by_is_followed_through_the_gap() {
+        let dir = work_dir("hidden");
+        let tex = Texture::new(13);
+        let (w, h) = (200usize, 150usize);
+        let shift = |k: usize| (2.0 * k as f64, 0.6 * k as f64);
+        // Une barre sombre cache toute la zone des images 5 à 8 ; le décor reste visible à côté.
+        let frames: Vec<GrayFrame> = (0..14)
+            .map(|k| {
+                let (dx, dy) = shift(k);
+                GrayFrame::from_fn(w, h, |x, y| {
+                    if (5..=8).contains(&k) && (60.0..130.0).contains(&x) {
+                        0.1
+                    } else {
+                        tex.value(x - dx, y - dy)
+                    }
+                })
+            })
+            .collect();
+        write_set(&dir, &frames);
+        let (_, reply) = send(
+            &dir,
+            json!({ "id": 7, "method": "track_region", "params": {
+                "frames": "frames-1.json", "rect": { "x": 70, "y": 50, "w": 40, "h": 30 } } }),
+        );
+        let result = &reply["result"];
+        assert_eq!(result["lost"], false, "{result}");
+        let poses = result["poses"].as_array().expect("poses");
+        assert_eq!(poses.len(), 14, "une pose par image, trou compris");
+        assert_eq!(result["gaps"].as_array().expect("gaps").len(), 1);
+        for (k, pose) in poses.iter().enumerate() {
+            let (dx, dy) = shift(k);
+            let x = pose["x"].as_f64().expect("x");
+            let y = pose["y"].as_f64().expect("y");
+            let hidden = pose["confidence"] == "hidden";
+            // Pendant le trou, la zone suit le décor encore visible ; hors du trou, la mesure.
+            let tolerance = if hidden { 2.0 } else { 0.2 };
+            let error = (x - (90.0 + dx)).hypot(y - (65.0 + dy));
+            assert!(error < tolerance, "image {k} : écart {error}, {pose}");
+            assert_eq!(hidden, (5..=8).contains(&k), "image {k} : {pose}");
+        }
+    }
+
+    #[test]
     fn a_uniform_region_is_refused_with_a_clear_code() {
         let dir = work_dir("uniform");
         let flat = GrayFrame::from_fn(96, 96, |_, _| 0.4);
@@ -497,6 +683,53 @@ mod tests {
             after < before / 50.0,
             "à-coups {after} (sans correction {before})"
         );
+    }
+
+    #[test]
+    fn a_locked_shot_holds_the_scene_still_like_a_tripod() {
+        let dir = work_dir("locked");
+        let tex = Texture::new(37);
+        let (w, h) = (192usize, 144usize);
+        // Une caméra qui dérive (panoramique) en tremblant : la caméra fixe annule les deux.
+        let moves: Vec<(f64, f64)> = (0..10)
+            .map(|k| {
+                (
+                    1.5 * k as f64 + [0.0, 2.0, -1.5][k % 3],
+                    [0.0, -1.0, 1.5][k % 3],
+                )
+            })
+            .collect();
+        let frames: Vec<GrayFrame> = moves
+            .iter()
+            .map(|&(dx, dy)| render_translated(&tex, w, h, dx, dy))
+            .collect();
+        write_set(&dir, &frames);
+        let (_, reply) = send(
+            &dir,
+            json!({ "id": 8, "method": "stabilize", "params": {
+                "frames": "frames-1.json", "locked": true, "max_zoom": 1.5 } }),
+        );
+        let corrections = reply["result"]["corrections"]
+            .as_array()
+            .expect("corrections");
+        let placed: Vec<Point> = moves
+            .iter()
+            .zip(corrections)
+            .map(|(&(dx, dy), corr)| {
+                let fix = Similarity::from_parts(
+                    corr["scale"].as_f64().expect("scale"),
+                    corr["rotation"].as_f64().expect("rotation"),
+                    corr["dx"].as_f64().expect("dx"),
+                    corr["dy"].as_f64().expect("dy"),
+                );
+                // Le point du décor au centre de la première image, vu dans l'image k
+                // (coordonnées centrées, comme les corrections).
+                fix.apply(Point::new(dx, dy))
+            })
+            .collect();
+        for p in &placed {
+            assert!(p.distance(placed[0]) < 0.2, "{p:?} contre {:?}", placed[0]);
+        }
     }
 
     #[test]
