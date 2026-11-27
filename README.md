@@ -1,58 +1,78 @@
 # Trackine
 
 Plugin de suivi et de stabilisation 2D pour [Bobine](https://genez.app/bobine), l'éditeur vidéo de Genez.
-Identifiant : `genez.trackine`. Demande Bobine 0.4.0 ou plus récente (la première qui exécute un programme natif de
-plugin).
+Identifiant : `genez.trackine`. Demande Bobine 0.4.2 ou plus récente (panneaux qui suivent le clip, `media.thumbnail`,
+`plugin.post`, `native.stop`, progression).
 
 ## Ce qu'il fait
 
-Deux commandes, dans le menu Plugins, la palette (Ctrl+K) et le clic droit sur un clip :
+Deux commandes, dans le menu Plugins, la palette (Ctrl+K) et le clic droit sur un clip, et un panneau dans la
+bibliothèque :
 
 - **Stabiliser le plan.** Prend le clip vidéo sélectionné (sinon celui sous la tête de lecture), mesure le
-  mouvement de la caméra d'une image à l'autre et propose des images clés de position, de rotation et d'échelle qui
-  annulent le tremblement. L'image est légèrement agrandie pour cacher les bords (150 % au plus).
-- **Accrocher le texte à ce qu'il recouvre.** Sélectionne un clip texte posé au-dessus d'une vidéo. Trackine suit
-  la zone de la vidéo cachée sous le texte au début du clip, sur toute la durée du texte, et propose des images clés
-  de position (et d'échelle si le réglage est actif). Quand la zone n'est plus reconnue, le suivi s'arrête là et
-  Trackine le dit, plutôt que d'inventer la suite.
+  mouvement de la caméra à chaque image et propose des images clés de position, de rotation et d'échelle qui
+  annulent le tremblement (caméra fluide), ou tout mouvement (caméra fixe, comme sur un pied). L'image est
+  légèrement agrandie pour cacher les bords (150 % au plus).
+- **Accrocher le texte.** Sélectionne un clip texte posé au-dessus d'une vidéo. Trackine suit la zone de la vidéo
+  cachée sous le texte au début du clip, sur toute la durée du texte, et propose des images clés de position (et de
+  taille, de rotation si on le demande). Si quelque chose passe devant la zone, elle suit la caméra le temps d'être
+  retrouvée (2 s au plus). Quand elle n'est plus reconnue, le suivi s'arrête là et Trackine le dit, plutôt que
+  d'inventer la suite.
 
 Dans les deux cas, Bobine montre la proposition sur la timeline : tu l'appliques ou tu l'annules. Une fois
 appliquée, c'est une étape de l'historique (« Trackine : Stabiliser le plan »), annulable, et les images clés sont
 ordinaires : visibles et modifiables comme les autres. L'animation existante de la position, de la rotation et de
 l'échelle du clip est remplacée.
 
-Réglages, dans « Mes extensions » :
+**Panneau Trackine** (onglet de la bibliothèque) : il suit le clip sélectionné. Un clip vidéo montre son image et
+les réglages de stabilisation ; un texte montre la vidéo dessous avec la zone qui sera suivie, et les réglages du
+suivi. Préréglages (Léger, Moyen, Fort, Trépied ; Position, Complet), puis tous les réglages ; un réglage sans effet
+disparaît (le lissage d'une caméra fixe). Le calcul est mené par la logique du plugin : il continue panneau fermé.
+La carte « En cours » montre la progression et l'annule.
 
-| Réglage                     | Défaut | Effet                                                                                                           |
-| --------------------------- | ------ | --------------------------------------------------------------------------------------------------------------- |
-| Lissage (0 léger, 100 fort) | 50     | Écart type du lissage de la trajectoire : de 0,17 s à 1,33 s. Plus fort = caméra plus calme, plus de recadrage. |
-| Recadrage automatique       | oui    | Agrandit l'image juste assez pour cacher les bords. Sans lui, des bords noirs peuvent apparaître.               |
-| Suivre aussi l'échelle      | non    | Le texte grandit et rapetisse avec la zone suivie.                                                              |
+Réglages des commandes, dans « Mes extensions » :
+
+| Réglage                        | Défaut | Effet                                                                                             |
+| ------------------------------ | ------ | ------------------------------------------------------------------------------------------------- |
+| Stabiliser : lissage           | 50     | Écart type du lissage de la trajectoire : de 0,17 s à 1,33 s. Plus fort = caméra plus calme.      |
+| Stabiliser : caméra fixe       | non    | Tout mouvement est annulé, comme sur un pied (le lissage ne compte plus).                         |
+| Stabiliser : recadrer          | oui    | Agrandit l'image juste assez pour cacher les bords. Sans lui, des bords noirs peuvent apparaître. |
+| Stabiliser : recadrage max (%) | 150    | Agrandissement maximal ; au-delà, des bords restent visibles.                                     |
+| Accrocher : suivre la taille   | non    | Le texte grandit et rapetisse avec la zone suivie.                                                |
+| Accrocher : suivre la rotation | non    | Le texte tourne avec la zone suivie.                                                              |
 
 Limites connues :
 
 - La stabilisation corrige une similitude (déplacement, rotation, zoom), pas la perspective ni le rolling shutter.
   Une coupe dans le clip est traitée comme une image immobile.
-- Images analysées : 15 par seconde (moins au-delà de 200 s), réduites à 480 px pour la stabilisation et 640 px pour
-  le suivi. Un tremblement plus rapide que 7 Hz n'est pas entièrement corrigé. Le suivi d'un texte accepte un saut de 15 % de
-  l'image (96 px sur 640) entre deux images analysées ; au-delà, il s'arrête.
+- Images analysées à la cadence de la séquence, 30 par seconde au plus (moins au-delà de 100 s pour stabiliser, de
+  66 s pour suivre), réduites à 480 px pour la stabilisation et 640 px pour le suivi. Le suivi d'un texte accepte
+  un saut de 15 % de l'image entre deux images analysées.
+- Pendant une occultation, la zone suit la caméra : juste pour un élément du décor, approché pour un objet qui bouge
+  seul.
 - La taille du texte est estimée d'après sa police et son nombre de lettres (Bobine ne la donne pas aux plugins) :
   la zone suivie peut être un peu plus grande ou plus petite que le texte dessiné.
 - Une courbe d'accélération sur les images clés existantes de la vidéo n'est pas suivie (interpolation linéaire).
 
+Qualité mesurée sur des plans à mouvement connu (caméra à la main, flou de bougé, occultation, marche) :
+[docs/qualite.md](docs/qualite.md).
+
 ## Comment c'est fait
 
 ```
-bobine.json        manifeste (source de vérité : permissions, commandes, réglages, programmes natifs)
-src/               logique du plugin en TypeScript (SDK @bobine/plugin-sdk), tourne dans l'iframe isolée de Bobine
+bobine.json        manifeste (source de vérité : permissions, commandes, réglages, panneau, programmes natifs)
+src/               logique du plugin (main.ts) et panneau (panel.*) en TypeScript (SDK @bobine/plugin-sdk)
 test/              tests du plugin (vitest)
 worker/            programme natif en Rust : moteur de suivi et protocole 1 des programmes natifs de Bobine
 scripts/build.mjs  assemble le dossier du plugin dans package/ (hors git)
+scripts/quality/   plans de test à vérité terrain (FFmpeg) ; mesure : worker/examples/quality.rs
 ```
 
 Le plugin demande les images à Bobine (`media.frames`, niveaux de gris), qui les décode et les écrit dans le dossier
 de travail du programme natif. Le plugin passe ensuite le nom du lot au programme natif (`native.call`), reçoit de
-la géométrie et pose les images clés par `project.propose`.
+la géométrie, en fait une trajectoire (`src/trajectory.ts` : position, rotation, échelle au fil du temps) et la pose
+en images clés par `project.propose`. La trajectoire est séparée de la façon de l'appliquer : elle pourra animer un
+objet nul auquel on lie d'autres clips quand Bobine en aura.
 
 Le moteur (`worker/src/`, sauf `frames.rs`, `protocol.rs` et `main.rs`) vient de `crates/tracking` de Bobine au tag
 `avant-refresh` : Lucas-Kanade pyramidal, RANSAC à graine fixe, lissage gaussien de la trajectoire. Il est pur
@@ -61,19 +81,19 @@ d'OpenCV ni d'une bibliothèque GPL : `nalgebra`, `rayon`, `serde`, `serde_json`
 
 Protocole du programme natif (`trackine-worker --bobine-worker 1`, une ligne JSON par message) :
 
-| Méthode        | Paramètres                                                                                                            | Réponse                                                                                                                                                 |
-| -------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ping`         | aucun                                                                                                                 | `"pong"`                                                                                                                                                |
-| `track_region` | `frames` (champ `header` renvoyé par `media.frames`), `rect: {x, y, w, h}` en pixels de ces images, `scale` (booléen) | `poses` : une pose par image suivie (`t`, `x`, `y` du centre, `scale`, `rotation` en radians, `confidence`), `lost`, `total`                            |
-| `stabilize`    | `frames`, `smoothing` (0 à 1), `max_zoom` (1 à 1,5)                                                                   | `corrections` : par image, `p' = scale · R(rotation) · p + (dx, dy)`, origine au centre de l'image ; `zoom`, `needed_zoom`, `zoom_capped`, `unreliable` |
+| Méthode        | Paramètres                                                                                                            | Réponse                                                                                                                                                                                         |
+| -------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ping`         | aucun                                                                                                                 | `"pong"`                                                                                                                                                                                        |
+| `track_region` | `frames` (champ `header` renvoyé par `media.frames`), `rect: {x, y, w, h}` en pixels de ces images, `scale` (booléen) | `poses` : une pose par image suivie (`t`, `x`, `y` du centre, `scale`, `rotation` en radians, `confidence` : `reliable`, `doubtful` ou `hidden`), `gaps` (`{from, to}` cachés), `lost`, `total` |
+| `stabilize`    | `frames`, `smoothing` (0 à 1), `max_zoom` (1 à 1,5), `locked` (booléen)                                               | `corrections` : par image, `p' = scale · R(rotation) · p + (dx, dy)`, origine au centre de l'image ; `zoom`, `needed_zoom`, `zoom_capped`, `unreliable`                                         |
 
 Le programme ne lit que les fichiers du dossier `BOBINE_WORK_DIR` : un chemin absolu ou qui contient `..` est
 refusé (`bad_path`). Il avance la progression ligne par ligne et s'arrête quand stdin se ferme.
 
 ## Développer
 
-Il faut Node 22.12 ou plus récent, pnpm et Rust (stable). Le SDK (0.2.0 ou plus récent : `native.call`,
-`media.frames`) n'est pas encore sur npm : clone-le à côté de ce dépôt, la dépendance pointe vers
+Il faut Node 22.12 ou plus récent, pnpm et Rust (stable). Le SDK (0.3.0 ou plus récent : `native.call`,
+`media.frames`, `media.thumbnail`, `post`) n'est pas encore sur npm : clone-le à côté de ce dépôt, la dépendance pointe vers
 `../bobine-plugin-sdk`. La CI le prend à un commit fixé dans `.github/workflows/`.
 
 ```sh
@@ -96,8 +116,8 @@ ta machine. `pnpm build:js` reconstruit seulement la logique.
 1. Dans Bobine, menu **Plugins > Charger une extension en développement…**, puis choisis le dossier `package/`
    (pas la racine du dépôt).
 2. Pose une vidéo sur la timeline, sélectionne-la, puis lance **Stabiliser le plan** depuis le menu Plugins.
-3. Pour le suivi, ajoute un texte au-dessus de la vidéo, sélectionne-le, puis lance **Accrocher le texte à ce qu'il
-   recouvre**.
+3. Pour le suivi, ajoute un texte au-dessus de la vidéo, sélectionne-le, puis lance **Accrocher le texte** (ou ouvre
+   l'onglet Trackine de la bibliothèque : il suit le clip sélectionné).
 
 Après `pnpm build`, désactive puis réactive le plugin dans « Mes extensions » : le programme natif est relancé au
 prochain appel. Son stderr arrive dans le journal de Bobine.
@@ -111,7 +131,7 @@ un texte sélectionné puis le suivre).
 ## Publier une version
 
 1. Monte la version dans `bobine.json` (et `package.json`), commite.
-2. Pousse un tag `v<version>` (par exemple `git tag v1.0.1 && git push origin v1.0.1`). La CI `release.yml` compile le
+2. Pousse un tag `v<version>` (par exemple `git tag v1.1.0 && git push origin v1.1.0`). La CI `release.yml` compile le
    programme natif pour macOS arm64 et x64, Linux x64 et Windows x64, assemble un seul paquet
    `genez.trackine-<version>.bobine-ext` qui les contient tous, le vérifie avec `bobine-plugin check` et le joint à
    la GitHub Release du tag.
@@ -120,11 +140,11 @@ un texte sélectionné puis le suivre).
    `.dev.vars`) ; `--dry-run` construit et signe sans rien envoyer :
 
    ```sh
-   mkdir -p /tmp/trackine-1.0.1 && cd /tmp/trackine-1.0.1
-   gh release download v1.0.1 --repo evanosm/bobine-trackine --pattern '*.bobine-ext'
-   unzip genez.trackine-1.0.1.bobine-ext -d paquet
+   mkdir -p /tmp/trackine-1.1.0 && cd /tmp/trackine-1.1.0
+   gh release download v1.1.0 --repo evanosm/bobine-trackine --pattern '*.bobine-ext'
+   unzip genez.trackine-1.1.0.bobine-ext -d paquet
    cd ~/Documents/dev/genez-suite-web
-   node scripts/publish-extension.mjs /tmp/trackine-1.0.1/paquet
+   node scripts/publish-extension.mjs /tmp/trackine-1.1.0/paquet
    ```
 
 Le script refuse de republier une version existante. Par l'API (`bobine-plugin publish`), un programme natif n'est

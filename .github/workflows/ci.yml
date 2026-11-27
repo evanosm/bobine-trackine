@@ -1,4 +1,5 @@
-# Tests du programme natif (macOS, Linux, Windows) et du plugin, à chaque push sur main et PR.
+# Tests du programme natif et du plugin, à chaque push sur main et PR, sur Ubuntu seulement
+# (minutes comptées ; les quatre plateformes sont compilées et testées au tag, release.yml).
 # Le SDK n'est pas encore sur npm : il est pris dans son dépôt public, à un commit fixé, à côté
 # de ce dépôt (même disposition qu'en local : ../bobine-plugin-sdk).
 name: CI
@@ -12,30 +13,11 @@ permissions:
   contents: read
 
 jobs:
-  worker:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-15, windows-latest]
-    runs-on: ${{ matrix.os }}
-    defaults:
-      run:
-        shell: bash
-        working-directory: worker
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Rust stable
-        run: |
-          rustup toolchain install stable --profile minimal --component clippy,rustfmt
-          rustup default stable
-      - run: cargo fmt --check
-      - run: cargo clippy --all-targets --locked -- -D warnings
-      - run: cargo test --locked
-
-  plugin:
+  ci:
     runs-on: ubuntu-latest
     env:
-      SDK_COMMIT: 91a83baa57c21667f87c0b77ad50a853dc9ec22f
+      SDK_COMMIT: a8352a65f7aeb48f3e35c184bbd62241eafefe27
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,8 +25,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: evanosm/bobine-plugin-sdk
-          ref: 91a83baa57c21667f87c0b77ad50a853dc9ec22f
+          ref: a8352a65f7aeb48f3e35c184bbd62241eafefe27
           path: bobine-plugin-sdk
+      - name: Programme natif
+        working-directory: trackine/worker
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          rustup default stable
+          cargo fmt --check
+          cargo clippy --all-targets --locked -- -D warnings
+          cargo test --locked
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: trackine/package.json

@@ -30,7 +30,8 @@ const H = 1080;
 
 /** Sinus : [amplitude, fréquence en Hz, phase]. */
 const sum = (terms, scale = 1) => ({
-  value: (t) => terms.reduce((a, [amp, f, p]) => a + scale * amp * Math.sin(2 * Math.PI * f * t + p), 0),
+  value: (t) =>
+    terms.reduce((a, [amp, f, p]) => a + scale * amp * Math.sin(2 * Math.PI * f * t + p), 0),
   expr: (t) =>
     terms.map(([amp, f, p]) => `${scale * amp}*sin(${2 * Math.PI * f}*${t}+${p})`).join("+"),
 });
@@ -68,7 +69,9 @@ const SCENES = [
 function camera(scene, t) {
   const sx = sum(SHAKE_X, scene.shake).value(t);
   const sy = sum(SHAKE_Y, scene.shake).value(t);
-  const bounce = scene.bounce ? scene.bounce[0] * Math.abs(Math.sin(Math.PI * scene.bounce[1] * t)) : 0;
+  const bounce = scene.bounce
+    ? scene.bounce[0] * Math.abs(Math.sin(Math.PI * scene.bounce[1] * t))
+    : 0;
   return {
     // Le déplacement de la caméra en pixels de sortie devient des pixels de l'image fixe (÷ ZOOM).
     cx: 960 + (scene.pan[0] * (t - SECONDS / 2) + sx) / ZOOM,
@@ -96,10 +99,7 @@ function cornerExprs(scene) {
   const corner = (u, v) => {
     const du = u / ZOOM;
     const dv = v / ZOOM;
-    return [
-      `${cx}+cos(${a})*${du}+sin(${a})*${dv}`,
-      `${cy}-sin(${a})*${du}+cos(${a})*${dv}`,
-    ];
+    return [`${cx}+cos(${a})*${du}+sin(${a})*${dv}`, `${cy}-sin(${a})*${du}+cos(${a})*${dv}`];
   };
   const [x0, y0] = corner(-W / 2, -H / 2);
   const [x1, y1] = corner(W / 2, -H / 2);
@@ -116,7 +116,12 @@ function run(args) {
 const still = join(out, "still.png");
 if (!existsSync(still)) {
   run([
-    ...["-f", "lavfi", "-i", "color=c=gray:s=1920x1080:d=1,format=rgb24,noise=alls=100:allf=0:all_seed=7"],
+    ...[
+      "-f",
+      "lavfi",
+      "-i",
+      "color=c=gray:s=1920x1080:d=1,format=rgb24,noise=alls=100:allf=0:all_seed=7",
+    ],
     ...["-f", "lavfi", "-i"],
     "mandelbrot=s=1920x1080:start_scale=0.25:end_scale=0.25:start_x=-0.743643887:start_y=0.131825904:maxiter=400,format=rgb24",
     "-filter_complex",
@@ -146,14 +151,25 @@ for (const scene of SCENES) {
   const occluder = scene.occluder ? "[v0][1]overlay=x=-200+1040*(t-1):y=0:eval=frame[v1];" : "";
   const head = scene.occluder ? "[v1]" : "[v0]";
   const clip = join(dir, "clip.mp4");
-  if (!existsSync(clip)) run([
-    ...["-loop", "1", "-framerate", String(RATE), "-t", String(SECONDS + 0.05), "-i", still],
-    ...(scene.occluder ? ["-loop", "1", "-framerate", String(RATE), "-i", bar] : []),
-    "-filter_complex",
-    `[0]format=gray,${warp},scale=${W}:${H}[v0];${occluder}${head}tmix=frames=${scene.mix}:weights='${weights}',framestep=${STEP},setpts=N/30/TB,format=yuv420p[out]`,
-    ...["-map", "[out]", "-frames:v", String(SECONDS * 30)],
-    ...["-c:v", "libx264", "-preset", "medium", "-crf", scene.lossless ? "0" : "21", "-r", "30", clip],
-  ]);
+  if (!existsSync(clip))
+    run([
+      ...["-loop", "1", "-framerate", String(RATE), "-t", String(SECONDS + 0.05), "-i", still],
+      ...(scene.occluder ? ["-loop", "1", "-framerate", String(RATE), "-i", bar] : []),
+      "-filter_complex",
+      `[0]format=gray,${warp},scale=${W}:${H}[v0];${occluder}${head}tmix=frames=${scene.mix}:weights='${weights}',framestep=${STEP},setpts=N/30/TB,format=yuv420p[out]`,
+      ...["-map", "[out]", "-frames:v", String(SECONDS * 30)],
+      ...[
+        "-c:v",
+        "libx264",
+        "-preset",
+        "medium",
+        "-crf",
+        scene.lossless ? "0" : "21",
+        "-r",
+        "30",
+        clip,
+      ],
+    ]);
   // Images d'analyse comme Bobine les donne (niveaux de gris) : `<largeur>-<cadence>.raw`, à
   // 480 et 640 px, à 15 im./s (une image sur 2) et 30 im./s (toutes).
   for (const [width, height] of [
@@ -176,7 +192,8 @@ for (const scene of SCENES) {
   for (let j = 0; j < SECONDS * 30; j++) {
     const last = j * STEP;
     const subs = [];
-    for (let i = Math.max(0, last - scene.mix + 1); i <= last; i++) subs.push(camera(scene, (i + 1) / RATE));
+    for (let i = Math.max(0, last - scene.mix + 1); i <= last; i++)
+      subs.push(camera(scene, (i + 1) / RATE));
     const mean = (f) => subs.reduce((a, s) => a + f(s), 0) / subs.length;
     frames.push({ t: j / 30, cx: mean((s) => s.cx), cy: mean((s) => s.cy), a: mean((s) => s.a) });
   }
