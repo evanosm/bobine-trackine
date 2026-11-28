@@ -132,13 +132,13 @@ function change(session: Session, data: TrackData): void {
 }
 
 /** Images du média par seconde (30 si inconnu) et la tolérance d'un instant : une demi-image. */
-function mediaRate(media: Media): { fps: number; tolerance: number } {
+export function mediaRate(media: Media): { fps: number; tolerance: number } {
   const fps = fpsOf(media.info.fps) || 30;
   return { fps, tolerance: 0.5 / fps };
 }
 
 /** Plage du média montrée par le clip (secondes). */
-function clipRange(video: Found): { start: number; end: number } {
+export function clipRange(video: Found): { start: number; end: number } {
   const rate = speedRate(video.clip);
   const start = seconds(video.clip.source_in);
   return { start, end: start + seconds(video.clip.duration) * Math.abs(rate || 1) };

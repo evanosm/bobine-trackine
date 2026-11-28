@@ -51,6 +51,17 @@
           <p class="curve-label" id="confidence-label">Confiance</p>
           <canvas class="curve" id="curve" aria-hidden="true"></canvas>
         </div>
+        <div class="track-tools" data-action="mask">
+          <p class="track-hint" id="mask-hint"></p>
+          <fieldset class="analyze" id="mask-analyze" aria-label="Analyser">
+            <button class="ghost glyph" id="mask-back-one" type="button">◂ 1</button>
+            <button class="ghost glyph" id="mask-back" type="button">◂◂</button>
+            <button class="ghost glyph" id="mask-forward" type="button">▸▸</button>
+            <button class="ghost glyph" id="mask-forward-one" type="button">1 ▸</button>
+          </fieldset>
+          <p class="curve-label" id="mask-confidence-label">Confiance</p>
+          <canvas class="curve" id="mask-curve" aria-hidden="true"></canvas>
+        </div>
       </section>
 
       <form class="form" id="form" novalidate>
@@ -173,6 +184,16 @@
                 <span class="switch-text" id="t-rotation-label">Rotation</span>
               </label>
             </span>
+          </div>
+        </fieldset>
+        <fieldset class="group" data-action="mask">
+          <div class="row">
+            <label class="label" for="mask-pick" id="mask-pick-label">Masque</label>
+            <select class="select" id="mask-pick"></select>
+          </div>
+          <div class="row">
+            <label class="label" for="mask-method" id="mask-method-label">Méthode</label>
+            <select class="select" id="mask-method"></select>
           </div>
         </fieldset>
       </form>

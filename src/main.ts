@@ -7,6 +7,7 @@
 // d'une ligne (voir « Comment c'est fait » dans le README).
 import { registerFollow } from "./tools/follow";
 import { registerJob } from "./tools/job";
+import { registerMask } from "./tools/mask";
 import { registerPoints } from "./tools/points";
 import { registerRunMessage } from "./tools/proposal";
 import { registerStabilize } from "./tools/stabilize";
@@ -16,3 +17,4 @@ registerRunMessage();
 registerStabilize();
 registerFollow();
 registerPoints();
+registerMask();

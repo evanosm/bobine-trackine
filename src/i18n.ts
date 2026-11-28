@@ -224,6 +224,53 @@ const TEXTS = {
   axesY: { fr: "Y seul", en: "Y only" },
   runApply: { fr: "Appliquer", en: "Apply" },
   pointLabel: { fr: "Point {point}", en: "Point {point}" },
+
+  // Suivre le masque (T2).
+  toolMask: { fr: "Suivre le masque", en: "Track the mask" },
+  runMask: { fr: "Suivre le masque", en: "Track the mask" },
+  maskLabel: { fr: "Suivre le masque", en: "Track the mask" },
+  noMask: {
+    fr: "Ce clip n'a pas de masque. Dessines-en un dans l'Inspector, puis reviens ici.",
+    en: "This clip has no mask. Draw one in the Inspector, then come back here.",
+  },
+  noMaskShort: { fr: "Aucun masque", en: "No mask" },
+  maskName: { fr: "Masque {n}", en: "Mask {n}" },
+  maskHint: {
+    fr: "Glisse le tracé pour le corriger à cette image : l'analyse repart de là.",
+    en: "Drag the path to correct it on this frame: the analysis resumes from there.",
+  },
+  fieldMask: { fr: "Masque", en: "Mask" },
+  fieldMethod: { fr: "Méthode", en: "Method" },
+  tipMethod: {
+    fr: "Ce que le masque suit : la position seule, puis la rotation, la taille, l'inclinaison, jusqu'à la perspective d'une surface plane",
+    en: "What the mask follows: position only, then rotation, size, skew, up to the perspective of a flat surface",
+  },
+  methodPosition: { fr: "Position", en: "Position" },
+  methodRotation: { fr: "Position et rotation", en: "Position and rotation" },
+  methodSimilarity: { fr: "Position, échelle et rotation", en: "Position, scale and rotation" },
+  methodAffine: {
+    fr: "Position, échelle, rotation et inclinaison",
+    en: "Position, scale, rotation and skew",
+  },
+  methodPerspective: { fr: "Perspective", en: "Perspective" },
+  maskLost: {
+    fr: "Masque perdu à {at} s : le suivi s'arrête là. Corrige le tracé à cette image, puis relance.",
+    en: "Mask lost at {at} s: tracking stops there. Correct the path on that frame, then run again.",
+  },
+  maskTracked: { fr: "Masque suivi jusqu'au bout.", en: "Mask tracked to the end." },
+  maskOutside: {
+    fr: "Le masque sort de l'image à cet instant.",
+    en: "The mask is outside the picture at this time.",
+  },
+  maskUniform: {
+    fr: "La zone du masque est trop unie pour être suivie : entoure un endroit plus détaillé.",
+    en: "The masked area is too plain to track: surround a more detailed spot.",
+  },
+  maskApplied: { fr: "Tracé suivi : {count} images clés.", en: "Path tracked: {count} keyframes." },
+  maskAppliedThinned: {
+    fr: "Tracé suivi : {count} images clés, une image sur {stride} (500 au plus par proposition).",
+    en: "Path tracked: {count} keyframes, one frame in {stride} (500 at most per proposal).",
+  },
 } as const;
 
 export type TextKey = keyof typeof TEXTS;
