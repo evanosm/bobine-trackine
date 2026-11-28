@@ -25,11 +25,15 @@
       {
         "id": "follow",
         "title": { "fr": "Accrocher le texte", "en": "Pin the text" }
+      },
+      {
+        "id": "camera",
+        "title": { "fr": "Suivre la caméra", "en": "Track the camera" }
       }
     ],
     "menus": {
-      "plugins": ["track", "stabilize", "follow"],
-      "clip": ["track", "stabilize", "follow"]
+      "plugins": ["track", "stabilize", "follow", "camera"],
+      "clip": ["track", "stabilize", "follow", "camera"]
     },
     "settings": [
       {

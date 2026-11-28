@@ -224,6 +224,139 @@ const TEXTS = {
   axesY: { fr: "Y seul", en: "Y only" },
   runApply: { fr: "Appliquer", en: "Apply" },
   pointLabel: { fr: "Point {point}", en: "Point {point}" },
+
+  // Suivre une surface.
+  toolSurface: { fr: "Suivre une surface", en: "Track a surface" },
+  runSurface: { fr: "Suivre une surface", en: "Track a surface" },
+  surfaceHint: {
+    fr: "Glisse les quatre coins sur un écran, une affiche ou un panneau, puis analyse. Corrige un coin à une image : le suivi repart de là.",
+    en: "Drag the four corners onto a screen, a poster or a sign, then analyse. Fix a corner on a frame: tracking starts again from there.",
+  },
+  surfacePlace: { fr: "Poser la surface ici", en: "Place the surface here" },
+  surfaceReset: { fr: "Reposer la surface ici", en: "Place the surface again here" },
+  noSurfaceHere: {
+    fr: "Pose la surface sur l'image affichée avant d'analyser.",
+    en: "Place the surface on the frame shown before analysing.",
+  },
+  surfaceTracked: { fr: "Surface suivie.", en: "Surface tracked." },
+  surfaceStopped: {
+    fr: "Surface perdue à {at} s : corrige-la à cette image, puis relance.",
+    en: "Surface lost at {at} s: fix it on that frame, then run again.",
+  },
+  surfaceOutside: {
+    fr: "La surface sort de l'image ou est trop petite.",
+    en: "The surface goes outside the image or is too small.",
+  },
+  surfaceUniform: {
+    fr: "Trop peu de détails dans la surface pour la suivre.",
+    en: "Too little detail in the surface to track it.",
+  },
+  surfaceLabel: { fr: "Trackine : Suivre une surface", en: "Trackine: Track a surface" },
+  surfaceOutCorners: { fr: "Les coins d'un clip", en: "The corners of a clip" },
+  surfaceOutNull: { fr: "Un nul au centre", en: "A null at the centre" },
+  surfaceOutMask: { fr: "Un masque de ce clip", en: "A mask of this clip" },
+  tipSurfaceOutputs: {
+    fr: "Coins : le clip choisi recouvre la surface (remplacer un écran). Nul : suit le centre, la taille et la rotation. Masque : un masque fixe de ce clip suit la surface",
+    en: "Corners: the chosen clip covers the surface (replace a screen). Null: follows the centre, size and rotation. Mask: a still mask of this clip follows the surface",
+  },
+  fieldMask: { fr: "Masque", en: "Mask" },
+  maskName: { fr: "Masque {n}", en: "Mask {n}" },
+  surfaceNull: { fr: "Surface", en: "Surface" },
+  surfaceNullDone: {
+    fr: "Objet nul créé au centre de la surface.",
+    en: "Null object created at the centre of the surface.",
+  },
+  maskAnimated: {
+    fr: "Ce masque est déjà animé : seul un masque fixe suit la surface.",
+    en: "This mask is already animated: only a still mask follows the surface.",
+  },
+  maskDone: { fr: "Le masque suit la surface.", en: "The mask follows the surface." },
+
+  // Suivre la caméra.
+  toolCamera: { fr: "Suivre la caméra", en: "Track the camera" },
+  runCamera: { fr: "Suivre la caméra", en: "Track the camera" },
+  cameraSolve: { fr: "Analyser la caméra", en: "Analyse the camera" },
+  cameraSolveAgain: { fr: "Analyser de nouveau", en: "Analyse again" },
+  cameraNotSolved: {
+    fr: "Règle la focale si tu la connais, puis analyse la caméra du clip.",
+    en: "Set the focal length if you know it, then analyse the clip's camera.",
+  },
+  cameraStatus: {
+    fr: "{points} points, écart moyen {error} px",
+    en: "{points} points, mean error {error} px",
+  },
+  cameraStatusRotation: {
+    fr: "Caméra sur pied : rotation seule, des nuls mais pas de plan",
+    en: "Camera on a tripod: rotation only, nulls but no plane",
+  },
+  cameraHintNulls: {
+    fr: "Clique un point, Maj et clic pour en ajouter, ou entoure-les : un nul suivra chacun.",
+    en: "Click a point, Shift-click to add more, or draw around them: a null will follow each one.",
+  },
+  cameraStatusFailed: {
+    fr: "La caméra n'a pas pu être résolue.",
+    en: "The camera could not be solved.",
+  },
+  cameraSolved: {
+    fr: "Caméra résolue : {points} points, écart moyen {error} px. Choisis des points dans le panneau Trackine.",
+    en: "Camera solved: {points} points, mean error {error} px. Pick points in the Trackine panel.",
+  },
+  cameraRotationOnly: {
+    fr: "Caméra sur pied : seulement la rotation. Un nul suit bien ; un plan n'a pas de profondeur ici.",
+    en: "Camera on a tripod: rotation only. A null follows well; a plane has no depth here.",
+  },
+  cameraFailed: { fr: "Caméra non résolue : {reason}.", en: "Camera not solved: {reason}." },
+  cameraFailTexture: { fr: "trop peu de détails à suivre", en: "too little detail to track" },
+  cameraFailShort: { fr: "le clip est trop court", en: "the clip is too short" },
+  cameraFailRelief: {
+    fr: "aucune paire d'images ne donne de relief",
+    en: "no pair of frames gives any depth",
+  },
+  cameraFailParallax: {
+    fr: "la caméra ne se déplace pas assez",
+    en: "the camera does not move enough",
+  },
+  cameraFailLost: { fr: "la caméra s'est perdue en route", en: "the camera got lost on the way" },
+  cameraHint: {
+    fr: "Clique un point, Maj et clic pour en ajouter, ou entoure-les. Trois points ou plus posent un plan : glisse sa grille pour la placer.",
+    en: "Click a point, Shift-click to add more, or draw around them. Three points or more make a plane: drag its grid to place it.",
+  },
+  noPointChosen: { fr: "Aucun point choisi", en: "No point chosen" },
+  pointsChosen: { fr: "Points choisis : {count}", en: "Points chosen: {count}" },
+  clearChoice: { fr: "Tout désélectionner", en: "Clear the choice" },
+  fieldFocal: { fr: "Focale", en: "Focal length" },
+  focalUnknown: { fr: "Inconnue, fixe", en: "Unknown, fixed" },
+  focalKnown: { fr: "Connue", en: "Known" },
+  focalVarying: { fr: "Variable (zoom)", en: "Varying (zoom)" },
+  tipFocal: {
+    fr: "Inconnue et fixe donne le plus juste. Variable seulement pour un vrai zoom pendant le plan : un travelling avant s'y confond",
+    en: "Unknown and fixed is the most accurate. Varying only for a real zoom during the shot: a forward move looks the same",
+  },
+  fieldFocalLength: { fr: "Longueur", en: "Length" },
+  fieldSensor: { fr: "Capteur", en: "Sensor" },
+  tipSensor: {
+    fr: "Largeur du capteur : 36 mm en plein format, environ 23,5 mm en APS-C",
+    en: "Sensor width: 36 mm for full frame, about 23.5 mm for APS-C",
+  },
+  fieldDetail: { fr: "Détail", en: "Detail" },
+  detailLight: { fr: "Léger", en: "Light" },
+  detailNormal: { fr: "Normal", en: "Normal" },
+  detailFine: { fr: "Fin", en: "Fine" },
+  tipDetail: {
+    fr: "Points suivis par image : léger 250, normal 500, fin 1 000 (plus lent, plus juste sur un décor riche)",
+    en: "Points tracked per frame: light 250, normal 500, fine 1,000 (slower, more accurate on a rich scene)",
+  },
+  cameraOutNulls: { fr: "Un nul par point", en: "One null per point" },
+  cameraOutPlane: { fr: "Un clip sur le plan", en: "A clip on the plane" },
+  fieldSize: { fr: "Taille", en: "Size" },
+  fieldAngle: { fr: "Angle", en: "Angle" },
+  cameraNoPlane: {
+    fr: "Ces points sont alignés : choisis-en qui ne le sont pas pour poser un plan.",
+    en: "These points are in a line: pick some that are not to make a plane.",
+  },
+  cameraNull: { fr: "Point du décor {point}", en: "Scene point {point}" },
+  cameraLabel: { fr: "Trackine : Suivre la caméra", en: "Trackine: Track the camera" },
+  cameraPlaneDone: { fr: "Le clip est posé sur le plan.", en: "The clip is placed on the plane." },
 } as const;
 
 export type TextKey = keyof typeof TEXTS;

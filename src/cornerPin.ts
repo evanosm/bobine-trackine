@@ -16,7 +16,7 @@ import type {
 } from "@bobine/plugin-sdk";
 import { type Sample, simplifyNumber } from "./keyframes";
 import { fitOf, motionAt, placement } from "./model";
-import { placedTrack } from "./pointOutputs";
+import { clipLocal, placedTrack } from "./pointOutputs";
 import type { TrackPoint } from "./points";
 
 export const CORNER_KEYS = [
@@ -151,6 +151,28 @@ export function cornerPinCommands(
   if (used.length < 3) return [];
   const placed = placedTrack(sequence, video, source, used, tolerance);
   const offset = video.timeline_start - target.timeline_start;
+  const entries: PinnedCorners[] = [];
+  for (const p of placed) {
+    const time = p.time + offset;
+    const corners = cornersOf(p.at);
+    if (corners) entries.push({ time, corners });
+  }
+  return pinCommands(sequence, target, targetSize, entries);
+}
+
+/** Coins visés (pixels de séquence, ordre de l'effet) à un instant relatif au début de la cible. */
+export type PinnedCorners = { time: number; corners: [Vec2, Vec2, Vec2, Vec2] };
+
+/**
+ * Commandes qui posent l'effet `corner_pin` sur `target` et l'animent pour que ses coins tombent
+ * sur `entries` ; les instants hors de la cible sont ignorés, vide s'il n'en reste aucun.
+ */
+export function pinCommands(
+  sequence: Sequence,
+  target: Clip,
+  targetSize: { width: number; height: number },
+  entries: PinnedCorners[],
+): CornerPinCommand[] {
   const tracks: Record<CornerKey, Sample<number>[]> = {
     tl_x: [],
     tl_y: [],
@@ -161,11 +183,8 @@ export function cornerPinCommands(
     bl_x: [],
     bl_y: [],
   };
-  for (const p of placed) {
-    const time = p.time + offset;
+  for (const { time, corners } of entries) {
     if (time < 0 || time > target.duration) continue;
-    const corners = cornersOf(p.at);
-    if (!corners) continue;
     const values = cornerOffsets(sequence, target, targetSize, time, corners);
     for (const key of CORNER_KEYS) tracks[key].push({ time, value: values[key] });
   }
@@ -194,4 +213,32 @@ export function cornerPinCommands(
     },
     { type: "PasteKeyframes", clip: target.id, at: start, keys },
   ];
+}
+
+/**
+ * Coins d'une surface suivie sur le clip `video` (instant du média, pixels de sa source : haut
+ * gauche, haut droite, bas droite, bas gauche) posés sur `target` par l'effet `corner_pin` :
+ * chaque surface passe par le placement de la vidéo à son instant (la vidéo peut être animée).
+ */
+export function quadPinCommands(
+  sequence: Sequence,
+  video: Clip,
+  source: { width: number; height: number },
+  quads: { t: number; q: [Vec2, Vec2, Vec2, Vec2] }[],
+  target: Clip,
+  targetSize: { width: number; height: number },
+): CornerPinCommand[] {
+  const fit = fitOf(sequence, source);
+  const offset = video.timeline_start - target.timeline_start;
+  const entries: PinnedCorners[] = [];
+  for (const { t, q } of quads) {
+    const time = clipLocal(video, t);
+    if (time < 0 || time > video.duration) continue;
+    const place = placement(motionAt(video, time), fit);
+    const corners = q.map((p) =>
+      place.toSequence({ x: p.x - source.width / 2, y: p.y - source.height / 2 }),
+    ) as [Vec2, Vec2, Vec2, Vec2];
+    entries.push({ time: time + offset, corners });
+  }
+  return pinCommands(sequence, target, targetSize, entries);
 }

@@ -4,9 +4,12 @@ import type { Follow } from "./follow";
 
 /**
  * Ce que fait le calcul : stabiliser un clip vidéo, accrocher un texte à la vidéo dessous, ou
- * suivre des points posés sur un clip vidéo.
+ * suivre des points posés sur un clip vidéo, une surface (quatre coins) ou la caméra 3D.
  */
-export type Action = "stabilize" | "follow" | "track";
+export type Action = "stabilize" | "follow" | "track" | "surface" | "camera";
+
+/** Toutes les actions (messages reçus : une action inconnue est ignorée). */
+export const ACTIONS: Action[] = ["stabilize", "follow", "track", "surface", "camera"];
 
 /**
  * Où va le résultat d'un suivi : les images clés du texte lui-même, ou un objet nul animé
@@ -87,6 +90,9 @@ export const PRESETS: Record<Action, { id: PresetId; apply: (o: Options) => Opti
   ],
   // Les réglages du suivi de points sont dans le panneau (`TrackOptions` de `points.ts`).
   track: [],
+  // Suivre une surface, suivre la caméra : leurs réglages sont dans le panneau.
+  surface: [],
+  camera: [],
 };
 
 /** Le préréglage qui donne exactement ces réglages, sinon `custom` (« Personnalisé »). */
@@ -139,7 +145,7 @@ function isJob(value: unknown): value is Job {
   return (
     typeof j.clip === "string" &&
     typeof j.name === "string" &&
-    (j.action === "stabilize" || j.action === "follow" || j.action === "track") &&
+    ACTIONS.includes(j.action as Action) &&
     (j.progress === null || (typeof j.progress === "number" && Number.isFinite(j.progress))) &&
     typeof j.started === "number" &&
     typeof j.cancelling === "boolean"

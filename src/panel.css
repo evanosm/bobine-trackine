@@ -507,6 +507,58 @@ body {
   display: none;
 }
 
+/* ── Suivre une surface, suivre la caméra ──────────────────────────────── */
+.panel {
+  /* Points du décor résolus, selon leur erreur de reprojection. */
+  --point-good: #3dd68c;
+  --point-fair: #ffc53d;
+  --point-poor: #ff6369;
+}
+
+.panel:not([data-action="surface"]) [data-action="surface"],
+.panel:not([data-action="camera"]) [data-action="camera"] {
+  display: none;
+}
+
+.panel[data-action="surface"] .frame,
+.panel[data-action="camera"] .frame {
+  max-height: 340px;
+}
+
+.panel[data-action="surface"] .frame canvas,
+.panel[data-action="camera"] .frame canvas {
+  touch-action: none;
+  cursor: crosshair;
+}
+
+/* Les barres d'outils sont en flex : un élément caché le reste. */
+.track-tools [hidden] {
+  display: none;
+}
+
+.camera-status {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.camera-status[data-status="failed"] {
+  color: var(--point-poor);
+}
+
+.unit-select {
+  flex: none;
+  height: 100%;
+  padding: 0 0 0 var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--color-fg-subtle, #777);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .frame canvas,
   .primary,
