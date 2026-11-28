@@ -6,7 +6,7 @@ Identifiant : `genez.trackine`. Demande Bobine 0.4.2 ou plus récente (panneaux 
 
 ## Ce qu'il fait
 
-Trois commandes, dans le menu Plugins, la palette (Ctrl+K) et le clic droit sur un clip, et un panneau dans la
+Quatre commandes, dans le menu Plugins, la palette (Ctrl+K) et le clic droit sur un clip, et un panneau dans la
 bibliothèque :
 
 - **Suivre.** Le suivi de points : on pose de 1 à 4 points sur l'image d'un clip vidéo (le sélectionné, sinon
@@ -40,6 +40,13 @@ bibliothèque :
   est lié (sortie « Objet nul ») : on y lie ensuite d'autres clips dans l'Inspector. Ce préréglage garde son propre
   suivi de zone : sur le banc, il traverse une occultation que le suivi de points ne sait pas encore traverser
   ([docs/qualite.md](docs/qualite.md)).
+- **Suivre le masque** (Bobine 0.6 ou plus, masques). Un masque d'un clip vidéo suit ce qu'il entoure. Le tracé de
+  l'image de départ (interpolé s'il est animé) sert de référence ; Trackine suit la zone qu'il entoure, avec des
+  points pris dans le tracé, loin de son bord, et transforme sommets ET poignées par le modèle de la méthode choisie :
+  position ; position et rotation ; position, échelle et rotation ; position, échelle, rotation et inclinaison ;
+  perspective. Résultat : une image clé du tracé par image analysée, proposée en une étape d'historique ; les images
+  clés du tracé comprises dans la plage suivie sont remplacées, les autres gardées. La commande suit le masque choisi
+  en dernier dans le panneau (sinon le premier), en avant depuis la tête de lecture, puis propose le résultat.
 
 Dans tous les cas, Bobine montre la proposition sur la timeline : tu l'appliques ou tu l'annules. Une fois
 appliquée, c'est une étape de l'historique (« Trackine : Stabiliser le plan »), annulable, et les images clés sont
@@ -65,6 +72,13 @@ quatre boutons d'analyse : une image en arrière, en arrière, en avant, une ima
 | Adapter le motif   | non     | Le motif mélange celui du départ et le dernier retrouvé, aux images sûres (90 % et plus) : suit un objet qui change. |
 | Seuil de confiance | 80 %    | En dessous, la règle suivante s'applique.                                                                            |
 | Sous le seuil      | arrêter | S'arrêter (rien d'inventé), continuer, prolonger le mouvement, ou adapter le motif à ce qui est trouvé.              |
+
+Suivre le masque, dans le panneau : le choix du masque (s'il y en a plusieurs) et de la méthode, gardée avec le suivi
+(défaut : position, échelle et rotation). Le tracé est dessiné sur l'image à la tête de lecture : plein une fois
+suivi, estompé là où l'image est douteuse, en pointillés là où il vient encore du projet. Les quatre boutons
+d'analyse partent de l'image affichée ; la courbe de confiance montre la ressemblance de la zone à celle du départ
+(un trait sous la courbe marque une image douteuse). Glisser le tracé entier le corrige à cette image : s'il avait été
+analysé après, l'analyse repart de là. « Appliquer » propose les images clés du tracé.
 
 Réglages des commandes, dans « Mes extensions » (ceux du suivi de points sont dans le panneau, gardés avec
 le suivi) :
@@ -103,6 +117,12 @@ Limites connues :
   réouverture du projet. Les images clés appliquées, elles, restent dans le projet.
 - Un clip à vitesse variable ou inversé : le suivi de points suppose une vitesse constante.
 - « Un nul par point » demande une confirmation par nul (une proposition chacun).
+- Suivi de masque : la zone suivie est une seule surface (un objet qui se plie ou se déforme n'est suivi qu'en
+  moyenne), sans traversée d'occultation (le suivi s'arrête à la dernière image sûre). « Position » seule ne corrige
+  pas le roulis d'une caméra à la main (1,7 px sur le banc). Une image clé du tracé avec courbe d'accélération est
+  lue linéaire pour le tracé de départ. Une proposition prend 500 commandes au plus : au-delà (plus de 16 s à
+  30 im./s), une image sur deux (ou plus) reçoit une image clé, et Trackine le dit. Un tracé dont le nombre de
+  points change après l'analyse remet le suivi à zéro. Le visage (contour, repères) n'est pas encore suivi.
 
 Qualité mesurée sur des plans à mouvement connu (caméra à la main, flou de bougé, occultation, marche) :
 [docs/qualite.md](docs/qualite.md).
@@ -112,11 +132,11 @@ Qualité mesurée sur des plans à mouvement connu (caméra à la main, flou de 
 ```
 bobine.json        manifeste (source de vérité : permissions, commandes, réglages, panneau, programmes natifs)
 src/main.ts        logique : une ligne par outil (`register…`), rien d'autre
-src/tools/         logique, un fichier par outil (stabilize, follow, points) + socle commun (job.ts : un calcul
+src/tools/         logique, un fichier par outil (stabilize, follow, points, mask) + socle commun (job.ts : un calcul
                    à la fois, progression, Annuler, natif, commandes ; proposal.ts : calcul puis proposition)
 src/panel.ts       panneau : point d'entrée, la liste des outils
 src/panel/         panneau : coquille commune (shell.ts : clip choisi, image, carte « En cours », événements),
-                   interface d'un outil (tool.ts), un fichier par outil (stabilize, follow, points)
+                   interface d'un outil (tool.ts), un fichier par outil (stabilize, follow, points, mask)
 src/*.ts           fonctions pures (modèle, trajectoires, suivi, sorties), testées dans test/
 test/              tests du plugin (vitest)
 worker/            programme natif en Rust : moteur de suivi et protocole 1 des programmes natifs de Bobine
@@ -165,6 +185,14 @@ Protocole du programme natif (`trackine-worker --bobine-worker 1`, une ligne JSO
 | `track_points` | `frames`, `direction` (`forward` depuis la première image du lot, `backward` depuis la dernière), `steps` (facultatif), `points` (`id`, `x`, `y` du centre du motif, demi-côtés `feature_w`, `feature_h`, `search_w`, `search_h`, en pixels de ces images), `options` (`prefilter` : `none`, `blur` avec `blur` en px, `sharpen` ; `subpixel`, `adapt`, `threshold` 0 à 1, `below` : `stop`, `continue`, `extrapolate`, `adapt`) | `start` (instant de l'image de départ), `frames` : par image analysée, `t` et les points encore suivis (`id`, `x`, `y`, `confidence` 0 à 1, `sharpness`, `state` : `tracked`, `low`, `extrapolated`, `adapted`) ; un point arrêté n'y est plus |
 | `track_save`   | `key`, `data` (objet JSON avec un champ `version` entier, 8 Mo au plus)                                                                                                                                                                                                                                                                                                                                                          | `true` ; écrit `tracks/<empreinte de la clé>.json` dans le dossier de travail                                                                                                                                                                  |
 | `track_load`   | `key`                                                                                                                                                                                                                                                                                                                                                                                                                            | le `data` gardé sous cette clé, ou `null`                                                                                                                                                                                                      |
+| `track_mask`   | `frames`, `direction`, `steps` (comme `track_points`), `outline` (tracé aplati, `[{x, y}]` en pixels de ces images, à l'image de départ), `method` (`position`, `rotation`, `similarity`, `affine`, `perspective`)                                                                                                                                                                                                               | `start`, `points` (points suivis), `lost`, `frames` : par image suivie, `t`, `m` (modèle départ → image, homographie 3 × 3 rangée par lignes), `confidence` (0 à 1), `state` (`reliable`, `doubtful`)                                          |
+
+Suivi de masque : `worker/src/mask.rs` (points de Shi-Tomasi dans le tracé, loin du bord ; Lucas-Kanade aller-retour
+d'image en image, puis recalage contre l'image de départ ramenée par le modèle : pas de dérive ; RANSAC à graine fixe
+du modèle de la méthode, `geometry.rs` : translation, rotation seule, similitude, affine, homographie ; mêmes seuils
+de confiance que le suivi de zone, arrêt après une image perdue ou trois douteuses de suite). Côté plugin :
+`src/maskTrack.ts` (repères calque, source et lot ; tracé transformé, sommets et poignées ; format gardé, version 1 ;
+images clés proposées), `src/tools/mask.ts`, `src/panel/mask.ts`. Banc : `worker/examples/mask_quality.rs`.
 
 La caméra 3D (`worker/src/camera/`, lot T6, pas encore branchée dans le plugin) résout la caméra de chaque image et un
 nuage de points (pistes sur tout le clip, matrice essentielle, PnP, ajustement de faisceaux), puis reprojette en 2D
@@ -204,6 +232,8 @@ ta machine. `pnpm build:js` reconstruit seulement la logique.
    l'onglet Trackine de la bibliothèque : il suit le clip sélectionné).
 4. Pour suivre des points, sélectionne la vidéo, ouvre l'onglet Trackine, choisis l'outil « Suivre des points »,
    ajoute un point, glisse-le sur un détail contrasté, puis analyse en avant.
+5. Pour suivre un masque, dessine un masque sur la vidéo dans l'Inspector, ouvre l'onglet Trackine, choisis l'outil
+   « Suivre le masque », la méthode, analyse en avant, puis « Appliquer ».
 
 Après `pnpm build`, désactive puis réactive le plugin dans « Mes extensions » : le programme natif est relancé au
 prochain appel. Son stderr arrive dans le journal de Bobine.

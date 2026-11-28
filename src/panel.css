@@ -438,6 +438,20 @@ body {
   display: none;
 }
 
+/* Suivre le masque : comme les points, l'image est l'outil (le tracé s'y glisse). */
+.panel:not([data-action="mask"]) [data-action="mask"] {
+  display: none;
+}
+
+.panel[data-action="mask"] .frame {
+  max-height: 340px;
+}
+
+.panel[data-action="mask"] .frame canvas {
+  touch-action: none;
+  cursor: move;
+}
+
 /* ── Suivre des points ──────────────────────────────────────────────────── */
 /* L'image est l'outil : plus grande, et le pointeur y glisse les points (pas de défilement). */
 .panel[data-action="track"] .frame {

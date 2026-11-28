@@ -25,11 +25,15 @@
       {
         "id": "follow",
         "title": { "fr": "Accrocher le texte", "en": "Pin the text" }
+      },
+      {
+        "id": "mask",
+        "title": { "fr": "Suivre le masque", "en": "Track the mask" }
       }
     ],
     "menus": {
-      "plugins": ["track", "stabilize", "follow"],
-      "clip": ["track", "stabilize", "follow"]
+      "plugins": ["track", "stabilize", "follow", "mask"],
+      "clip": ["track", "stabilize", "follow", "mask"]
     },
     "settings": [
       {

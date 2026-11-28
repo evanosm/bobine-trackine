@@ -4,9 +4,9 @@ import type { Follow } from "./follow";
 
 /**
  * Ce que fait le calcul : stabiliser un clip vidéo, accrocher un texte à la vidéo dessous, ou
- * suivre des points posés sur un clip vidéo.
+ * suivre des points posés sur un clip vidéo, ou suivre un masque du clip.
  */
-export type Action = "stabilize" | "follow" | "track";
+export type Action = "stabilize" | "follow" | "track" | "mask";
 
 /**
  * Où va le résultat d'un suivi : les images clés du texte lui-même, ou un objet nul animé
@@ -87,6 +87,8 @@ export const PRESETS: Record<Action, { id: PresetId; apply: (o: Options) => Opti
   ],
   // Les réglages du suivi de points sont dans le panneau (`TrackOptions` de `points.ts`).
   track: [],
+  // La méthode du suivi de masque est dans le panneau, gardée avec le suivi (`maskTrack.ts`).
+  mask: [],
 };
 
 /** Le préréglage qui donne exactement ces réglages, sinon `custom` (« Personnalisé »). */
@@ -139,7 +141,10 @@ function isJob(value: unknown): value is Job {
   return (
     typeof j.clip === "string" &&
     typeof j.name === "string" &&
-    (j.action === "stabilize" || j.action === "follow" || j.action === "track") &&
+    (j.action === "stabilize" ||
+      j.action === "follow" ||
+      j.action === "track" ||
+      j.action === "mask") &&
     (j.progress === null || (typeof j.progress === "number" && Number.isFinite(j.progress))) &&
     typeof j.started === "number" &&
     typeof j.cancelling === "boolean"

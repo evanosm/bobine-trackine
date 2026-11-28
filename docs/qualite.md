@@ -235,3 +235,50 @@ focales voisines en mode zoom, focale libre pour les images situées entre deux 
   distance 1, justes pour poser un objet sur le décor lointain, pas pour mesurer.
 - Les pistes sont suivies d'image en image (Lucas-Kanade) : un point suivi longtemps glisse un peu, ce qui borne
   probablement la dérive vers 0,3 à 1 % sur ces plans.
+
+## Suivi de masque (lot T2, 2026-11-28)
+
+### Banc
+
+`worker/examples/mask_quality.rs`, sans FFmpeg : une forme texturée (octogone de 420 × 300 px en 1080p) bouge sur un
+fond texturé, filmée par la caméra à la main du plan `main` de `make-clips.mjs` (mêmes sinus de tremblement et de
+roulis, panoramique de 60 px/s, deux instants à 120 im./s mélangés pour le flou de bougé), plus un grain de capteur
+(± 2 niveaux). Images de 960 × 540 à 30 im./s pendant 4 s, comme le plugin les demande. Le masque est posé sur le
+contour de la forme à la première image ; mesure : écart de chaque sommet du tracé suivi à sa vraie place, sur chaque
+image analysée, en pixels 1080p. Mouvements propres de la forme : glissement (translation), 20° par seconde
+(rotation), de 100 % à 148 % en tournant un peu (échelle), panneau qui pivote jusqu'à ±20 % de fuite (perspective).
+
+```sh
+(cd worker && cargo run --release --example mask_quality)
+```
+
+### Résultats
+
+| Mouvement   | Méthode                       | Couvert   | Écart des sommets (RMS / max) | Temps |
+| ----------- | ----------------------------- | --------- | ----------------------------- | ----- |
+| translation | position                      | 120 / 120 | 1,70 / 4,05 px                | 2,7 s |
+| translation | perspective                   | 120 / 120 | 0,03 / 0,10 px                | 3,6 s |
+| rotation    | position et rotation          | 120 / 120 | 0,01 / 0,02 px                | 4,5 s |
+| échelle     | position, échelle et rotation | 120 / 120 | 0,01 / 0,03 px                | 3,4 s |
+| perspective | affine                        | 8 / 120   | 6,20 / 15,26 px               | 0,3 s |
+| perspective | perspective                   | 120 / 120 | 0,02 / 0,05 px                | 2,9 s |
+
+Lecture :
+
+- **Repère « moins de 1 px sur `main` » : atteint** pour chaque méthode adaptée au mouvement (0,05 px au pire en
+  perspective). Le recalage de chaque image contre l'image de départ ramenée par le modèle évite toute dérive : le
+  premier essai, qui ne recalait que tant que la zone ressemblait au départ (±10 % d'échelle, ±6°), dérivait de
+  0,7 px en 8 images de perspective dans les tests de `mask.rs` (images de 320 px).
+- **« Position » seule** garde 1,7 px RMS sur une translation pure : la caméra à la main roule (0,9° au plus), et une
+  translation ne sait pas tourner. C'est le comportement attendu de la méthode ; « position et rotation » le corrige.
+- **Affine sur une perspective** : le suivi s'arrête à la 8e image, honnêtement (écart au modèle de plus de 1 px,
+  images douteuses de suite), plutôt que de poser un tracé faux. Choisir « perspective ».
+- Ces chiffres sont plus bas que ceux du suivi de points sur `main` (0,15 px) : pas de compression ici, et des
+  dizaines de points par zone au lieu d'un motif. À refaire sur un plan réel.
+
+### Limites connues
+
+- Plan rendu sans compression ni changement d'éclairage ; pas d'occultation de la forme mesurée (le suivi s'arrête
+  quand elle est cachée, testé seulement dans `mask.rs`).
+- Écart mesuré sur les sommets seulement ; les poignées sont transformées par le même modèle (testé dans
+  `test/maskTrack.test.ts`), pas mesurées au banc.
