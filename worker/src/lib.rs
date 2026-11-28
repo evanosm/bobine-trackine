@@ -16,5 +16,6 @@ pub mod region;
 pub mod rng;
 pub mod stabilize;
 pub mod store;
+pub mod surface;
 #[cfg(test)]
 mod synthetic;
