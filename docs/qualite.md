@@ -151,3 +151,87 @@ prend 36 s sur un M1 Pro, copie et relecture des images comprises : moins d'une 
   seul (une voiture), dont la trajectoire cachée est recalée aux deux bouts mais pas mesurée.
 - Le flou fort reste le cas le plus difficile du suivi (1,9 px RMS) : la zone floue ressemble moins à son motif de
   référence net.
+
+## Caméra 3D (lot T6, moteur seul)
+
+Passe du 2026-11-28 sur le moteur de résolution de caméra du programme natif (`worker/src/camera/`), avant toute
+intégration dans le plugin.
+
+### Banc
+
+Aucun FFmpeg : une pièce de synthèse (sol, plafond, quatre murs, un bloc et un pilier, texture de bruit à trois
+échelles) est rendue en Rust par lancer de rayons (2 × 2 échantillons par pixel) depuis une caméra connue
+(`worker/src/camera/scene.rs`). Les images passent par le protocole (`camera_solve`), comme dans Bobine.
+
+```sh
+(cd worker && cargo run --release --example camera_quality)   # 300 images de 480 × 270
+(cd worker && cargo test --release -- --ignored)              # plan long à la main, repères vérifiés
+```
+
+300 images de 480 × 270, focale vraie 432 px (champ horizontal de 58°). Mouvements : travelling latéral, panoramique
+de 40° avec déplacement, marche à la main (balancement, tremblement à plusieurs fréquences), panoramique avec zoom
+(×1,4), travelling avant avec zoom, rotation seule (pied), pièce sans texture. « Bruit » : bruit de capteur gaussien
+(3 niveaux de gris sur 255).
+
+Mesures : erreur de reprojection sur toutes les mesures gardées ; dérive = écart de la trajectoire après le meilleur
+alignement de similitude (Umeyama), maximal et quadratique, en % du chemin parcouru ; orientation = écart maximal de
+la rotation de chaque caméra par rapport à la première ; focale = écart relatif moyen (zoom compris).
+
+### Résultats
+
+| Plan                    | Focale        | Résultat                    | Reprojection (moy. / RMS) | Dérive (max / RMS) | Orientation | Focale |
+| ----------------------- | ------------- | --------------------------- | ------------------------- | ------------------ | ----------- | ------ |
+| travelling              | fixed_known   | solved, 677 points          | 0,15 / 0,31 px            | 0,34 % / 0,22 %    | 0,07°       | —      |
+| travelling              | fixed_unknown | solved, 685 points          | 0,16 / 0,33 px            | 0,39 % / 0,24 %    | 0,12°       | 1,5 %  |
+| pano + translation      | fixed_known   | solved, 740 points          | 0,13 / 0,23 px            | 1,11 % / 0,55 %    | 0,12°       | —      |
+| pano + translation      | fixed_unknown | solved, 749 points          | 0,13 / 0,23 px            | 1,06 % / 0,59 %    | 0,17°       | 0,2 %  |
+| pano + translation      | varying       | solved, 736 points          | 0,13 / 0,23 px            | 2,48 % / 1,49 %    | 0,43°       | 0,6 %  |
+| main                    | fixed_known   | solved, 498 points          | 0,16 / 0,28 px            | 0,35 % / 0,17 %    | 0,05°       | —      |
+| main                    | fixed_unknown | solved, 513 points          | 0,17 / 0,29 px            | 0,47 % / 0,22 %    | 0,13°       | 0,1 %  |
+| main, bruit             | fixed_unknown | solved, 521 points          | 0,17 / 0,28 px            | 0,39 % / 0,20 %    | 0,13°       | 0,2 %  |
+| pano + zoom             | varying       | solved, 972 points          | 0,15 / 0,25 px            | 8,88 % / 2,10 %    | 0,77°       | 2,6 %  |
+| travelling avant + zoom | varying       | solved, 788 points          | 0,18 / 0,29 px            | 2,71 % / 1,03 %    | 2,41°       | 43,5 % |
+| rotation seule          | fixed_unknown | rotation_only, 1 115 points | 0,10 / 0,15 px            | —                  | 0,07°       | 0,1 %  |
+| sans texture            | fixed_unknown | failed (not_enough_texture) | —                         | —                  | —           | —      |
+
+Repères (reprojection < 0,5 px, dérive < 1 %) :
+
+- reprojection : atteint partout (0,10 à 0,18 px en moyenne) ;
+- dérive : atteinte pour le travelling et la marche à la main, à la limite pour le panoramique avec déplacement
+  (1,1 %), pas atteinte en focale variable (2,5 % sans vrai zoom, 2,7 % et 8,9 % avec zoom) ;
+- focale inconnue : retrouvée à 0,1 à 1,5 % près quand la caméra tourne ou se déplace latéralement ;
+- rotation seule : reconnue (`rotation_only`), orientation à 0,07° près et focale à 0,1 % près ;
+- sans texture : `failed` propre, en 0,4 s.
+
+Temps (Apple M1 Pro, build release, programme natif seul, suivi des points compris) : 2,2 à 3,4 s pour 300 images de
+480 px, jusqu'à 6 s quand la machine compile à côté.
+
+### Ce qui compte dans le moteur
+
+1. **Focale de la paire de départ** : quand elle est inconnue, celle qui explique le mieux la paire par une rotation
+   pure. Avec une focale supposée fausse, une vraie rotation pure montrait un angle de triangulation de plusieurs
+   degrés (classée « en mouvement », nuage faux) ; avec elle, l'angle tombe à zéro et la rotation seule est reconnue.
+   C'est aussi le meilleur point de départ de l'ajustement : focale inconnue du panoramique de 9,9 % à 0,2 %
+   d'erreur, dérive de 14,6 % à 1,1 %.
+2. **Paires de départ proches et lointaines** (écarts de 1 à 32 images clés) : avec des paires voisines seulement,
+   un mouvement lent était pris pour une rotation pure.
+3. **Affinage final sur toutes les images** (points contre toutes les caméras, puis caméras contre tous les points,
+   trois tours) : dérive de 0,39 à 0,34 % (travelling), de 0,43 à 0,35 % (main).
+
+Essayés sans gain : images clés deux fois plus serrées (deux fois plus lent, dérive égale), rappel plus fort entre
+focales voisines en mode zoom, focale libre pour les images situées entre deux images clés.
+
+### Limites connues
+
+- Plans synthétiques seulement : pas de distorsion d'objectif, pas de rolling shutter, pas de flou de bougé, pas
+  d'objet qui bouge seul dans le décor (écarté comme aberrant s'il est minoritaire, non mesuré). Centre optique
+  supposé au milieu de l'image, pixels carrés.
+- **Focale variable** : un zoom et un travelling avant se ressemblent (effet « Vertigo ») ; sur le travelling avant
+  avec zoom, la focale est fausse de 43 % alors que la trajectoire reste à 2,7 %. Ne choisir `varying` que pour un
+  vrai zoom ; à focale fixe, `fixed_unknown` est nettement plus juste.
+- Scène entièrement plane (un seul mur filmé de face) : la matrice essentielle à 8 points y est dégénérée, la paire de
+  départ peut manquer. Non mesuré.
+- Rotation seule : une seule focale pour tout le clip (pas de zoom sur pied) ; les points sont des directions à
+  distance 1, justes pour poser un objet sur le décor lointain, pas pour mesurer.
+- Les pistes sont suivies d'image en image (Lucas-Kanade) : un point suivi longtemps glisse un peu, ce qui borne
+  probablement la dérive vers 0,3 à 1 % sur ces plans.

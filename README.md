@@ -155,6 +155,11 @@ Protocole du programme natif (`trackine-worker --bobine-worker 1`, une ligne JSO
 | `track_save`   | `key`, `data` (objet JSON avec un champ `version` entier, 8 Mo au plus)                                                                                                                                                                                                                                                                                                                                                          | `true` ; écrit `tracks/<empreinte de la clé>.json` dans le dossier de travail                                                                                                                                                                  |
 | `track_load`   | `key`                                                                                                                                                                                                                                                                                                                                                                                                                            | le `data` gardé sous cette clé, ou `null`                                                                                                                                                                                                      |
 
+La caméra 3D (`worker/src/camera/`, lot T6, pas encore branchée dans le plugin) résout la caméra de chaque image et un
+nuage de points (pistes sur tout le clip, matrice essentielle, PnP, ajustement de faisceaux), puis reprojette en 2D
+ce qu'on pose dans la scène : méthodes `camera_solve`, `camera_project` et `camera_plane`, décrites dans
+`docs/plan-suivi-complet.md` (§ 8.1) ; banc à vérité terrain sans FFmpeg : `worker/examples/camera_quality.rs`.
+
 Le programme ne lit que les fichiers du dossier `BOBINE_WORK_DIR` : un chemin absolu ou qui contient `..` est
 refusé (`bad_path`). Il avance la progression ligne par ligne et s'arrête quand stdin se ferme.
 
