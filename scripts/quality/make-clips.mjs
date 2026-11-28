@@ -171,12 +171,15 @@ for (const scene of SCENES) {
       ],
     ]);
   // Images d'analyse comme Bobine les donne (niveaux de gris) : `<largeur>-<cadence>.raw`, à
-  // 480 et 640 px, à 15 im./s (une image sur 2) et 30 im./s (toutes).
-  for (const [width, height] of [
-    [480, 270],
-    [640, 360],
+  // 480 et 640 px, à 15 im./s (une image sur 2) et 30 im./s (toutes) ; 960 et 1280 px à 30 im./s
+  // pour le suivi de points.
+  for (const [width, height, rates] of [
+    [480, 270, [15, 30]],
+    [640, 360, [15, 30]],
+    [960, 540, [30]],
+    [1280, 720, [30]],
   ]) {
-    for (const fps of [15, 30]) {
+    for (const fps of rates) {
       run([
         ...["-i", clip],
         ...["-vf", `framestep=${30 / fps},scale=${width}:${height}:flags=area,format=gray`],

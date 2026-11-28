@@ -127,6 +127,103 @@ const TEXTS = {
   jobPercent: { fr: "{percent} %", en: "{percent} %" },
   jobLeft: { fr: "{percent} % · encore {time}", en: "{percent} % · {time} left" },
   jobCancelling: { fr: "Arrêt…", en: "Stopping…" },
+
+  // Suivre (points) : notifications.
+  trackLabel: { fr: "Suivre", en: "Track" },
+  runTrack: { fr: "Suivre", en: "Track" },
+  noPointHere: {
+    fr: "Aucun point n'est posé à cette image : place les points d'abord.",
+    en: "No point is placed on this frame: place the points first.",
+  },
+  nothingToTrack: { fr: "Rien à analyser dans ce sens.", en: "Nothing to analyse that way." },
+  pointStopped: {
+    fr: "Le point {point} s'arrête à {at} s : il n'est plus reconnu.",
+    en: "Point {point} stops at {at} s: it is no longer recognised.",
+  },
+  tracked: { fr: "Points suivis jusqu'au bout.", en: "Points tracked to the end." },
+  pointOutside: {
+    fr: "Un point est trop près du bord de l'image.",
+    en: "A point is too close to the edge of the frame.",
+  },
+  pointUniform: {
+    fr: "Un point est posé sur une zone trop unie : choisis un détail contrasté.",
+    en: "A point sits on a plain area: pick a contrasted detail.",
+  },
+  pointPlaced: {
+    fr: "Point posé au centre : place-le dans le panneau Trackine, puis relance Suivre.",
+    en: "Point placed in the middle: move it in the Trackine panel, then run Track again.",
+  },
+  nothingToApply: {
+    fr: "Rien à appliquer : analyse d'abord les points.",
+    en: "Nothing to apply: analyse the points first.",
+  },
+  noTarget: {
+    fr: "Choisis le clip qui reçoit le suivi.",
+    en: "Choose the clip that receives the tracking.",
+  },
+  pointNull: { fr: "Point {point}", en: "Point {point}" },
+  nullsMade: { fr: "Objets nuls créés : {count}.", en: "Null objects created: {count}." },
+  cornersNeedUpdate: {
+    fr: "Les coins demandent Bobine 0.6.4 ou plus.",
+    en: "Corners need Bobine 0.6.4 or later.",
+  },
+  cornersDone: { fr: "Coins posés sur le clip.", en: "Corners pinned on the clip." },
+  trackApplied: { fr: "Suivi appliqué.", en: "Tracking applied." },
+
+  // Suivre (points) : panneau.
+  fieldTool: { fr: "Outil", en: "Tool" },
+  toolStabilize: { fr: "Stabiliser le plan", en: "Stabilize the shot" },
+  toolTrack: { fr: "Suivre des points", en: "Track points" },
+  trackHint: {
+    fr: "Glisse un point pour le placer, ses coins pour changer sa taille ; Alt et glisser décale l'attache.",
+    en: "Drag a point to place it, its corners to resize it; Alt and drag moves the attach point.",
+  },
+  addPoint: { fr: "Ajouter un point", en: "Add a point" },
+  removePoint: { fr: "Retirer le point {point}", en: "Remove point {point}" },
+  analyzeGroup: { fr: "Analyser", en: "Analyse" },
+  analyzeBackOne: { fr: "Une image en arrière", en: "One frame back" },
+  analyzeBack: { fr: "Analyser en arrière", en: "Analyse backward" },
+  analyzeForward: { fr: "Analyser en avant", en: "Analyse forward" },
+  analyzeForwardOne: { fr: "Une image en avant", en: "One frame forward" },
+  fieldConfidence: { fr: "Confiance", en: "Confidence" },
+  fieldPrefilter: { fr: "Avant comparaison", en: "Before matching" },
+  prefilterNone: { fr: "Rien", en: "Nothing" },
+  prefilterBlur: { fr: "Flouter", en: "Blur" },
+  prefilterSharpen: { fr: "Accentuer", en: "Sharpen" },
+  tipPrefilter: {
+    fr: "Flouter atténue le grain et le flou de bougé ; accentuer aide un motif peu contrasté",
+    en: "Blur softens grain and motion blur; sharpen helps a low-contrast pattern",
+  },
+  fieldBlur: { fr: "Flou", en: "Blur" },
+  fieldSubpixel: { fr: "Sous-pixel", en: "Subpixel" },
+  fieldAdapt: { fr: "Adapter le motif", en: "Adapt the pattern" },
+  tipAdapt: {
+    fr: "Le motif suit un objet qui change d'aspect ; un peu de dérive possible",
+    en: "The pattern follows an object whose look changes; may drift a little",
+  },
+  fieldThreshold: { fr: "Seuil de confiance", en: "Confidence threshold" },
+  fieldBelow: { fr: "Sous le seuil", en: "Below the threshold" },
+  belowStop: { fr: "S'arrêter", en: "Stop" },
+  belowContinue: { fr: "Continuer", en: "Continue" },
+  belowExtrapolate: { fr: "Prolonger le mouvement", en: "Extrapolate the motion" },
+  belowAdapt: { fr: "Adapter le motif", en: "Adapt the pattern" },
+  fieldApplyTo: { fr: "Appliquer à", en: "Apply to" },
+  outStabilize: { fr: "Ce clip, stabilisé", en: "This clip, stabilized" },
+  outTransform: { fr: "Un autre clip", en: "Another clip" },
+  outRaw: { fr: "Un nul par point", en: "One null per point" },
+  outCorners: { fr: "Les coins d'un clip", en: "The corners of a clip" },
+  tipCorners: {
+    fr: "Points 1 à 4 : haut gauche, haut droite, bas gauche, bas droite (le 4e se déduit avec 3 points)",
+    en: "Points 1 to 4: top left, top right, bottom left, bottom right (3 points infer the 4th)",
+  },
+  fieldTarget: { fr: "Clip", en: "Clip" },
+  noTargets: { fr: "Aucun clip au même moment", en: "No clip at the same time" },
+  fieldAxes: { fr: "Axes", en: "Axes" },
+  axesXY: { fr: "X et Y", en: "X and Y" },
+  axesX: { fr: "X seul", en: "X only" },
+  axesY: { fr: "Y seul", en: "Y only" },
+  runApply: { fr: "Appliquer", en: "Apply" },
+  pointLabel: { fr: "Point {point}", en: "Point {point}" },
 } as const;
 
 export type TextKey = keyof typeof TEXTS;

@@ -282,6 +282,91 @@ fn refine_at_level(
     Some((v, weak))
 }
 
+/// Affinage Lucas-Kanade d'un motif rectangulaire (translation seule, méthode « inverse
+/// compositionnelle » : gradients du motif calculés une fois). `template` est centré sur
+/// `((largeur − 1) / 2, (hauteur − 1) / 2)` ; `start` = position de ce centre dans `image`. Gain
+/// et décalage de luminosité sont compensés à chaque itération (comme la corrélation normalisée).
+/// Rend la position affinée, ou `None` si le calcul ne converge pas (motif uni, divergence).
+pub(crate) fn refine_translation(
+    template: &Plane,
+    image: &Plane,
+    start: Point,
+    iterations: usize,
+) -> Option<Point> {
+    let (tw, th) = (template.width, template.height);
+    let (cx, cy) = ((tw as f64 - 1.0) / 2.0, (th as f64 - 1.0) / 2.0);
+    let (gx, gy) = template.gradients();
+    let n = (tw * th) as f64;
+    let mean_t = template.data.iter().map(|&v| f64::from(v)).sum::<f64>() / n;
+    let spread_t = (template
+        .data
+        .iter()
+        .map(|&v| (f64::from(v) - mean_t).powi(2))
+        .sum::<f64>()
+        / n)
+        .sqrt();
+    // Matrice de structure du motif (constante : c'est l'intérêt de la méthode inverse). Le bord
+    // du motif est sauté : ses gradients y sont faussés par le bord répété.
+    let inner = |i: usize, j: usize| i > 0 && j > 0 && i + 1 < tw && j + 1 < th;
+    let (mut gxx, mut gxy, mut gyy) = (0.0f64, 0.0f64, 0.0f64);
+    for j in 0..th {
+        for i in 0..tw {
+            if !inner(i, j) {
+                continue;
+            }
+            let k = j * tw + i;
+            let (ix, iy) = (f64::from(gx.data[k]), f64::from(gy.data[k]));
+            gxx += ix * ix;
+            gxy += ix * iy;
+            gyy += iy * iy;
+        }
+    }
+    let det = gxx * gyy - gxy * gxy;
+    if det.abs() < 1e-12 || spread_t < 1e-6 {
+        return None;
+    }
+    let mut c = start;
+    let mut window = vec![0.0f64; tw * th];
+    for _ in 0..iterations {
+        // Fenêtre de l'image sous le motif, puis sa moyenne et son écart type.
+        for j in 0..th {
+            for i in 0..tw {
+                let x = c.x + i as f64 - cx;
+                let y = c.y + j as f64 - cy;
+                window[j * tw + i] = f64::from(image.sample(x, y));
+            }
+        }
+        let mean_i = window.iter().sum::<f64>() / n;
+        let spread_i = (window.iter().map(|v| (v - mean_i).powi(2)).sum::<f64>() / n).sqrt();
+        if spread_i < 1e-6 {
+            return None;
+        }
+        let gain = spread_t / spread_i;
+        let (mut bx, mut by) = (0.0, 0.0);
+        for j in 0..th {
+            for i in 0..tw {
+                if !inner(i, j) {
+                    continue;
+                }
+                let k = j * tw + i;
+                let error = (window[k] - mean_i) * gain - (f64::from(template.data[k]) - mean_t);
+                bx += f64::from(gx.data[k]) * error;
+                by += f64::from(gy.data[k]) * error;
+            }
+        }
+        let step = Point::new((gyy * bx - gxy * by) / det, (gxx * by - gxy * bx) / det);
+        if !step.x.is_finite() || !step.y.is_finite() {
+            return None;
+        }
+        // Méthode inverse : le pas calculé sur le motif se retranche de la position.
+        c = c.minus(step);
+        if step.x.hypot(step.y) < 0.001 {
+            break;
+        }
+    }
+    Some(c)
+}
+
 /// Écart absolu moyen (en niveaux de gris) entre la fenêtre autour de `p` dans `a` et celle
 /// autour de `q` dans `b`.
 pub(crate) fn window_error(a: &Plane, b: &Plane, p: Point, q: Point, radius: usize) -> f64 {

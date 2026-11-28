@@ -1,6 +1,6 @@
 # Trackine 2 : le système de suivi complet
 
-Date : 2026-11-28. Statut : **plan à valider** (questions au §7).
+Date : 2026-11-28. Statut : **tranché** (§7) ; T1 fait sur la branche `feat/t1-points` (§10).
 Demande de l'utilisateur du même jour : « Trackine, pas juste un stabilisateur : rétro-ingénierie du système d'After
 Effects pour le reprendre dans Trackine. »
 
@@ -18,21 +18,21 @@ le résultat à une cible (calque, effet, masque), et pouvoir corriger à la mai
 
 Un **point de suivi** = trois éléments dessinés sur l'image :
 
-| Élément | Rôle |
-| --- | --- |
-| Zone de motif (feature region) | Le carré dont on cherche la ressemblance d'image en image |
+| Élément                           | Rôle                                                                                     |
+| --------------------------------- | ---------------------------------------------------------------------------------------- |
+| Zone de motif (feature region)    | Le carré dont on cherche la ressemblance d'image en image                                |
 | Zone de recherche (search region) | Où chercher le motif dans l'image suivante ; plus grande = mouvements rapides, plus lent |
-| Point d'attache (attach point) | Où la cible est posée ; peut être décalé du motif (suivre un coin, poser à côté) |
+| Point d'attache (attach point)    | Où la cible est posée ; peut être décalé du motif (suivre un coin, poser à côté)         |
 
 Types de suivi, selon le nombre de points :
 
-| Type | Points | Résultat |
-| --- | --- | --- |
-| Stabiliser | 1 (position), 2 (+ rotation, échelle) | Mouvement INVERSE posé sur le calque lui-même (ancre, position, rotation, échelle) |
-| Transformer | 1 ou 2 | Mouvement posé sur un AUTRE calque (position, rotation, échelle) |
-| Coins parallèles | 3 | Effet Corner Pin, 4e coin déduit (parallélogramme : affine) |
-| Coins en perspective | 4 | Effet Corner Pin (homographie) |
-| Brut | 1 à 4 | Données seules, reprises par expression |
+| Type                 | Points                                | Résultat                                                                           |
+| -------------------- | ------------------------------------- | ---------------------------------------------------------------------------------- |
+| Stabiliser           | 1 (position), 2 (+ rotation, échelle) | Mouvement INVERSE posé sur le calque lui-même (ancre, position, rotation, échelle) |
+| Transformer          | 1 ou 2                                | Mouvement posé sur un AUTRE calque (position, rotation, échelle)                   |
+| Coins parallèles     | 3                                     | Effet Corner Pin, 4e coin déduit (parallélogramme : affine)                        |
+| Coins en perspective | 4                                     | Effet Corner Pin (homographie)                                                     |
+| Brut                 | 1 à 4                                 | Données seules, reprises par expression                                            |
 
 Options du suivi :
 
@@ -55,15 +55,15 @@ confiance = qualité de la meilleure correspondance.
 
 Deux temps, analyse en tâche de fond puis stabilisation, recalculée sans réanalyse quand un réglage change.
 
-| Réglage | Valeurs |
-| --- | --- |
-| Résultat | Mouvement lissé, aucun mouvement (pied) |
-| Lissage | % (défaut 50) |
-| Méthode | Position ; position, échelle, rotation ; perspective ; **déformation par sous-espaces** (défaut : maillage qui déforme localement) |
-| Garder l'échelle | Ne pas corriger les zooms avant/arrière |
-| Cadrage | Stabiliser seulement (bords visibles) ; recadrer ; recadrer et agrandir automatiquement (défaut) ; **synthétiser les bords** (pris dans les images voisines) |
-| Agrandissement auto max, agrandissement en plus | % |
-| Avancé | analyse détaillée (plus de points), ondulation de l'obturateur roulant (auto, renforcée), recadrer moins / lisser plus, plage des images pour synthétiser, adoucir le raccord des bords synthétisés, afficher les points de suivi (on en sélectionne et supprime, la stabilisation les ignore) |
+| Réglage                                         | Valeurs                                                                                                                                                                                                                                                                                        |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Résultat                                        | Mouvement lissé, aucun mouvement (pied)                                                                                                                                                                                                                                                        |
+| Lissage                                         | % (défaut 50)                                                                                                                                                                                                                                                                                  |
+| Méthode                                         | Position ; position, échelle, rotation ; perspective ; **déformation par sous-espaces** (défaut : maillage qui déforme localement)                                                                                                                                                             |
+| Garder l'échelle                                | Ne pas corriger les zooms avant/arrière                                                                                                                                                                                                                                                        |
+| Cadrage                                         | Stabiliser seulement (bords visibles) ; recadrer ; recadrer et agrandir automatiquement (défaut) ; **synthétiser les bords** (pris dans les images voisines)                                                                                                                                   |
+| Agrandissement auto max, agrandissement en plus | %                                                                                                                                                                                                                                                                                              |
+| Avancé                                          | analyse détaillée (plus de points), ondulation de l'obturateur roulant (auto, renforcée), recadrer moins / lisser plus, plage des images pour synthétiser, adoucir le raccord des bords synthétisés, afficher les points de suivi (on en sélectionne et supprime, la stabilisation les ignore) |
 
 ### 1.3 Suivi de masque
 
@@ -85,14 +85,14 @@ Le reste (Roto Brush, remplissage d'après le contenu) n'est pas du suivi : un a
 
 ## 2. Ce que Trackine 1.1 a déjà
 
-| AE | Trackine 1.1 | Écart |
-| --- | --- | --- |
-| Suiveur de points | « Accrocher le texte » : une zone = le texte, position (+ taille, rotation) | Texte seulement, zone imposée, pas de zone de recherche ni de point d'attache, pas de correction, pas de choix de cible |
-| Confiance | `Reliable / Doubtful / Lost`, arrêt quand perdu, la caméra porte une zone cachée 2 s | Pas de politique au choix (continuer, extrapoler, adapter), confiance non montrée image par image |
-| Stabilisateur | Similitude (position, rotation, échelle), lissage gaussien, caméra fixe, recadrage auto ≤ 150 % | Pas de perspective, de maillage, d'obturateur roulant, de bords synthétisés, ni de choix des points |
-| Coins | Moteur : `TrackMode::Planar` (homographie) existe dans `region.rs` | Rien d'exposé ; Bobine n'a pas d'effet de coins |
-| Masque | Rien | Bobine a les masques (0.5, tracé `BezierPath` animé), mais le SDK 0.4.0 ne type pas leurs commandes |
-| Nuls | Sortie « Objet nul » (Bobine 0.5) | Un seul nul ; pas un nul par point (sortie brute) |
+| AE                | Trackine 1.1                                                                                    | Écart                                                                                                                   |
+| ----------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Suiveur de points | « Accrocher le texte » : une zone = le texte, position (+ taille, rotation)                     | Texte seulement, zone imposée, pas de zone de recherche ni de point d'attache, pas de correction, pas de choix de cible |
+| Confiance         | `Reliable / Doubtful / Lost`, arrêt quand perdu, la caméra porte une zone cachée 2 s            | Pas de politique au choix (continuer, extrapoler, adapter), confiance non montrée image par image                       |
+| Stabilisateur     | Similitude (position, rotation, échelle), lissage gaussien, caméra fixe, recadrage auto ≤ 150 % | Pas de perspective, de maillage, d'obturateur roulant, de bords synthétisés, ni de choix des points                     |
+| Coins             | Moteur : `TrackMode::Planar` (homographie) existe dans `region.rs`                              | Rien d'exposé ; Bobine n'a pas d'effet de coins                                                                         |
+| Masque            | Rien                                                                                            | Bobine a les masques (0.5, tracé `BezierPath` animé), mais le SDK 0.4.0 ne type pas leurs commandes                     |
+| Nuls              | Sortie « Objet nul » (Bobine 0.5)                                                               | Un seul nul ; pas un nul par point (sortie brute)                                                                       |
 
 ## 3. Ce que Bobine permet, ce qui manque
 
@@ -103,13 +103,13 @@ Possible sans toucher l'app : images en gris (`media.frames`), programme natif, 
 synthétisés, coins) peut sortir en plan **rendu** par Trackine. Prix : le résultat n'est plus des images clés
 modifiables. On garde donc deux sorties : **images clés** (ce que le modèle de Bobine sait animer) et **rendu**.
 
-| Besoin | Côté | Où le faire |
-| --- | --- | --- |
-| Commandes de masques et d'effets dans le SDK | SDK seul (régénérer `commands.ts` depuis `schema/commands.json` actuel) | `bobine-plugin-sdk` 0.5.0 |
-| Effet « coins » (homographie d'un clip) dans le rendu | App | `IDEAS.md`, après la pile d'effets (0.6-F) ; sans lui, coins = sortie rendue |
-| Couleur pour le canal RVB ou saturation | App (`media.frames` ne donne que du gris ?) | à vérifier ; sinon luminance seule, suffisant au départ |
-| Garder les données de suivi d'un clip (reprendre, corriger) | Plugin | dossier de données du plugin, clé = clip + empreinte du média ; à confirmer (§7) |
-| Poignées sur l'image du viewer | App (surcouche de plugin) | pas nécessaire : le panneau dessine déjà l'image et la zone, on y met les poignées |
+| Besoin                                                      | Côté                                                                    | Où le faire                                                                        |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Commandes de masques et d'effets dans le SDK                | SDK seul (régénérer `commands.ts` depuis `schema/commands.json` actuel) | `bobine-plugin-sdk` 0.5.0                                                          |
+| Effet « coins » (homographie d'un clip) dans le rendu       | App                                                                     | `IDEAS.md`, après la pile d'effets (0.6-F) ; sans lui, coins = sortie rendue       |
+| Couleur pour le canal RVB ou saturation                     | App (`media.frames` ne donne que du gris ?)                             | à vérifier ; sinon luminance seule, suffisant au départ                            |
+| Garder les données de suivi d'un clip (reprendre, corriger) | Plugin                                                                  | dossier de données du plugin, clé = clip + empreinte du média ; à confirmer (§7)   |
+| Poignées sur l'image du viewer                              | App (surcouche de plugin)                                               | pas nécessaire : le panneau dessine déjà l'image et la zone, on y met les poignées |
 
 ## 4. Algorithmes
 
@@ -133,13 +133,13 @@ modifiables. On garde donc deux sorties : **images clés** (ce que le modèle de
 
 Trackine a sa version à lui ; un lot qui demande l'app attend le milestone de Bobine qui l'apporte (ordre strict).
 
-| Lot | Version | Contenu | Demande |
-| --- | --- | --- | --- |
-| **T1** | 1.2 | **Suiveur de points.** Commande « Suivre » sur n'importe quel clip vidéo. Panneau : 1 à 4 points posés sur l'image (motif, recherche, attache, glissés à la souris), analyser en avant, en arrière, image par image, depuis la tête de lecture ; courbe de confiance sous l'image ; correction d'un point à une image puis reprise de l'analyse depuis là. Options : traitement avant comparaison, sous-pixel, adapter le motif, politique sous le seuil (continuer, s'arrêter, extrapoler, adapter). Sorties : stabiliser (inverse sur le clip), transformer (vers un clip choisi, X et Y, X, Y), un nul par point (brut). « Accrocher le texte » devient un préréglage de « Suivre ». | rien |
-| **T2** | 1.3 | **Suivi de masque** : un masque du clip suit ce qu'il entoure, cinq méthodes (position jusqu'à perspective), images clés du tracé. | SDK 0.5.0 (commandes de masques) |
-| **T3** | 1.4 | **Stabilisateur complet** : méthodes position, similitude, perspective, maillage ; garder l'échelle ; cadrage en quatre choix ; analyse détaillée ; points de suivi affichés et supprimables ; obturateur roulant. Similitude et position en images clés, le reste en rendu (`media.encode`). Réglages changés sans réanalyse (analyse gardée). | rien (rendu) |
-| **T4** | 1.5 | **Suivi de surface et coins** : dessiner une surface, la suivre (homographie) ; sorties : masque suivi, nul, et coins : rendu d'une image ou d'une vidéo posée sur la surface (remplacer un écran) tant que Bobine n'a pas d'effet de coins, puis images clés de l'effet quand il existe. | effet « coins » dans l'app (IDEAS) pour la version modifiable |
-| T5 | plus tard | Visage (contour, repères), bords synthétisés si T3 ne les a pas. | modèle ONNX et licence |
+| Lot    | Version   | Contenu                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Demande                                                       |
+| ------ | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| **T1** | 1.2       | **Suiveur de points.** Commande « Suivre » sur n'importe quel clip vidéo. Panneau : 1 à 4 points posés sur l'image (motif, recherche, attache, glissés à la souris), analyser en avant, en arrière, image par image, depuis la tête de lecture ; courbe de confiance sous l'image ; correction d'un point à une image puis reprise de l'analyse depuis là. Options : traitement avant comparaison, sous-pixel, adapter le motif, politique sous le seuil (continuer, s'arrêter, extrapoler, adapter). Sorties : stabiliser (inverse sur le clip), transformer (vers un clip choisi, X et Y, X, Y), un nul par point (brut). « Accrocher le texte » devient un préréglage de « Suivre ». | rien                                                          |
+| **T2** | 1.3       | **Suivi de masque** : un masque du clip suit ce qu'il entoure, cinq méthodes (position jusqu'à perspective), images clés du tracé.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | SDK 0.5.0 (commandes de masques)                              |
+| **T3** | 1.4       | **Stabilisateur complet** : méthodes position, similitude, perspective, maillage ; garder l'échelle ; cadrage en quatre choix ; analyse détaillée ; points de suivi affichés et supprimables ; obturateur roulant. Similitude et position en images clés, le reste en rendu (`media.encode`). Réglages changés sans réanalyse (analyse gardée).                                                                                                                                                                                                                                                                                                                                         | rien (rendu)                                                  |
+| **T4** | 1.5       | **Suivi de surface et coins** : dessiner une surface, la suivre (homographie) ; sorties : masque suivi, nul, et coins : rendu d'une image ou d'une vidéo posée sur la surface (remplacer un écran) tant que Bobine n'a pas d'effet de coins, puis images clés de l'effet quand il existe.                                                                                                                                                                                                                                                                                                                                                                                               | effet « coins » dans l'app (IDEAS) pour la version modifiable |
+| T5     | plus tard | Visage (contour, repères), bords synthétisés si T3 ne les a pas.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | modèle ONNX et licence                                        |
 
 Hors Trackine : caméra 3D (Bobine reste 2D), rotoscopie, remplissage.
 
@@ -191,3 +191,38 @@ dans le programme natif**, puis tout ce qu'on pose dans la scène est **reprojet
 Tout sort ensemble : Bobine 0.6.4 apporte l'effet `corner_pin` et le SDK 0.5.0 (commandes de masques et d'effets) ;
 Trackine 2.0.0 regroupe T1 à T4 et T6 (T5 plus tard). Ordre : effet `corner_pin`, suivi de points et résolution de
 caméra en parallèle ; puis SDK 0.5.0 ; puis masque, stabilisateur complet, surface, sorties de la caméra.
+
+## 10. État de T1 (2026-11-28, branche `feat/t1-points`)
+
+Fait, version du plugin laissée à 1.1.0 (2.0.0 posée à la fusion) :
+
+- **Moteur** (`worker/src/points.rs`) : corrélation normalisée du motif dans la zone de recherche sur une pyramide
+  (trois meilleurs pics affinés étage par étage), sous-pixel par parabole puis Lucas-Kanade
+  (`lk::refine_translation`), confiance = corrélation, netteté = écart au second pic ; flou ou accentuation avant
+  comparaison, sous-pixel au choix, motif adapté (moitié départ, moitié dernier trouvé, à 90 % de confiance et plus),
+  politique sous le seuil (s'arrêter, continuer, prolonger le mouvement, adapter le motif). Analyse en avant ou en
+  arrière (`FrameSet::frame_at`). Protocole : `track_points`, `track_save`, `track_load`.
+- **Plugin** : commande « Suivre » (menu Plugins, palette, clic droit) ; sur un texte, son préréglage « Accrocher le
+  texte » (la commande `follow` reste). Panneau : outil « Suivre des points », 1 à 4 points dessinés en canvas et
+  glissés (motif, zone, attache par Alt), quatre boutons d'analyse depuis l'image affichée, courbe de confiance,
+  correction qui relance l'analyse depuis l'image corrigée. Calcul mené par la logique, Annuler et progression comme
+  les autres calculs.
+- **Sorties** : ce clip stabilisé (1 point : position ; 2 : aussi rotation et échelle), un autre clip (X et Y, X, Y ;
+  rotation et échelle avec 2 points), un nul par point, coins (effet `corner_pin`, 3 points parallèles ou 4).
+- **Données gardées** : format JSON version 1 (`src/points.ts`), clé = id du clip + empreinte du média (sinon
+  chemin, taille d'image et durée), dans `tracks/` du dossier de travail du programme natif.
+- **Banc** : quatre points sur `net`, `main`, `flou`, `occultation`, `marche` ; 0,15 px RMS sur `main` à 960 px
+  (repère < 0,5 px atteint en moyenne, 0,6 px au pire). Détail et réglages comparés : `docs/qualite.md`.
+
+À savoir avant la fusion :
+
+- Le dossier de travail est vidé par Bobine à chaque session (`native_worker.rs::slot`) : le suivi gardé ne survit
+  pas à un redémarrage de Bobine. Pour le garder vraiment, il faudrait un dossier de données du plugin qui dure
+  (côté app) ou l'écrire dans le projet.
+- Coins : aucune sonde sans effet n'existe dans l'API 0.4 ; l'option apparaît si le manifeste exige Bobine 0.6.4
+  (à poser avec la 2.0.0) ou si le projet a déjà un effet `corner_pin`. Types locaux dans `src/cornerPin.ts`, à
+  remplacer par ceux du SDK 0.5.0.
+- « Accrocher le texte » garde le suivi de zone : le suivi de points est meilleur sur le flou (0,54 px contre 1,9)
+  mais ne traverse pas encore une occultation. Reprendre la traversée du suivi de zone dans le suivi de points
+  permettrait de n'avoir qu'un moteur.
+- Panneau vu seulement dans un navigateur avec un faux Bobine (captures 375 et 1 280 px), pas dans Bobine.

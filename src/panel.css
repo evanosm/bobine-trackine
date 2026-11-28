@@ -431,9 +431,79 @@ body {
   display: none;
 }
 
-/* Les réglages de l'autre action n'existent pas pour ce clip. */
-.panel[data-action="stabilize"] .group[data-action="follow"],
-.panel[data-action="follow"] .group[data-action="stabilize"] {
+/* Les réglages des autres actions n'existent pas pour ce clip. */
+.panel:not([data-action="follow"]) .group[data-action="follow"],
+.panel:not([data-action="stabilize"]) .group[data-action="stabilize"],
+.panel:not([data-action="track"]) [data-action="track"] {
+  display: none;
+}
+
+/* ── Suivre des points ──────────────────────────────────────────────────── */
+/* L'image est l'outil : plus grande, et le pointeur y glisse les points (pas de défilement). */
+.panel[data-action="track"] .frame {
+  max-height: 340px;
+}
+
+.panel[data-action="track"] .frame canvas {
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.track-tools {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.track-hint {
+  margin: 0;
+  color: var(--color-fg-muted, #999);
+  font-size: var(--text-xs);
+}
+
+.points-bar,
+.analyze {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.point-name {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.analyze .glyph {
+  flex: 1;
+  height: var(--control-h);
+  background: var(--field);
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.curve-label {
+  margin: var(--space-1) 0 0;
+  color: var(--color-fg-muted, #999);
+  font-size: var(--text-xs);
+}
+
+.curve {
+  display: block;
+  width: 100%;
+  height: 56px;
+  border-radius: var(--radius-sm, 6px);
+  background: var(--field);
+}
+
+.panel[data-state="empty"] .track-tools {
   display: none;
 }
 

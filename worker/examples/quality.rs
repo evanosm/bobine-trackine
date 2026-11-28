@@ -359,12 +359,197 @@ fn track(scene: &str, dir: &Path, truth: &Truth, a: Analysis, scale: bool) -> Tr
     }
 }
 
+/// Points suivis (pixels 1080p de la première image) : quatre détails du décor ; pour
+/// « marche », plus à droite (la caméra file à droite, le décor traverse l'image vers la gauche).
+fn point_spots(scene: &str) -> Vec<Point> {
+    let shift: f64 = if scene == "marche" { 500.0 } else { 0.0 };
+    [
+        (960.0, 540.0),
+        (700.0, 400.0),
+        (1250.0, 700.0),
+        (1100.0, 350.0),
+    ]
+    .iter()
+    .map(|&(x, y)| Point::new((x + shift).min(1800.0), y))
+    .collect()
+}
+
+struct PointsRun {
+    /// Images du clip couvertes, en moyenne par point.
+    covered: f64,
+    total: usize,
+    rms: f64,
+    max: f64,
+}
+
+/// Suit des points (`track_points`, comme le panneau les pose) ; demi-côtés du motif et de la
+/// zone de recherche en pixels 1080p. Juge chaque image analysée contre la vérité.
+fn track_points_bench(
+    scene: &str,
+    dir: &Path,
+    truth: &Truth,
+    a: Analysis,
+    spots: &[Point],
+    // Demi-côtés du motif puis de la zone de recherche.
+    (feature, search): ((f64, f64), (f64, f64)),
+    options: Value,
+) -> PointsRun {
+    let f = a.width as f64 / truth.width;
+    let step = (truth.fps as usize / a.fps).max(1);
+    let raw = a.raw(dir);
+    let n = frames_of(&raw, a).len();
+    let work = work_dir(scene, &raw, a, n);
+    let points: Vec<Value> = spots
+        .iter()
+        .enumerate()
+        .map(|(i, &p)| {
+            let c = down(p, f);
+            json!({ "id": format!("p{i}"), "x": c.x, "y": c.y,
+                    "feature_w": feature.0 * f, "feature_h": feature.1 * f,
+                    "search_w": search.0 * f, "search_h": search.1 * f })
+        })
+        .collect();
+    let reply = call(
+        &work,
+        "track_points",
+        json!({ "frames": "frames-1.json", "direction": "forward", "points": points,
+                "options": options }),
+    );
+    let _ = std::fs::remove_dir_all(&work);
+    let frames = reply["result"]["frames"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let stills: Vec<Point> = spots.iter().map(|&p| truth.to_still(0, p)).collect();
+    let mut errors = Vec::new();
+    let mut covered = vec![1usize; spots.len()];
+    for (k, frame) in frames.iter().enumerate() {
+        let j = (k + 1) * step;
+        if j >= truth.cameras.len() {
+            break;
+        }
+        for p in frame["points"].as_array().cloned().unwrap_or_default() {
+            let i: usize = p["id"].as_str().unwrap_or("p0")[1..].parse().unwrap_or(0);
+            let g = |key: &str| p[key].as_f64().expect("nombre");
+            let seen = up(Point::new(g("x"), g("y")), f);
+            errors.push(seen.distance(truth.to_frame(j, stills[i])));
+            covered[i] = (k + 2) * step;
+        }
+    }
+    PointsRun {
+        covered: covered.iter().sum::<usize>() as f64 / covered.len() as f64,
+        total: truth.cameras.len(),
+        rms: rms(&errors),
+        max: errors.iter().copied().fold(0.0, f64::max),
+    }
+}
+
+/// Suivi de points : quatre points, motif de 48 px et zone de recherche de ± 84 px (1080p), à
+/// 640, 960 et 1280 px ; puis une zone de 360 × 120 px (un titre) au même moteur, pour la
+/// comparer au suivi de zone d'« Accrocher le texte ».
+fn points_report(root: &Path, scenes: &[&str]) {
+    println!();
+    println!("Suivi de points : quatre points, motif 48 × 48 px, recherche ± 84 px (1080p).");
+    println!();
+    println!("| Plan | Analyse | Réglages | Clip couvert (moyenne) | Écart (RMS / max) |");
+    println!("| --- | --- | --- | --- | --- |");
+    let widths = [640usize, 960, 1280];
+    for &scene in scenes {
+        let dir = root.join(scene);
+        let truth = Truth::read(&dir.join("truth.json"));
+        let mut runs: Vec<(usize, &str, Value)> = widths
+            .iter()
+            .map(|&w| (w, "sans traitement", json!({})))
+            .collect();
+        for (width, blur) in [(640, 1.0), (960, 1.0), (960, 2.0), (1280, 2.0)] {
+            let label = if blur == 1.0 {
+                "flou 1 px"
+            } else {
+                "flou 2 px"
+            };
+            runs.push((width, label, json!({ "prefilter": "blur", "blur": blur })));
+        }
+        if scene == "occultation" {
+            runs.push((960, "extrapoler", json!({ "below": "extrapolate" })));
+        }
+        if scene == "flou" || scene == "marche" {
+            runs.push((960, "seuil 70 %", json!({ "threshold": 0.7 })));
+            runs.push((960, "motif adapté", json!({ "adapt": true })));
+            runs.push((960, "adapter sous le seuil", json!({ "below": "adapt" })));
+        }
+        for (width, label, options) in runs {
+            let a = Analysis { width, fps: 30 };
+            let r = track_points_bench(
+                scene,
+                &dir,
+                &truth,
+                a,
+                &point_spots(scene),
+                ((24.0, 24.0), (84.0, 84.0)),
+                options,
+            );
+            println!(
+                "| {scene} | {} | {label} | {:.0} / {} | {:.2} / {:.2} px |",
+                a.label(),
+                r.covered,
+                r.total,
+                r.rms,
+                r.max
+            );
+        }
+    }
+    println!();
+    println!("Zone de 360 × 120 px (un titre) suivie comme un point, position seule.");
+    println!();
+    println!("| Plan | Analyse | Clip couvert | Écart (RMS / max) |");
+    println!("| --- | --- | --- | --- |");
+    for &scene in scenes {
+        let dir = root.join(scene);
+        let truth = Truth::read(&dir.join("truth.json"));
+        let zone = if scene == "marche" {
+            Point::new(ZONE.0 - 50.0, ZONE.1)
+        } else {
+            Point::new(ZONE.0, ZONE.1)
+        };
+        let spot = truth.to_frame(0, zone);
+        let a = Analysis {
+            width: 640,
+            fps: 30,
+        };
+        let r = track_points_bench(
+            scene,
+            &dir,
+            &truth,
+            a,
+            &[spot],
+            (
+                (ZONE_SIZE.0 / 2.0, ZONE_SIZE.1 / 2.0),
+                (ZONE_SIZE.0 / 2.0 + 150.0, ZONE_SIZE.1 / 2.0 + 150.0),
+            ),
+            json!({ "below": "extrapolate" }),
+        );
+        println!(
+            "| {scene} | {} | {:.0} / {} | {:.2} / {:.2} px |",
+            a.label(),
+            r.covered,
+            r.total,
+            r.rms,
+            r.max
+        );
+    }
+}
+
 fn main() {
     let root = PathBuf::from(
         std::env::args()
             .nth(1)
             .unwrap_or_else(|| "../quality/clips".into()),
     );
+    // `POINTS=1` : seulement le suivi de points (plus rapide).
+    if std::env::var("POINTS").is_ok() {
+        points_report(&root, &SCENES);
+        return;
+    }
     let stab_runs = [
         Analysis {
             width: 480,
@@ -441,4 +626,5 @@ fn main() {
             }
         }
     }
+    points_report(&root, &SCENES);
 }

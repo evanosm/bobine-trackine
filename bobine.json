@@ -3,8 +3,8 @@
   "kind": "plugin",
   "name": { "fr": "Trackine", "en": "Trackine" },
   "description": {
-    "fr": "Stabilise un plan qui tremble, ou accroche un texte à ce qu'il recouvre dans la vidéo, même quand quelque chose passe devant. Le résultat arrive en images clés ordinaires, proposées avant d'être appliquées.",
-    "en": "Steadies a shaky shot, or pins a text to what it covers in the video, even when something passes in front. The result comes as ordinary keyframes, shown before they are applied."
+    "fr": "Suit des points posés sur une vidéo et stabilise un plan qui tremble. Un texte s'accroche à ce qu'il recouvre, même quand quelque chose passe devant. Le résultat arrive en images clés ordinaires, proposées avant d'être appliquées.",
+    "en": "Tracks points placed on a video and steadies a shaky shot. A text pins to what it covers, even when something passes in front. The result comes as ordinary keyframes, shown before they are applied."
   },
   "author": "Genez",
   "icon": "assets/icon.svg",
@@ -15,6 +15,10 @@
   "contributes": {
     "commands": [
       {
+        "id": "track",
+        "title": { "fr": "Suivre", "en": "Track" }
+      },
+      {
         "id": "stabilize",
         "title": { "fr": "Stabiliser le plan", "en": "Stabilize the shot" }
       },
@@ -24,8 +28,8 @@
       }
     ],
     "menus": {
-      "plugins": ["stabilize", "follow"],
-      "clip": ["stabilize", "follow"]
+      "plugins": ["track", "stabilize", "follow"],
+      "clip": ["track", "stabilize", "follow"]
     },
     "settings": [
       {

@@ -1,7 +1,7 @@
 # Qualité du suivi et de la stabilisation
 
-Passe de qualité du 2026-11-27 (Trackine 1.1.0), mesurée comme celle de Scaline : des plans au mouvement connu, un
-chiffre avant et après chaque changement.
+Passe de qualité du 2026-11-27 (Trackine 1.1.0), complétée le 2026-11-28 par le suivi de points (T1), mesurée
+comme celle de Scaline : des plans au mouvement connu, un chiffre avant et après chaque changement.
 
 ## Banc de mesure
 
@@ -27,11 +27,15 @@ clés interpolées linéairement comme dans Bobine, en pixels 1080p :
 
 - stabilisation : « à-coups » = moyenne quadratique de la différence seconde de la position d'un point du décor
   d'image en image (coins et centre), avant et après correction ;
-- suivi : zone de 360 × 120 px (un titre), écart au vrai sur chaque image, et part du clip couverte avant l'arrêt.
+- suivi : zone de 360 × 120 px (un titre), écart au vrai sur chaque image, et part du clip couverte avant l'arrêt ;
+- suivi de points (T1) : quatre points posés sur des détails du décor à la première image, écart au vrai de
+  chaque point à chaque image analysée, et images couvertes avant l'arrêt du point (moyenne des quatre).
 
 ```sh
 node scripts/quality/make-clips.mjs
 (cd worker && cargo run --release --example quality -- ../quality/clips)
+# suivi de points seul (moins d'une minute) :
+(cd worker && POINTS=1 cargo run --release --example quality -- ../quality/clips)
 ```
 
 ## Résultats
@@ -76,6 +80,68 @@ total.
 
 Essayés sans gain mesurable (gardés tels quels) : analyse à 640 px au lieu de 480 pour stabiliser, fenêtre de
 Lucas-Kanade de 21 px au lieu de 15, 400 points au lieu de 200.
+
+## Suivi de points (T1, 2026-11-28)
+
+Moteur `worker/src/points.rs` (corrélation normalisée sur pyramide, parabole puis Lucas-Kanade). Quatre points,
+motif de 48 × 48 px et zone de recherche de ± 84 px en 1080p, analyse à 30 im./s, seuil de confiance 80 % et arrêt
+sous le seuil sauf mention. Écart au vrai en pixels 1080p (RMS / max), images couvertes en moyenne par point.
+
+| Plan        | Analyse | Sans traitement           | Flou 2 px (réglage par défaut)        |
+| ----------- | ------- | ------------------------- | ------------------------------------- |
+| net         | 960 px  | 120 / 120, 0,12 / 0,36 px | 120 / 120, 0,08 / 0,24 px             |
+| main        | 640 px  | 120 / 120, 0,19 / 0,60 px | (flou 1 px) 120 / 120, 0,18 / 0,58 px |
+| main        | 960 px  | 120 / 120, 0,17 / 0,60 px | 120 / 120, 0,15 / 0,59 px             |
+| main        | 1280 px | 120 / 120, 0,15 / 0,67 px | 120 / 120, 0,14 / 0,65 px             |
+| flou        | 960 px  | 98 / 120, 1,08 / 4,51 px  | 120 / 120, 1,01 / 6,30 px             |
+| occultation | 960 px  | 56 / 120, 0,21 / 1,78 px  | 56 / 120, 0,19 / 1,69 px              |
+| marche      | 640 px  | 86 / 120, 0,23 / 1,20 px  | (flou 1 px) 94 / 120, 0,22 / 0,75 px  |
+| marche      | 960 px  | 60 / 120, 0,33 / 2,36 px  | 112 / 120, 0,19 / 0,74 px             |
+| marche      | 1280 px | 57 / 120, 0,37 / 2,44 px  | 112 / 120, 0,20 / 0,93 px             |
+
+Autres réglages, à 960 px :
+
+| Plan        | Réglage                | Couvert   | Écart (RMS / max) |
+| ----------- | ---------------------- | --------- | ----------------- |
+| flou        | seuil 70 %             | 120 / 120 | 1,30 / 6,97 px    |
+| flou        | motif adapté           | 120 / 120 | 1,15 / 6,31 px    |
+| flou        | adapter sous le seuil  | 120 / 120 | 2,46 / 8,45 px    |
+| marche      | seuil 70 %             | 112 / 120 | 0,63 / 3,29 px    |
+| marche      | motif adapté           | 62 / 120  | 0,30 / 2,33 px    |
+| marche      | adapter sous le seuil  | 112 / 120 | 2,65 / 8,03 px    |
+| occultation | prolonger le mouvement | 120 / 120 | 4,83 / 49,39 px   |
+
+Lecture :
+
+- **Repère « moins de 0,5 px sur `main` » : atteint** en moyenne (0,15 px RMS à 960 px), pas sur chaque image : le
+  pire écart d'un point à une image reste de 0,6 px. `net` (0,08 px) donne le plancher de la mesure elle-même.
+- **Réglages par défaut retenus** : flou de 2 px avant comparaison (égal ou meilleur partout, et il tient la marche
+  rapide : 112 images au lieu de 60, 0,19 px au lieu de 0,33), analyse à 960 px quand le lot tient dans le budget
+  (640 px au-delà, `src/trackPlan.ts`), arrêt sous 80 %.
+- **Flou de bougé fort** (`flou`) : 1 px RMS, des pointes à 6 px. Le motif net de la première image ressemble mal à
+  ses images floues ; ni le motif adapté ni un seuil plus bas n'y gagnent. C'est le point faible du moteur.
+- **Occultation** : avec l'arrêt sous le seuil, les points cachés par la barre s'arrêtent (56 images sur 120) sans
+  rien inventer. « Prolonger le mouvement » couvre tout mais se trompe de 49 px au plus pendant le trou : utile pour
+  un objet au mouvement régulier, pas pour une caméra à la main.
+- **Adapter le motif sous le seuil** dérive (2,5 px RMS) : réservé à un objet qui change vraiment d'aspect.
+
+« Accrocher le texte » (zone de 360 × 120 px) suivi par ce moteur, à 640 px, en prolongeant le mouvement sous le
+seuil, contre le suivi de zone actuel (même tableau que plus haut, « Après ») :
+
+| Plan        | Moteur de points          | Suivi de zone actuel    |
+| ----------- | ------------------------- | ----------------------- |
+| main        | 120 / 120, 0,18 / 0,34 px | 120 / 120, 0,2 / 0,5 px |
+| flou        | 120 / 120, 0,54 / 1,54 px | 120 / 120, 1,9 / 4,7 px |
+| occultation | 60 / 120, 74,9 / 413 px   | 120 / 120, 0,3 / 0,6 px |
+| marche      | 120 / 120, 0,64 / 1,45 px | 120 / 120, 0,7 / 1,4 px |
+
+Le moteur de points est meilleur sur le flou, mais perd la zone quand quelque chose passe devant, ce que le suivi de
+zone sait traverser (la caméra la porte, puis il la retrouve) et que « Accrocher le texte » promet. **Le préréglage
+« Accrocher le texte » garde donc le suivi de zone actuel.** Piste : reprendre la traversée d'occultation du suivi de
+zone dans le suivi de points (lot suivant), puis comparer de nouveau.
+
+Vitesse : pas encore mesurée à part. Le banc de points (45 suivis de 4 points sur 120 images, de 640 à 1280 px)
+prend 36 s sur un M1 Pro, copie et relecture des images comprises : moins d'une seconde par suivi.
 
 ## Limites connues
 

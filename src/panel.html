@@ -35,10 +35,30 @@
         </figure>
         <p class="clip-name" id="name"></p>
         <p class="clip-meta" id="meta"></p>
+        <div class="track-tools" data-action="track">
+          <p class="track-hint" id="track-hint"></p>
+          <div class="points-bar">
+            <span class="point-name" id="point-name"></span>
+            <button class="ghost" id="add-point" type="button">Ajouter un point</button>
+            <button class="ghost" id="remove-point" type="button">Retirer</button>
+          </div>
+          <fieldset class="analyze" id="analyze" aria-label="Analyser">
+            <button class="ghost glyph" id="back-one" type="button">◂ 1</button>
+            <button class="ghost glyph" id="back" type="button">◂◂</button>
+            <button class="ghost glyph" id="forward" type="button">▸▸</button>
+            <button class="ghost glyph" id="forward-one" type="button">1 ▸</button>
+          </fieldset>
+          <p class="curve-label" id="confidence-label">Confiance</p>
+          <canvas class="curve" id="curve" aria-hidden="true"></canvas>
+        </div>
       </section>
 
       <form class="form" id="form" novalidate>
-        <div class="row">
+        <div class="row" id="tool-row">
+          <label class="label" for="tool" id="tool-label">Outil</label>
+          <select class="select" id="tool"></select>
+        </div>
+        <div class="row" id="preset-row">
           <label class="label" for="preset" id="preset-label">Préréglage</label>
           <select class="select" id="preset"></select>
         </div>
@@ -88,6 +108,71 @@
           <div class="row" id="output-row">
             <label class="label" for="output" id="output-label">Sortie</label>
             <select class="select" id="output"></select>
+          </div>
+        </fieldset>
+        <fieldset class="group" data-action="track">
+          <div class="row">
+            <label class="label" for="prefilter" id="prefilter-label">Avant comparaison</label>
+            <select class="select" id="prefilter"></select>
+          </div>
+          <div class="row" id="blur-row">
+            <label class="label" for="blur" id="blur-label">Flou</label>
+            <span class="input">
+              <input id="blur" type="number" min="0.5" max="20" step="0.5" inputmode="decimal" />
+              <span class="unit">px</span>
+            </span>
+          </div>
+          <div class="row">
+            <span class="label" id="subpixel-label">Sous-pixel</span>
+            <span class="switches">
+              <label class="switch">
+                <input id="subpixel" type="checkbox" aria-labelledby="subpixel-label" />
+              </label>
+            </span>
+          </div>
+          <div class="row">
+            <span class="label" id="adapt-label">Adapter le motif</span>
+            <span class="switches">
+              <label class="switch">
+                <input id="adapt" type="checkbox" aria-labelledby="adapt-label" />
+              </label>
+            </span>
+          </div>
+          <div class="row">
+            <label class="label" for="threshold" id="threshold-label">Seuil de confiance</label>
+            <span class="input">
+              <input id="threshold" type="number" min="0" max="100" step="5" inputmode="numeric" />
+              <span class="unit">%</span>
+            </span>
+          </div>
+          <div class="row">
+            <label class="label" for="below" id="below-label">Sous le seuil</label>
+            <select class="select" id="below"></select>
+          </div>
+          <div class="row" id="apply-row">
+            <label class="label" for="apply-to" id="apply-label">Appliquer à</label>
+            <select class="select" id="apply-to"></select>
+          </div>
+          <div class="row" id="target-row">
+            <label class="label" for="target" id="target-label">Clip</label>
+            <select class="select" id="target"></select>
+          </div>
+          <div class="row" id="axes-row">
+            <label class="label" for="axes" id="axes-label">Axes</label>
+            <select class="select" id="axes"></select>
+          </div>
+          <div class="row" id="transform-row">
+            <span class="label" id="transform-label">Suivre</span>
+            <span class="switches">
+              <label class="switch">
+                <input id="t-scale" type="checkbox" />
+                <span class="switch-text" id="t-scale-label">Taille</span>
+              </label>
+              <label class="switch">
+                <input id="t-rotation" type="checkbox" />
+                <span class="switch-text" id="t-rotation-label">Rotation</span>
+              </label>
+            </span>
           </div>
         </fieldset>
       </form>
