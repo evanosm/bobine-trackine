@@ -34,7 +34,7 @@ clés interpolées linéairement comme dans Bobine, en pixels 1080p :
 ```sh
 node scripts/quality/make-clips.mjs
 (cd worker && cargo run --release --example quality -- ../quality/clips)
-# suivi de points seul (une vingtaine de secondes) :
+# suivi de points seul (moins d'une minute) :
 (cd worker && POINTS=1 cargo run --release --example quality -- ../quality/clips)
 ```
 
