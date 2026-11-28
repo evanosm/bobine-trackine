@@ -13,7 +13,9 @@
 //!   chaque image suivie (suivi de masque, `mask.rs`) ;
 //! - `track_surface` `{frames, direction, steps?, corners}` : une surface plane suivie en
 //!   homographie (`surface.rs`) ;
-//! - `camera_solve`, `camera_project`, `camera_plane` : caméra 3D (voir `camera/protocol.rs`).
+//! - `camera_solve`, `camera_project`, `camera_plane` : caméra 3D (voir `camera/protocol.rs`) ;
+//! - `stab_analyze`, `stab_points`, `stab_solve`, `stab_estimate`, `stab_render` : stabilisateur
+//!   complet (voir `stab/protocol.rs`).
 //!
 //! `frames` est le chemin relatif de l'en-tête renvoyé par `media.frames` (champ `header`).
 
@@ -64,6 +66,11 @@ pub fn handle_line(work_dir: &Path, line: &str, emit: &mut dyn FnMut(Value)) {
         "camera_solve" => crate::camera::protocol::camera_solve(work_dir, params, &mut progress),
         "camera_project" => crate::camera::protocol::camera_project(params),
         "camera_plane" => crate::camera::protocol::camera_plane(params),
+        "stab_analyze" => crate::stab::protocol::stab_analyze(work_dir, params, &mut progress),
+        "stab_points" => crate::stab::protocol::stab_points(work_dir, params),
+        "stab_solve" => crate::stab::protocol::stab_solve(work_dir, params, &mut progress),
+        "stab_estimate" => crate::stab::protocol::stab_estimate(work_dir, params),
+        "stab_render" => crate::stab::protocol::stab_render(work_dir, params, &mut progress),
         other => Err(Failure::new(
             "unknown_method",
             other.chars().take(64).collect::<String>(),

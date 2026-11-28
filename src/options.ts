@@ -1,6 +1,7 @@
 // Réglages d'un calcul, préréglages et messages entre le panneau et la logique (fonctions pures,
 // testées). Une même forme sert aux commandes (réglages de « Mes extensions ») et au panneau.
 import type { Follow } from "./follow";
+import { isStabOptions, STAB_DEFAULTS, type StabOptions } from "./stabOptions";
 
 /**
  * Ce que fait le calcul : stabiliser un clip vidéo, accrocher un texte à la vidéo dessous, ou
@@ -24,15 +25,11 @@ export function outputsFor(canCreateNull: boolean): Output[] {
   return canCreateNull ? OUTPUTS : ["clip"];
 }
 
-export type Options = {
+export type Options = StabOptions & {
   /** Stabiliser : caméra fluide (le mouvement voulu reste) ou fixe (comme sur un pied). */
   camera: "smooth" | "locked";
   /** Stabiliser : lissage, 0 (léger) à 100 (fort). */
   smoothing: number;
-  /** Stabiliser : agrandir l'image juste assez pour cacher les bords. */
-  crop: boolean;
-  /** Stabiliser : agrandissement maximal, 100 à 150 %. */
-  maxCrop: number;
   /** Accrocher : suivre aussi la taille et la rotation de la zone. */
   scale: boolean;
   rotation: boolean;
@@ -50,24 +47,12 @@ export function optionsFrom(settings: Record<string, unknown>): Options {
   return {
     camera: flag(settings.locked, false) ? "locked" : "smooth",
     smoothing: number(settings.smoothing, 50, 0, 100),
-    crop: flag(settings.autocrop, true),
+    framing: flag(settings.autocrop, true) ? "auto" : "none",
     maxCrop: number(settings["max-crop"], MAX_CROP, MIN_CROP, MAX_CROP),
+    ...STAB_DEFAULTS,
     scale: flag(settings["follow-scale"], false),
     rotation: flag(settings["follow-rotation"], false),
     output: flag(settings["follow-null"], false) ? "null" : "clip",
-  };
-}
-
-/** Paramètres de `stabilize` (programme natif) pour ces réglages. */
-export function stabilizeParams(o: Options): {
-  smoothing: number;
-  max_zoom: number;
-  locked: boolean;
-} {
-  return {
-    smoothing: o.smoothing / 100,
-    max_zoom: o.crop ? o.maxCrop / 100 : 1,
-    locked: o.camera === "locked",
   };
 }
 
@@ -163,7 +148,7 @@ function isOptions(value: unknown): value is Options {
   return (
     (o.camera === "smooth" || o.camera === "locked") &&
     number(o.smoothing, 0, 100) &&
-    typeof o.crop === "boolean" &&
+    isStabOptions(o) &&
     number(o.maxCrop, MIN_CROP, MAX_CROP) &&
     typeof o.scale === "boolean" &&
     typeof o.rotation === "boolean" &&
@@ -176,4 +161,9 @@ export function remaining(job: Job, now: number): number | null {
   if (job.progress === null || job.progress < 0.02) return null;
   const elapsed = (now - job.started) / 1000;
   return (elapsed * (1 - job.progress)) / job.progress;
+}
+
+/** Réglages venus d'un message, s'ils sont bien formés ; sinon `null`. */
+export function asOptions(value: unknown): Options | null {
+  return isOptions(value) ? value : null;
 }

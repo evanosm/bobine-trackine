@@ -590,3 +590,26 @@ body {
     opacity: 0.5;
   }
 }
+
+/* ── Stabiliser : points suivis et résumé ───────────────────────────────── */
+.panel:not([data-action="stabilize"]) .stab-tools,
+.panel[data-state="empty"] .stab-tools {
+  display: none;
+}
+
+/* Une fois analysé, on entoure des points sur l'image pour les choisir (lasso). */
+.panel[data-action="stabilize"][data-analyzed] .frame canvas {
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.stab-summary {
+  margin: var(--space-1) 0 0;
+  color: var(--color-fg-muted, #999);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.stab-summary:empty {
+  display: none;
+}

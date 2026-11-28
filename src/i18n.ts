@@ -37,6 +37,92 @@ const TEXTS = {
     en: " {count} frames too blurry to measure stay as they are.",
   },
 
+  // Stabiliser, stabilisateur complet (T3) : sorties rendues, méthodes, cadrage, points.
+  stabilizedSynth: {
+    fr: "Plan stabilisé, bords remplis avec les images voisines.",
+    en: "Shot stabilized, edges filled from neighbouring frames.",
+  },
+  stabilizedCrop: {
+    fr: "Plan stabilisé et recadré, {lost} % de l'image perdue.",
+    en: "Shot stabilized and cropped, {lost} % of the frame lost.",
+  },
+  renderAnnounce: {
+    fr: "Rendu du plan stabilisé : environ {time} pour {frames} images.",
+    en: "Rendering the stabilized shot: about {time} for {frames} frames.",
+  },
+  renderSuffix: { fr: "stabilisé", en: "stabilized" },
+  renderDone: {
+    fr: " Le clip lit le rendu, l'original reste dans le projet.",
+    en: " The clip plays the render, the original stays in the project.",
+  },
+  stabAnalyzed: {
+    fr: "Plan analysé. Entoure les points à retirer, ou stabilise.",
+    en: "Shot analysed. Circle the points to remove, or stabilize.",
+  },
+  fieldMethod: { fr: "Méthode", en: "Method" },
+  methodPosition: { fr: "Position", en: "Position" },
+  methodSimilarity: { fr: "Position, échelle, rotation", en: "Position, scale, rotation" },
+  methodPerspective: { fr: "Perspective", en: "Perspective" },
+  methodMesh: { fr: "Déformation locale", en: "Local warp" },
+  tipMethod: {
+    fr: "Les deux premières donnent des images clés modifiables ; perspective et déformation locale donnent un rendu",
+    en: "The first two give editable keyframes; perspective and local warp give a render",
+  },
+  fieldKeepScale: { fr: "Garder l'échelle", en: "Keep the scale" },
+  tipKeepScale: {
+    fr: "Les zooms de la caméra restent, seul le tremblement part",
+    en: "Camera zooms stay, only the shake goes",
+  },
+  fieldFraming: { fr: "Cadrage", en: "Framing" },
+  framingNone: { fr: "Stabiliser seulement", en: "Stabilize only" },
+  framingCrop: { fr: "Recadrer", en: "Crop" },
+  framingAuto: { fr: "Recadrer et agrandir", en: "Crop and enlarge" },
+  framingSynth: { fr: "Synthétiser les bords", en: "Synthesize edges" },
+  tipFraming: {
+    fr: "Ce qui remplit les bords vides : rien, des bandes noires, un agrandissement, ou les images voisines",
+    en: "What fills the empty edges: nothing, black bars, an enlargement, or the neighbouring frames",
+  },
+  fieldSynthRange: { fr: "Images voisines", en: "Neighbouring frames" },
+  tipSynthRange: {
+    fr: "Images lues de chaque côté pour remplir les bords ; plus = moins de vide, plus lent",
+    en: "Frames read on each side to fill the edges; more = fewer gaps, slower",
+  },
+  fieldFeather: { fr: "Raccord adouci", en: "Soft seam" },
+  fieldExtraZoom: { fr: "Agrandir en plus", en: "Extra enlargement" },
+  fieldRolling: { fr: "Obturateur roulant", en: "Rolling shutter" },
+  tipRolling: {
+    fr: "Redresse l'image qui ondule quand la caméra bouge vite (vitesse de lecture estimée)",
+    en: "Straightens the wobble when the camera moves fast (readout speed estimated)",
+  },
+  fieldDetailed: { fr: "Analyse détaillée", en: "Detailed analysis" },
+  tipDetailed: {
+    fr: "Plus de points, sur une image deux fois plus grande : plus lent",
+    en: "More points, on a frame twice as large: slower",
+  },
+  stabHintIdle: {
+    fr: "Analyse le plan pour voir les points suivis et en retirer.",
+    en: "Analyse the shot to see the tracked points and remove some.",
+  },
+  stabHintPoints: {
+    fr: "Entoure des points pour les choisir, puis retire-les : la stabilisation les ignore.",
+    en: "Circle points to select them, then remove them: stabilization ignores them.",
+  },
+  stabCount: { fr: "{count} points, {removed} retirés", en: "{count} points, {removed} removed" },
+  stabSelected: { fr: "{selected} choisis sur {count}", en: "{selected} selected of {count}" },
+  stabNone: { fr: "Pas encore analysé", en: "Not analysed yet" },
+  stabAnalyze: { fr: "Analyser", en: "Analyse" },
+  stabRemove: { fr: "Retirer", en: "Remove" },
+  stabRestore: { fr: "Tout remettre", en: "Restore all" },
+  summaryKeyframes: { fr: "Sortie en images clés", en: "Output as keyframes" },
+  summaryRender: { fr: "Sortie en rendu", en: "Output as a render" },
+  summaryZoom: { fr: "agrandi à {zoom} %", en: "enlarged to {zoom} %" },
+  summaryLost: { fr: "{lost} % de l'image perdue", en: "{lost} % of the frame lost" },
+  summaryEmpty: { fr: "{empty} % de bords vides", en: "{empty} % empty edges" },
+  summaryReadout: {
+    fr: "lecture en {readout} % d'image",
+    en: "readout over {readout} % of a frame",
+  },
+
   // Accrocher.
   followLabel: { fr: "Accrocher le texte", en: "Pin the text" },
   followed: {
@@ -104,11 +190,6 @@ const TEXTS = {
   tipSmoothing: {
     fr: "Plus fort : caméra plus calme, image plus recadrée",
     en: "Stronger: calmer camera, more crop",
-  },
-  fieldCrop: { fr: "Recadrer", en: "Crop" },
-  tipCrop: {
-    fr: "Agrandit juste assez pour cacher les bords",
-    en: "Zooms in just enough to hide the edges",
   },
   fieldMaxCrop: { fr: "Recadrage max", en: "Max crop" },
   fieldFollow: { fr: "Suivre", en: "Follow" },
@@ -240,19 +321,15 @@ const TEXTS = {
     en: "Drag the path to correct it on this frame: the analysis resumes from there.",
   },
   fieldMask: { fr: "Masque", en: "Mask" },
-  fieldMethod: { fr: "Méthode", en: "Method" },
-  tipMethod: {
+  tipMaskMethod: {
     fr: "Ce que le masque suit : la position seule, puis la rotation, la taille, l'inclinaison, jusqu'à la perspective d'une surface plane",
     en: "What the mask follows: position only, then rotation, size, skew, up to the perspective of a flat surface",
   },
-  methodPosition: { fr: "Position", en: "Position" },
   methodRotation: { fr: "Position et rotation", en: "Position and rotation" },
-  methodSimilarity: { fr: "Position, échelle et rotation", en: "Position, scale and rotation" },
   methodAffine: {
     fr: "Position, échelle, rotation et inclinaison",
     en: "Position, scale, rotation and skew",
   },
-  methodPerspective: { fr: "Perspective", en: "Perspective" },
   maskLost: {
     fr: "Masque perdu à {at} s : le suivi s'arrête là. Corrige le tracé à cette image, puis relance.",
     en: "Mask lost at {at} s: tracking stops there. Correct the path on that frame, then run again.",

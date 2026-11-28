@@ -285,7 +285,7 @@ export const maskTool: PanelTool = {
       ["mask-method-label", "fieldMethod"],
       ["mask-confidence-label", "fieldConfidence"],
     ]);
-    tips([["mask-method-label", "tipMethod"]]);
+    tips([["mask-method-label", "tipMaskMethod"]]);
     for (const [id, key] of ANALYZE) {
       $(id).title = say(key);
       $(id).setAttribute("aria-label", say(key));

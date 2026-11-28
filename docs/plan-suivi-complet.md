@@ -343,3 +343,77 @@ Fait, version du plugin laissée à 1.1.0 (2.0.0 posée à la fusion) :
   TypeScript, `planeQuads`, puis `quadPinCommands`).
 - **Vérifié** : tests du plugin (projection identique à celle du programme natif, rayon et plan, choix, rectangle,
   messages), panneau dans un navigateur avec un faux Bobine. **Pas vérifié** : dans Bobine, sur un vrai plan.
+
+## 13. État de T3 (2026-11-28, branche `feat/t3-stab`)
+
+L'outil « Stabiliser » existant devient le stabilisateur complet (pas d'outil en plus). Fait :
+
+- **Analyse gardée** (`worker/src/stab/analysis.rs`) : pistes sur tout le clip (Shi-Tomasi, Lucas-Kanade aller-retour,
+  ré-ensemencement, repris de `camera/tracks.rs`), 250 points par image (600 en analyse détaillée, images de 960 px),
+  gardées dans le dossier de travail (`stab/`). Changer un réglage ou retirer des points ne relit pas les images : le
+  plan est refait en 0,01 à 0,05 s pour 120 images (`stab_solve`), et gardé en mémoire pour le rendu.
+- **Méthodes** (`stab/motion.rs`, `stab/plan.rs`) : position ; position, échelle, rotation ; perspective (homographie
+  lissée coefficient par coefficient) ; déformation locale (maillage 8 × 8, une homographie par case estimée par un
+  maillage « aussi semblable que possible » autour de l'homographie globale, chemins de caméra par case lissés
+  ensemble : lissage gaussien fixe dans le temps, chaque case tirée vers ses voisines, d'après Liu et al. 2013).
+  Garder l'échelle ; mouvement lissé ou caméra fixe.
+- **Cadrage** : stabiliser seulement, recadrer (bandes noires, sans agrandir), recadrer et agrandir (défaut), bords
+  synthétisés (images voisines recalées par les chemins globaux, mélangées des plus proches aux plus lointaines, raccord
+  adouci sur 0 à 100 px, 1 à 15 images de chaque côté). Agrandissement maximal et agrandissement en plus.
+- **Obturateur roulant** : un cisaillement par image, `κ_k·(y/H − ½)` avec `κ_k = ρ·v_k` (vitesse de l'image), `ρ`
+  estimé sur tout le clip par moindres carrés sur l'écart à une similitude de chaque paire. **Pas** d'homographie par
+  bande horizontale : voir § 13.1.
+- **Points de suivi** dans le panneau : dessinés sur l'image affichée (anneau d'accent pour un point qui bouge
+  autrement que le décor), choisis au lasso (Maj ajoute), retirés ou remis ; la stabilisation les ignore. Gardés par la
+  logique le temps d'une session.
+- **Sorties** : position et similitude, sans obturateur roulant, cadrage « stabiliser seulement » ou « recadrer et
+  agrandir » → images clés comme avant. Le reste → **rendu** : `media.frames` en RGBA (la couleur existe déjà dans
+  Bobine, rien à changer), chaque image du média, rendu par le programme natif (`stab_render`, bilinéaire, coordonnées
+  normalisées : la même déformation à 480 px et à 1080p), `media.encode`, puis `ReplaceClipMedia` proposé (annulable,
+  l'original reste dans le projet). Durée annoncée avant le rendu (calcul mesuré sur l'image, `stab_estimate`), carte
+  « En cours » et Annuler comme le reste (la session d'encodage est annulée).
+- **Banc** : `worker/examples/stab_quality.rs`, chiffres dans `docs/qualite.md` (« Stabilisateur complet »).
+
+Limites :
+
+- Les points retirés vivent dans la logique (perdus si le plugin redémarre), l'analyse dans le dossier de travail
+  (vidé à chaque session de Bobine) : comme le suivi de points.
+- Le rendu suit la vitesse constante du clip (`speedRate`) ; une courbe de vitesse n'est pas suivie. Une source plus
+  grande que 1920 px est rendue à 1920 px (plafond de `media.frames`).
+- Les commandes du menu gardent les réglages de « Mes extensions » (similitude en images clés) : les autres méthodes
+  se choisissent dans le panneau.
+- Pas vu dans Bobine : panneau regardé dans Chromium avec un faux Bobine (375 et 1 280 px) ; le rendu passé par
+  `media.encode` n'a été vérifié qu'avec un faux hôte (tests) et par le programme natif seul.
+
+### 13.1 Brevets (recherche du 2026-11-28, pas un avis juridique)
+
+Recherche rapide sur Google Patents, avant d'écrire le maillage :
+
+- **Chemins de caméra groupés (Liu, Yuan, Tan, Sun, SIGGRAPH 2013)** : aucun brevet trouvé sur la méthode elle-même.
+  Brevet voisin de Microsoft, mêmes auteurs en partie : US 9 697 587 B2 et US 9 953 400 B2, « Adaptive path smoothing
+  for video stabilization » (priorité 2013-07-23). Toutes leurs revendications indépendantes demandent un lissage
+  **adaptatif fondé sur les erreurs d'estimation** ; aucune ne parle de maillage ni de chemins par case. US 9 953 400
+  est indiqué « expiré, annuités impayées ». Trackine lisse avec un noyau gaussien fixe, sans erreur d'estimation :
+  hors de ces revendications à notre lecture.
+  Sources : https://patents.google.com/patent/US9697587, https://patents.google.com/patent/US9953400,
+  https://www.microsoft.com/en-us/research/wp-content/uploads/2016/11/Stabilization_SIGGRAPH13.pdf
+- **Stabilisation par sous-espaces (Adobe)** : US 8 872 928 B2 (Agarwala, Jin, Wang ; priorité 2010-09-14, en vigueur
+  jusqu'au 2033-03-20 environ) : factorisation de la matrice des trajectoires en trajectoires propres de faible rang.
+  **Non utilisée** par Trackine (aucune factorisation). Même famille : US 9 013 634 B2 (complétion vidéo par sous-espace
+  pour remplir les bords, jusqu'en 2031) ; nos bords synthétisés recalent les images voisines par les chemins globaux,
+  sans modèle de sous-espace, comme la stabilisation plein cadre de Matsushita et al. (2005-2006, antérieure).
+  Sources : https://patents.google.com/patent/US8872928, https://patents.google.com/patent/US9013634
+- **Déformation selon le contenu (Adobe)** : US 8 102 428 B2 (priorité 2008, jusqu'en 2030 environ) : chaque
+  revendication indépendante demande une déformation fondée sur une **saillance** des zones de l'image, ou une
+  reconstruction métrique 3D. Trackine n'utilise ni l'une ni l'autre. Source : https://patents.google.com/patent/US8102428
+- **Obturateur roulant par mélange d'homographies (Google)** : US 8 860 825 B2 (Grundmann, Kwatra, Essa ; priorité
+  2012-09-12, **en vigueur jusqu'au 2033-04-11 environ**) et US 9 357 129 B1. La revendication 1 couvre une homographie
+  par **ensemble de lignes** de l'image, combinée à celles des autres ensembles en une transformation mélangée, pour
+  estimer le mouvement en tenant compte de la lecture ligne par ligne : c'est exactement « une homographie par bande
+  horizontale ». **Pas écrit.** À la place, une correction globale par image (cisaillement proportionnel à la vitesse,
+  modèle de Liang, Chang et Chen 2008, antérieur), moins fine sur un plan qui ondule beaucoup (voir les chiffres) ; la
+  déformation locale y supplée. Source : https://patents.google.com/patent/US8860825
+- Risque restant, à faire vérifier : les revendications 16 et 20 de US 8 860 825 parlent d'« ensembles de pixels »
+  et non plus de lignes ; une homographie par case (notre maillage) combinée aux voisines pourrait en être rapprochée,
+  bien que notre but soit la parallaxe et non la lecture ligne par ligne. Un avis de conseil en brevets avant la
+  publication de la 2.0.0 lèverait le doute. Les brevets chinois éventuels des auteurs de 2013 n'ont pas été cherchés.

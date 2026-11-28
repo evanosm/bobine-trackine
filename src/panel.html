@@ -88,6 +88,15 @@
             <button class="ghost" id="c-clear" type="button">Tout désélectionner</button>
           </div>
         </div>
+        <div class="track-tools stab-tools" data-action="stabilize">
+          <p class="track-hint" id="stab-hint"></p>
+          <div class="points-bar">
+            <span class="point-name" id="stab-count"></span>
+            <button class="ghost" id="stab-analyze" type="button">Analyser</button>
+            <button class="ghost" id="stab-remove" type="button">Retirer</button>
+            <button class="ghost" id="stab-restore" type="button">Tout remettre</button>
+          </div>
+        </div>
       </section>
 
       <form class="form" id="form" novalidate>
@@ -102,6 +111,10 @@
 
         <fieldset class="group" data-action="stabilize">
           <div class="row">
+            <label class="label" for="method" id="method-label">Méthode</label>
+            <select class="select" id="method"></select>
+          </div>
+          <div class="row">
             <label class="label" for="camera" id="camera-label">Caméra</label>
             <select class="select" id="camera"></select>
           </div>
@@ -111,13 +124,17 @@
               <input id="smoothing" type="number" min="0" max="100" step="5" inputmode="numeric" />
             </span>
           </div>
-          <div class="row">
-            <span class="label" id="crop-label">Recadrer</span>
+          <div class="row" id="keep-scale-row">
+            <span class="label" id="keep-scale-label">Garder l'échelle</span>
             <span class="switches">
               <label class="switch">
-                <input id="crop" type="checkbox" aria-labelledby="crop-label" />
+                <input id="keep-scale" type="checkbox" aria-labelledby="keep-scale-label" />
               </label>
             </span>
+          </div>
+          <div class="row">
+            <label class="label" for="framing" id="framing-label">Cadrage</label>
+            <select class="select" id="framing"></select>
           </div>
           <div class="row" id="max-crop-row">
             <label class="label" for="max-crop" id="max-crop-label">Recadrage max</label>
@@ -126,6 +143,43 @@
               <span class="unit">%</span>
             </span>
           </div>
+          <div class="row" id="synth-range-row">
+            <label class="label" for="synth-range" id="synth-range-label">Images voisines</label>
+            <span class="input">
+              <input id="synth-range" type="number" min="1" max="15" step="1" inputmode="numeric" />
+            </span>
+          </div>
+          <div class="row" id="feather-row">
+            <label class="label" for="feather" id="feather-label">Raccord adouci</label>
+            <span class="input">
+              <input id="feather" type="number" min="0" max="100" step="4" inputmode="numeric" />
+              <span class="unit">px</span>
+            </span>
+          </div>
+          <div class="row">
+            <label class="label" for="extra-zoom" id="extra-zoom-label">Agrandir en plus</label>
+            <span class="input">
+              <input id="extra-zoom" type="number" min="0" max="50" step="1" inputmode="numeric" />
+              <span class="unit">%</span>
+            </span>
+          </div>
+          <div class="row">
+            <span class="label" id="rolling-label">Obturateur roulant</span>
+            <span class="switches">
+              <label class="switch">
+                <input id="rolling" type="checkbox" aria-labelledby="rolling-label" />
+              </label>
+            </span>
+          </div>
+          <div class="row">
+            <span class="label" id="detailed-label">Analyse détaillée</span>
+            <span class="switches">
+              <label class="switch">
+                <input id="detailed" type="checkbox" aria-labelledby="detailed-label" />
+              </label>
+            </span>
+          </div>
+          <p class="stab-summary" id="stab-summary" aria-live="polite"></p>
         </fieldset>
 
         <fieldset class="group" data-action="follow">

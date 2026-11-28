@@ -32,6 +32,18 @@ bibliothèque :
   mouvement de la caméra à chaque image et propose des images clés de position, de rotation et d'échelle qui
   annulent le tremblement (caméra fluide), ou tout mouvement (caméra fixe, comme sur un pied). L'image est
   légèrement agrandie pour cacher les bords (150 % au plus).
+
+  Dans le panneau, le stabilisateur complet : quatre **méthodes** (position ; position, échelle, rotation ;
+  perspective ; déformation locale, une grille de chemins de caméra lissés ensemble), **garder l'échelle** (les zooms
+  restent), quatre **cadrages** (stabiliser seulement, recadrer en bandes noires, recadrer et agrandir, synthétiser
+  les bords avec les images voisines, raccord adouci et nombre d'images réglables), agrandissement en plus, **analyse
+  détaillée** (plus de points), **obturateur roulant** (l'image qui ondule est redressée, vitesse de lecture estimée).
+  « Analyser » montre les **points suivis** sur l'image ; on en entoure au lasso et on les retire (un objet qui passe),
+  la stabilisation les ignore. L'analyse est gardée : changer un réglage ou retirer des points ne refait que le
+  lissage, et le panneau dit aussitôt ce que donnera le réglage (images clés ou rendu, agrandissement, part de l'image
+  perdue). Position et similitude, sans obturateur roulant ni bords synthétisés ou recadrés, sortent en images clés
+  comme ci-dessus. Le reste sort en **rendu** : Trackine annonce la durée, rend le plan en couleur, Bobine l'encode
+  (ProRes) et l'importe, puis propose que le clip lise ce rendu ; annuler rend l'original, qui reste dans le projet.
 - **Accrocher le texte** (le préréglage de « Suivre » pour un texte, gardé aussi comme commande). Sélectionne un
   clip texte posé au-dessus d'une vidéo. Trackine suit la zone de la vidéo cachée sous le texte au début du clip,
   sur toute la durée du texte, et propose des images clés de position (et de taille, de rotation si on le
@@ -129,8 +141,12 @@ le suivi) :
 
 Limites connues :
 
-- La stabilisation corrige une similitude (déplacement, rotation, zoom), pas la perspective ni le rolling shutter.
-  Une coupe dans le clip est traitée comme une image immobile.
+- Les images clés de la stabilisation ne savent faire qu'une similitude (déplacement, rotation, zoom) : perspective,
+  déformation locale, obturateur roulant, recadrage en bandes noires et bords synthétisés passent par un rendu, qui
+  n'est plus modifiable image par image (on le refait). Un rendu suit une vitesse constante du clip et plafonne à
+  1920 px de large (taille des images que Bobine donne aux plugins). L'obturateur roulant est corrigé par un
+  cisaillement par image, pas par bandes (brevet, `docs/plan-suivi-complet.md` § 13.1). Les points retirés sont
+  gardés le temps d'une session. Une coupe dans le clip est traitée comme une image immobile.
 - Images analysées à la cadence de la séquence, 30 par seconde au plus (moins au-delà de 100 s pour stabiliser, de
   66 s pour accrocher un texte), réduites à 480 px pour la stabilisation et 640 px pour un texte. Le suivi d'un
   texte accepte un saut de 15 % de l'image entre deux images analysées.
@@ -259,6 +275,34 @@ version 1, projection, choix de points, plan et rectangle, messages), `src/tools
 points vus à l'image affichée (`camera-frame-get`) et la caméra de cette image, qui lui suffit pour dessiner la
 grille du plan et y glisser le rectangle. Les sorties passent par `quadPinCommands` (`src/cornerPin.ts`) : coins en
 pixels de la source du clip suivi, ramenés à la séquence par sa transformation, puis à la source du clip choisi.
+
+Stabilisateur complet (`worker/src/stab/`, lot T3) : l'analyse (pistes sur tout le clip) est gardée dans le dossier
+de travail, le plan (lissage, cadrage) est refait à chaque réglage sans relire les images, le rendu se fait en
+couleur. Côté plugin : `src/stabOptions.ts` (réglages, ce qui sort en images clés), `src/stabMessages.ts` (points et
+résumé entre le panneau et la logique, lasso), `src/stabRender.ts` (lots d'images RGBA, `media.encode`, testé avec un
+faux hôte), `src/tools/stabilize.ts` et `src/panel/stabilize.ts`. Méthodes du programme natif :
+
+- `stab_analyze` `{frames, key, detailed?}` (lot en gris) → `frames`, `width`, `height`, `tracks` ; garde l'analyse
+  sous `key` (fichier `stab/<empreinte>.json`) ;
+- `stab_points` `{key, t}` (`t` en secondes du clip) → `analyzed`, et les points de l'image la plus proche : `id` de
+  la piste, `x`, `y` de 0 à 1, `agrees` (faux : bouge autrement que le décor) ;
+- `stab_solve` `{key, settings}` → `keyframes`, `corrections` (comme `stabilize`, si `keyframes`), `zoom`,
+  `needed_zoom`, `zoom_capped`, `unreliable`, `readout`, `cropped` et `uncovered` (0 à 1). `settings` : `method`
+  (`position`, `similarity`, `perspective`, `mesh`), `smoothing` (0 à 1), `locked`, `keep_scale`, `framing`
+  (`none`, `crop`, `auto`, `synthesize`), `max_zoom` (1 à 1,5), `extra_zoom` (0 à 0,5), `rolling_shutter`,
+  `synth_range` (1 à 15), `feather` (0 à 100 px), `removed` (pistes retirées) ;
+- `stab_estimate` `{key, settings, width, height}` → `seconds_per_frame`, mesuré sur des images de bruit ;
+- `stab_render` `{key, settings, frames, from, to, offset, rate, progress?}` (lot en RGBA, `from`/`to` en temps du
+  média, instant du clip = (instant du média − `offset`) / `rate`) → `raw` (images RGBA pour `media.encode.append`),
+  `count`, `width`, `height` (côtés pairs), `first_time`, `last_time`.
+
+Sans analyse gardée sous `key`, `stab_solve`, `stab_estimate` et `stab_render` répondent `no_analysis` : le plugin
+relance l'analyse.
+
+La caméra 3D (`worker/src/camera/`, lot T6, pas encore branchée dans le plugin) résout la caméra de chaque image et un
+nuage de points (pistes sur tout le clip, matrice essentielle, PnP, ajustement de faisceaux), puis reprojette en 2D
+ce qu'on pose dans la scène : méthodes `camera_solve`, `camera_project` et `camera_plane`, décrites dans
+`docs/plan-suivi-complet.md` (§ 8.1) ; banc à vérité terrain sans FFmpeg : `worker/examples/camera_quality.rs`.
 
 Le programme ne lit que les fichiers du dossier `BOBINE_WORK_DIR` : un chemin absolu ou qui contient `..` est
 refusé (`bad_path`). Il avance la progression ligne par ligne et s'arrête quand stdin se ferme.
