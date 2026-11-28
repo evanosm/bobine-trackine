@@ -272,3 +272,35 @@ Fait, version du plugin laissée à 1.1.0 (2.0.0 posée à la fusion) :
   mais ne traverse pas encore une occultation. Reprendre la traversée du suivi de zone dans le suivi de points
   permettrait de n'avoir qu'un moteur.
 - Panneau vu seulement dans un navigateur avec un faux Bobine (captures 375 et 1 280 px), pas dans Bobine.
+
+## 11. État de T2 (2026-11-28, branche `feat/t2-masque`)
+
+Fait, version du plugin laissée à 1.1.0 (2.0.0 posée à la fusion) :
+
+- **Moteur** (`worker/src/mask.rs`, méthode `track_mask`) : le tracé aplati arrive en polygone ; points de
+  Shi-Tomasi pris dans le tracé, à plus d'une fenêtre de son bord (complétés par ceux du bord s'il en manque) ;
+  Lucas-Kanade aller-retour d'image en image, puis deux recalages contre l'image de départ ramenée par le modèle
+  courant (aucune dérive, quel que soit le mouvement) ; RANSAC à graine fixe du modèle de la méthode. `geometry.rs`
+  gagne l'affine (`Affine`, `ransac_affine`), la rotation seule (`fit_rigid`, `ransac_rigid`) et la translation
+  robuste (`ransac_translation`). Confiance par image (ressemblance de la zone à celle du départ) et mêmes seuils que
+  le suivi de zone ; arrêt après une image perdue ou trois douteuses de suite, à la dernière image sûre.
+- **Plugin** : commande « Suivre le masque » (menu Plugins, palette, clic droit : le masque choisi en dernier, en
+  avant depuis la tête de lecture, puis proposé) ; outil du panneau du même nom : choix du masque et de la méthode,
+  tracé dessiné sur l'image (suivi, douteux, ou venu du projet), quatre boutons d'analyse depuis l'image affichée,
+  courbe de confiance, tracé entier glissé pour corriger une image (l'analyse repart de là), « Appliquer ».
+- **Sortie** : une image clé du tracé par image analysée (sommets et poignées transformés), `SetMaskPath` linéaires,
+  les images clés existantes du tracé dans la plage suivie retirées (`RemoveKeyframe`), une seule proposition ; le
+  tracé de départ est celui de l'image de départ (interpolé s'il est animé, ou corrigé à la main). Au-delà de 500
+  commandes, une image sur deux (ou plus), dit à l'utilisateur.
+- **Données gardées** : format JSON version 1 (`src/maskTrack.ts`) : un tracé de départ par analyse, une matrice
+  par image (repère du calque), clé = celle du suivi de points du clip plus l'id du masque.
+- **Banc** (`worker/examples/mask_quality.rs`) : 0,01 à 0,03 px RMS en 1080p pour chaque méthode adaptée au
+  mouvement, sous la caméra à la main de `main` ; détail dans `docs/qualite.md`.
+
+À savoir avant la fusion :
+
+- Pas vu dans Bobine : panneau vu dans Chromium avec un faux Bobine (captures 375 et 1 280 px), commandes de masque
+  vérifiées contre `crates/core/src/masks.rs` (repère, `SetMaskPath`, `RemoveKeyframe` sur `{mask, param: "path"}`)
+  mais jamais appliquées dans l'app.
+- Les masques arrivent avec Bobine 0.6 : la commande dit « ce clip n'a pas de masque » sur une version plus ancienne.
+- Visage (contour, repères) : lot T5.
