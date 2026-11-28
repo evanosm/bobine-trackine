@@ -6,8 +6,8 @@
 //! - `stab_solve` `{key, settings}` : lissage et cadrage, sans relire les images ; corrections
 //!   par image si le résultat s'écrit en images clés ;
 //! - `stab_estimate` `{key, settings, width, height}` : durée de rendu d'une image, mesurée ;
-//! - `stab_render` `{key, settings, frames, first, count, offset, rate, progress?}` : rend les
-//!   images `first .. first + count` du lot (en couleur) et renvoie le fichier pour
+//! - `stab_render` `{key, settings, frames, from, to, offset, rate, progress?}` : rend les images
+//!   du lot (en couleur) dont l'instant est dans `[from, to)` et renvoie le fichier pour
 //!   `media.encode.append`.
 //!
 //! Sans analyse gardée sous `key` (dossier vidé, autre session), l'erreur est `no_analysis` :
@@ -267,8 +267,10 @@ struct RenderRequest {
     key: String,
     settings: Settings,
     frames: String,
-    first: usize,
-    count: usize,
+    /// Images rendues : celles du lot dont l'instant (temps du média) est dans `[from, to)` ; les
+    /// autres servent de voisines aux bords synthétisés.
+    from: f64,
+    to: f64,
     /// Instant du média où commence le clip (secondes) et vitesse du clip : instant du clip =
     /// (instant du média − offset) / rate.
     offset: f64,
@@ -300,12 +302,8 @@ pub fn stab_render(
     }
     let plan = plan_of(work_dir, &p.key, p.settings, &mut |_| ())?;
     let lot = ColorLot::open(work_dir, &p.frames)?;
-    if p.first >= lot.frames.len() {
-        return Err(Failure::new(
-            "bad_params",
-            "first is past the end of the lot",
-        ));
-    }
+    let first = lot.timestamps.partition_point(|t| *t < p.from);
+    let end = lot.timestamps.partition_point(|t| *t < p.to).max(first);
     let name = {
         let mut n = RENDERED.lock().unwrap_or_else(|e| e.into_inner());
         *n += 1;
@@ -316,13 +314,21 @@ pub fn stab_render(
     let (count, width, height) = render_lot(
         &plan,
         &lot,
-        p.first,
-        p.count,
+        first,
+        end - first,
         &to_clip,
         &work_dir.join(&name),
         &mut |v| progress(base + span * v),
     )?;
-    Ok(json!({ "raw": name, "count": count, "width": width, "height": height }))
+    let time = |i: usize| (i < end).then(|| lot.timestamps[i]);
+    Ok(json!({
+        "raw": name,
+        "count": count,
+        "width": width,
+        "height": height,
+        "first_time": time(first),
+        "last_time": end.checked_sub(1).filter(|&i| i >= first).and_then(time),
+    }))
 }
 
 #[cfg(test)]
@@ -462,7 +468,7 @@ mod tests {
             &dir,
             json!({ "id": 3, "method": "stab_render",
             "params": { "key": "clip-r", "settings": settings("perspective", "synthesize"),
-                "frames": "rgba.json", "first": 2, "count": 5, "offset": 0.0 } }),
+                "frames": "rgba.json", "from": 0.05, "to": 0.21, "offset": 0.0 } }),
         );
         let r = &reply["result"];
         assert_eq!(r["count"], 5, "{reply}");
@@ -488,7 +494,7 @@ mod tests {
             &dir,
             json!({ "id": 2, "method": "stab_render",
             "params": { "key": "clip-g", "settings": settings("mesh", "auto"),
-                "frames": "gray.json", "first": 0, "count": 2, "offset": 0.0 } }),
+                "frames": "gray.json", "from": 0.0, "to": 0.1, "offset": 0.0 } }),
         );
         assert_eq!(reply["error"]["code"], "bad_format");
         let _ = std::fs::remove_dir_all(&dir);
