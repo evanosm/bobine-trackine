@@ -281,7 +281,7 @@ fn smooth_path(path: &[PathPoint], smoothing: Smoothing) -> Vec<PathPoint> {
 
 /// Lissage gaussien d'écart type `sigma` (images). Aux extrémités, la courbe est prolongée par
 /// symétrie centrale (`x[−i] = 2·x[0] − x[i]`) : un panoramique régulier reste intact.
-fn gaussian_smooth(values: &[f64], sigma: f64) -> Vec<f64> {
+pub(crate) fn gaussian_smooth(values: &[f64], sigma: f64) -> Vec<f64> {
     let n = values.len() as isize;
     if n < 2 || sigma <= 0.0 {
         return values.to_vec();

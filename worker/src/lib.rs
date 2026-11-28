@@ -14,6 +14,7 @@ pub mod points;
 pub mod protocol;
 pub mod region;
 pub mod rng;
+pub mod stab;
 pub mod stabilize;
 pub mod store;
 #[cfg(test)]
