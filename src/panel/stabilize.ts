@@ -321,11 +321,23 @@ export const stabilizeTool: PanelTool = {
         ctx.globalAlpha = 1;
         continue;
       }
-      // Un point qui bouge autrement que le décor (objet qui passe) ressort en couleur d'accent.
-      ctx.fillStyle = selected.has(p.id) || !p.agrees ? accent : "#ffffff";
-      ctx.strokeStyle = "rgba(0, 0, 0, 0.55)";
-      ctx.fill();
-      ctx.stroke();
+      if (selected.has(p.id)) {
+        // Choisi : plein, couleur d'accent.
+        ctx.fillStyle = accent;
+        ctx.strokeStyle = "rgba(0, 0, 0, 0.55)";
+        ctx.fill();
+        ctx.stroke();
+      } else if (!p.agrees) {
+        // Bouge autrement que le décor (un objet qui passe) : anneau d'accent, à retirer sans doute.
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 1.5 * ratio;
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "rgba(0, 0, 0, 0.55)";
+        ctx.fill();
+        ctx.stroke();
+      }
     }
     if (lasso && lasso.length > 1) {
       ctx.beginPath();

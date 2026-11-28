@@ -15,7 +15,7 @@ export type StabSummary = {
   cropped: number;
   /** Part moyenne de la sortie restée sans image (0 à 1). */
   uncovered: number;
-  /** Vitesse de lecture estimée de l'obturateur roulant (0 à 1 image). */
+  /** Vitesse de lecture estimée de l'obturateur roulant (en images, 0 à 2). */
   readout: number;
 };
 
