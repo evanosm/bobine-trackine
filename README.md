@@ -111,12 +111,24 @@ Qualité mesurée sur des plans à mouvement connu (caméra à la main, flou de 
 
 ```
 bobine.json        manifeste (source de vérité : permissions, commandes, réglages, panneau, programmes natifs)
-src/               logique du plugin (main.ts) et panneau (panel.*) en TypeScript (SDK @bobine/plugin-sdk)
+src/main.ts        logique : une ligne par outil (`register…`), rien d'autre
+src/tools/         logique, un fichier par outil (stabilize, follow, points) + socle commun (job.ts : un calcul
+                   à la fois, progression, Annuler, natif, commandes ; proposal.ts : calcul puis proposition)
+src/panel.ts       panneau : point d'entrée, la liste des outils
+src/panel/         panneau : coquille commune (shell.ts : clip choisi, image, carte « En cours », événements),
+                   interface d'un outil (tool.ts), un fichier par outil (stabilize, follow, points)
+src/*.ts           fonctions pures (modèle, trajectoires, suivi, sorties), testées dans test/
 test/              tests du plugin (vitest)
 worker/            programme natif en Rust : moteur de suivi et protocole 1 des programmes natifs de Bobine
 scripts/build.mjs  assemble le dossier du plugin dans package/ (hors git)
 scripts/quality/   plans de test à vérité terrain (FFmpeg) ; mesure : worker/examples/quality.rs
 ```
+
+Ajouter un outil : côté logique, un fichier `src/tools/<outil>.ts` qui exporte `register<Outil>()` (calcul proposé par
+`registerProposer`, commande par `registerCommand`, messages par `bobine.on("message")`) et une ligne dans `src/main.ts` ;
+côté panneau, un fichier `src/panel/<outil>.ts` qui exporte un `PanelTool` (`tool.ts` : champs, dessin, bouton) et une
+ligne dans la liste de `src/panel.ts`. Ses champs HTML vont dans `src/panel.html` (un `fieldset` `data-action`), son
+action dans `Action` (`src/options.ts`) et son titre de carte dans `jobTitle`.
 
 Le plugin demande les images à Bobine (`media.frames`, niveaux de gris), qui les décode et les écrit dans le dossier
 de travail du programme natif. Le plugin passe ensuite le nom du lot au programme natif (`native.call`), reçoit de
