@@ -175,8 +175,8 @@ const TEXTS = {
   toolStabilize: { fr: "Stabiliser le plan", en: "Stabilize the shot" },
   toolTrack: { fr: "Suivre des points", en: "Track points" },
   trackHint: {
-    fr: "Glisse un point pour le placer, ses coins pour changer sa taille, la croix pour décaler l'attache.",
-    en: "Drag a point to place it, its corners to resize it, the cross to move the attach point.",
+    fr: "Glisse un point pour le placer, ses coins pour changer sa taille ; Alt et glisser décale l'attache.",
+    en: "Drag a point to place it, its corners to resize it; Alt and drag moves the attach point.",
   },
   addPoint: { fr: "Ajouter un point", en: "Add a point" },
   removePoint: { fr: "Retirer le point {point}", en: "Remove point {point}" },

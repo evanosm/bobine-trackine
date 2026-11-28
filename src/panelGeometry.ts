@@ -50,30 +50,37 @@ const near = (a: Vec2, b: Vec2, r: number) => Math.hypot(a.x - b.x, a.y - b.y) <
 
 /**
  * Poignée sous `p` (pixels de la source), `radius` = tolérance du pointeur (pixels de la source).
- * Le point choisi passe d'abord ; puis l'attache, les coins du motif, ceux de la zone de
- * recherche, l'intérieur du motif.
+ * Le point choisi passe d'abord ; puis les coins du motif et de la zone de recherche (dessinés
+ * seulement pour le point choisi), l'attache quand elle est décalée du centre, l'intérieur du
+ * motif. `attachKey` (Alt enfoncée) : l'intérieur du motif saisit l'attache, pour la décaler.
  */
 export function hitTest(
   points: DrawnPoint[],
   p: Vec2,
   radius: number,
   selected: string | null,
+  attachKey = false,
 ): Handle | null {
   const ordered = [
     ...points.filter((q) => q.id === selected),
     ...points.filter((q) => q.id !== selected).reverse(),
   ];
   for (const q of ordered) {
+    if (q.id === selected) {
+      // Un petit motif à l'écran : ses coins ne mangent pas son milieu (le glisser reste possible).
+      const corner = Math.min(radius, 0.5 * Math.min(q.feature.w, q.feature.h));
+      if (corners(q.center, q.feature).some((c) => near(c, p, corner))) {
+        return { point: q.id, kind: "feature" };
+      }
+      if (corners(q.center, q.search).some((c) => near(c, p, radius))) {
+        return { point: q.id, kind: "search" };
+      }
+    }
     const attach = { x: q.center.x + q.attach.x, y: q.center.y + q.attach.y };
-    if (near(attach, p, radius)) return { point: q.id, kind: "attach" };
-    if (corners(q.center, q.feature).some((c) => near(c, p, radius))) {
-      return { point: q.id, kind: "feature" };
-    }
-    if (corners(q.center, q.search).some((c) => near(c, p, radius))) {
-      return { point: q.id, kind: "search" };
-    }
+    const offset = Math.hypot(q.attach.x, q.attach.y);
+    if (offset > radius && near(attach, p, radius)) return { point: q.id, kind: "attach" };
     if (Math.abs(p.x - q.center.x) <= q.feature.w && Math.abs(p.y - q.center.y) <= q.feature.h) {
-      return { point: q.id, kind: "move" };
+      return { point: q.id, kind: attachKey ? "attach" : "move" };
     }
   }
   return null;

@@ -27,13 +27,24 @@ describe("poignées des points dans le panneau", () => {
     expect(back.y).toBeCloseTo(700, 9);
   });
 
-  it("trouve l'attache, un coin du motif, un coin de la zone, puis l'intérieur", () => {
+  it("trouve les coins du point choisi, l'attache décalée, puis l'intérieur", () => {
     const points = [point("p1", 500, 500)];
-    expect(hitTest(points, { x: 500, y: 530 }, 5, null)).toEqual({ point: "p1", kind: "attach" });
-    expect(hitTest(points, { x: 521, y: 479 }, 5, null)).toEqual({ point: "p1", kind: "feature" });
-    expect(hitTest(points, { x: 440, y: 560 }, 5, null)).toEqual({ point: "p1", kind: "search" });
-    expect(hitTest(points, { x: 505, y: 495 }, 5, null)).toEqual({ point: "p1", kind: "move" });
-    expect(hitTest(points, { x: 700, y: 700 }, 5, null)).toBeNull();
+    expect(hitTest(points, { x: 500, y: 530 }, 5, "p1")).toEqual({ point: "p1", kind: "attach" });
+    expect(hitTest(points, { x: 521, y: 479 }, 5, "p1")).toEqual({ point: "p1", kind: "feature" });
+    expect(hitTest(points, { x: 440, y: 560 }, 5, "p1")).toEqual({ point: "p1", kind: "search" });
+    expect(hitTest(points, { x: 505, y: 495 }, 5, "p1")).toEqual({ point: "p1", kind: "move" });
+    expect(hitTest(points, { x: 700, y: 700 }, 5, "p1")).toBeNull();
+    // Un point qui n'est pas choisi n'a pas de coins : on le saisit par son motif.
+    expect(hitTest(points, { x: 519, y: 481 }, 5, null)).toEqual({ point: "p1", kind: "move" });
+  });
+
+  it("un petit motif reste saisissable au milieu, Alt saisit l'attache", () => {
+    const small = { ...point("p1", 500, 500), feature: { w: 6, h: 6 }, attach: { x: 0, y: 0 } };
+    expect(hitTest([small], { x: 500, y: 500 }, 20, "p1")).toEqual({ point: "p1", kind: "move" });
+    expect(hitTest([small], { x: 500, y: 500 }, 20, "p1", true)).toEqual({
+      point: "p1",
+      kind: "attach",
+    });
   });
 
   it("le point choisi passe devant un point qu'il recouvre", () => {

@@ -452,6 +452,7 @@ body {
 .track-tools {
   display: grid;
   gap: var(--space-2);
+  margin-top: var(--space-3);
 }
 
 .track-hint {
@@ -483,6 +484,7 @@ body {
   flex: 1;
   height: var(--control-h);
   background: var(--field);
+  font-size: var(--text-lg);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
 }

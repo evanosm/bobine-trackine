@@ -851,7 +851,7 @@ canvas.addEventListener("pointerdown", (e) => {
   if (!at || !frameView || !trackClip() || busy) return;
   const radius = (8 * (window.devicePixelRatio || 1)) / frameView.k;
   const shown = drawnPoints().map((d) => d.point);
-  const handle = hitTest(shown, at, radius, selectedPoint);
+  const handle = hitTest(shown, at, radius, selectedPoint, e.altKey);
   selectedPoint = handle?.point ?? selectedPoint;
   const point = shown.find((p) => p.id === handle?.point);
   if (handle && point) {
