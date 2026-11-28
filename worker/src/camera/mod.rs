@@ -212,11 +212,13 @@ pub fn solve_tracks(
     if solved_keys < 2 || rec.point_count() < 12 {
         return Solution::failed(clip, "no_reconstruction", "the camera could not be solved");
     }
-    let poses = rec.all_frames();
+    let mut poses = rec.all_frames();
+    let mut points = rec.points.clone();
+    polish(clip, &mut poses, &mut points, 3);
     if !progress(0.95) {
         return Solution::failed(clip, "stopped", "stopped by Bobine");
     }
-    finish(clip, &rec, poses, keyframes.len(), options)
+    finish(clip, &points, poses, keyframes.len(), options)
 }
 
 /// Images clés : une nouvelle dès que 25 % des points de la précédente sont perdus, qu'ils ont
@@ -686,10 +688,120 @@ impl<'a> Reconstruction<'a> {
     }
 }
 
+/// Affinage final sur TOUTES les images (pas seulement les images clés), en alternant : chaque
+/// point recalculé contre toutes les caméras qui le voient, puis chaque caméra contre tous ses
+/// points. Peu coûteux (petits systèmes indépendants) et chaque mesure du clip compte.
+fn polish(
+    clip: &ClipTracks,
+    poses: &mut [Option<(Pose, Lens)>],
+    points: &mut [Option<Vector3<f64>>],
+    rounds: usize,
+) {
+    let by_frame = clip.by_frame();
+    for _ in 0..rounds {
+        let current: &[Option<(Pose, Lens)>] = poses;
+        // Points : chacun indépendant, rayon les répartit, `collect` garde l'ordre.
+        let refined: Vec<Option<Vector3<f64>>> = points
+            .par_iter()
+            .enumerate()
+            .map(|(t, point)| {
+                let x = (*point)?;
+                let seen: Vec<(Pose, Lens, Point)> = clip.tracks[t]
+                    .sightings
+                    .iter()
+                    .filter_map(|s| {
+                        let (pose, lens) = current[s.frame]?;
+                        let q = lens.project(&pose, &x)?;
+                        (q.distance(s.at) < 3.0).then_some((pose, lens, s.at))
+                    })
+                    .collect();
+                Some(refine_point(&x, &seen))
+            })
+            .collect();
+        points.copy_from_slice(&refined);
+        let current_points: &[Option<Vector3<f64>>] = points;
+        // Caméras : chacune contre ses points, focale tenue.
+        let moved: Vec<Option<(Pose, Lens)>> = poses
+            .par_iter()
+            .enumerate()
+            .map(|(frame, pose)| {
+                let (pose, lens) = (*pose)?;
+                let mut xs = Vec::new();
+                let mut ps = Vec::new();
+                for &(t, p) in &by_frame[frame] {
+                    if let Some(x) = current_points[t]
+                        && lens.project(&pose, &x).is_some_and(|q| q.distance(p) < 3.0)
+                    {
+                        xs.push(x);
+                        ps.push(p);
+                    }
+                }
+                if xs.len() < 8 {
+                    return Some((pose, lens));
+                }
+                Some(pnp::refine_pose(
+                    &pose,
+                    &lens,
+                    FocalPrior::Fixed,
+                    &xs,
+                    &ps,
+                    10,
+                    1.0,
+                ))
+            })
+            .collect();
+        poses.copy_from_slice(&moved);
+    }
+}
+
+/// Point qui minimise l'erreur de reprojection dans les caméras données (Gauss-Newton, Huber).
+fn refine_point(start: &Vector3<f64>, seen: &[(Pose, Lens, Point)]) -> Vector3<f64> {
+    let cost = |x: &Vector3<f64>| -> f64 {
+        seen.iter()
+            .map(|(pose, lens, at)| {
+                lens.project(pose, x)
+                    .map_or(1e6, |q| pnp::huber_cost(q.distance(*at), 1.0))
+            })
+            .sum()
+    };
+    let mut x = *start;
+    if seen.len() < 2 {
+        return x;
+    }
+    let mut current = cost(&x);
+    for _ in 0..5 {
+        let mut h = nalgebra::Matrix3::<f64>::zeros();
+        let mut g = Vector3::zeros();
+        for (pose, lens, at) in seen {
+            let Some(p) = math::project_with_derivatives(pose, lens, &x) else {
+                continue;
+            };
+            let r = p.uv - nalgebra::Vector2::new(at.x, at.y);
+            let w = pnp::huber_weight(r.norm(), 1.0);
+            h += p.d_point.transpose() * p.d_point * w;
+            g += p.d_point.transpose() * r * w;
+        }
+        for k in 0..3 {
+            h[(k, k)] *= 1.0 + 1e-6;
+        }
+        let Some(step) = h.try_inverse().map(|inv| -(inv * g)) else {
+            break;
+        };
+        let next = x + step;
+        let c = cost(&next);
+        if c >= current {
+            break;
+        }
+        x = next;
+        current = c;
+    }
+    x
+}
+
 /// Repère final, caméras de toutes les images (interpolées là où elles manquent), nuage et erreurs.
 fn finish(
     clip: &ClipTracks,
-    rec: &Reconstruction,
+    points: &[Option<Vector3<f64>>],
     poses: Vec<Option<(Pose, Lens)>>,
     keyframes: usize,
     options: &SolveOptions,
@@ -705,7 +817,7 @@ fn finish(
     // Nuage : chaque point gardé, ses mesures sur toutes les images résolues.
     let mut cloud = Vec::new();
     let mut all_errors = Vec::new();
-    for (t, point) in rec.points.iter().enumerate() {
+    for (t, point) in points.iter().enumerate() {
         let Some(x) = point else { continue };
         let mut sightings = Vec::new();
         let mut errors = Vec::new();

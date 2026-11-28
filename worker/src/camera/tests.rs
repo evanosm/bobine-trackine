@@ -106,3 +106,65 @@ fn stopping_returns_a_stopped_failure() {
     .expect("lecture");
     assert_eq!(s.reason.map(|r| r.0), Some("stopped"));
 }
+
+#[test]
+fn ignored_frames_get_an_interpolated_camera() {
+    let options = SolveOptions {
+        focal: Focal::Known(F),
+        points: 300,
+        ignored: vec![12, 13],
+        ..SolveOptions::default()
+    };
+    let s = run(&Scene::room(), Move::PanTranslate, 30, &options);
+    assert_eq!(s.status, Status::Solved, "{:?}", s.reason);
+    assert_eq!(s.cameras.len(), 30);
+    assert!(!s.cameras[12].solved && !s.cameras[13].solved);
+    assert!(s.cameras[11].solved && s.cameras[14].solved);
+    let mid = Vector3::from(s.cameras[12].position);
+    let (a, b) = (
+        Vector3::from(s.cameras[11].position),
+        Vector3::from(s.cameras[14].position),
+    );
+    assert!((mid - (a * 2.0 + b) / 3.0).norm() < 1e-6);
+    assert!(
+        s.points
+            .iter()
+            .all(|p| p.sightings.iter().all(|(f, _)| *f != 12))
+    );
+}
+
+#[test]
+fn cloud_points_reproject_onto_their_sightings_through_the_output_cameras() {
+    let options = SolveOptions {
+        focal: Focal::Unknown,
+        points: 300,
+        ..SolveOptions::default()
+    };
+    let s = run(&Scene::room(), Move::Handheld, 30, &options);
+    assert_eq!(s.status, Status::Solved, "{:?}", s.reason);
+    for p in s.points.iter().step_by(10) {
+        let track = reproject::project_point(&s.cameras, W, H, &p.position, 0);
+        for (frame, at) in &p.sightings {
+            let q = track[*frame].expect("le point est vu");
+            assert!(Point::new(q.x, q.y).distance(*at) < 3.0);
+        }
+    }
+}
+
+/// Plan long (300 images de 480 × 270, caméra à la main) : les repères du banc. Lourd : lancer
+/// avec `cargo test --release -- --ignored`.
+#[test]
+#[ignore]
+fn a_long_handheld_shot_meets_the_quality_targets() {
+    let (w, h, f, frames) = (480, 270, 432.0, 300);
+    let images = render_clip(&Scene::room(), Move::Handheld, frames, w, h, f);
+    let mut list = images.into_iter();
+    let mut next = move || Ok(list.next());
+    let options = SolveOptions::default();
+    let s = solve(&mut next, frames, &options, &mut |_| true).expect("lecture");
+    assert_eq!(s.status, Status::Solved, "{:?}", s.reason);
+    assert!(s.error_mean < 0.5, "erreur {}", s.error_mean);
+    let drift = drift_percent(&s, Move::Handheld, frames);
+    assert!(drift < 1.0, "dérive {drift} %");
+    assert!((s.cameras[0].focal - f).abs() / f < 0.02);
+}

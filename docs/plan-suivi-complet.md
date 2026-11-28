@@ -186,6 +186,52 @@ dans le programme natif**, puis tout ce qu'on pose dans la scène est **reprojet
 - Qualité : plans synthétiques à vérité terrain (scène 3D texturée, caméra connue, rendu par le programme d'exemple),
   repère : reprojection < 0,5 px, dérive de la caméra < 1 % de la distance parcourue.
 
+### 8.1 État du moteur (2026-11-28, branche `feat/t6-camera`)
+
+Moteur fait dans le programme natif (`worker/src/camera/`), **pas encore branché dans le plugin** (après la fusion de
+T1). Chiffres et limites : `docs/qualite.md` (« Caméra 3D »). En bref, sur 300 images de 480 px : reprojection 0,1 à
+0,2 px, dérive 0,3 à 1,1 % à focale fixe (connue ou non), 2,5 à 9 % en focale variable, 2 à 3,5 s de calcul.
+
+- **Fait** : pistes sur tout le clip (`tracks.rs` : Shi-Tomasi, Lucas-Kanade aller-retour, ré-ensemencement des zones
+  vides), images clés, paire de départ (matrice essentielle 8 points normalisés + RANSAC à graine fixe ; focale de
+  départ = meilleure rotation pure de la paire si elle est inconnue ; angle de triangulation médian ≥ 1°), ajout des
+  images clés une à une (PnP + RANSAC depuis la pose voisine, marche aussi sur un sol plan), ajustement de faisceaux
+  Levenberg-Marquardt avec perte de Huber et complément de Schur (`bundle.rs`), rejet des mesures à plus de 3 px et
+  des points à plus de 1 px de moyenne, pose des autres images par PnP, affinage final alterné sur toutes les images.
+  Rotation pure reconnue (`rotation_only` : rotations seules, points en directions à distance 1), image unie
+  (`failed`, `not_enough_texture`).
+- **Pas fait** : distorsion d'objectif, centre optique libre, zoom sur pied (rotation seule à focale unique), 5 points
+  de Nistér (scène entièrement plane), export de la caméra vers un autre logiciel.
+
+Protocole, sans état. Unités : pixels des images du lot (multiplier par `largeur source / width` pour la source).
+Monde : caméra de la première image résolue à l'origine, x à droite, y vers le bas, z vers l'avant, distance médiane
+des points à cette caméra = 1.
+
+- `camera_solve` `{frames, focal_mode?, focal?, points?, ignore?}` : `focal_mode` = `fixed_known` (avec `focal`, pixels
+  du lot), `fixed_unknown` (défaut) ou `varying` (zoom) ; `points` = points suivis par image (50 à 3 000, 500 par
+  défaut) ; `ignore` = indices d'images à ne pas analyser (caméra interpolée). Réponse : `status` (`solved`,
+  `rotation_only`, `failed`), `reason` et `message` (`not_enough_texture`, `too_few_frames`, `no_reconstruction`,
+  `lost`, `no_parallax`), `width`, `height`, `error: {mean, rms}`, `keyframes`, `frames` (par image : `t`, `rotation`
+  caméra → monde en quaternion `[w, x, y, z]`, `position`, `focal`, `solved`), `points` (`position`, `gray` 0 à 255,
+  `error` en pixels, `seen: [[image, x, y]…]`). Progression `{progress}` comme les autres méthodes ; Bobine arrête en
+  tuant le programme, qui n'écrit rien sur disque.
+- `camera_project` `{width, height, cameras, reference?, points}` : `cameras` = les `frames` de `camera_solve`,
+  `reference` = image où l'échelle vaut 1 et la rotation 0. Réponse : `tracks`, par point et par image
+  `{x, y, scale, rotation}` ou `null` (derrière la caméra) ; `scale` = (focale / profondeur) rapportée à la référence,
+  `rotation` = rotation apparente en radians (sens des aiguilles d'une montre à l'écran).
+- `camera_plane` `{width, height, cameras, reference?, points, threshold?, center?, size?, angle?}` : plan sur 3 points
+  ou plus (RANSAC au-delà de 3, `threshold` = 0,02 unité), rectangle posé dessus (`center` ramené sur le plan, `size:
+  [largeur, hauteur]` en unités de la scène, `angle` dans le plan ; par défaut centré sur les points, carré de deux
+  fois leur écart médian). Réponse : `plane: {origin, normal, inliers}`, `rect: {center, width, height, angle,
+  corners}`, `corners` : par image les 4 coins projetés (haut-gauche, haut-droite, bas-droite, bas-gauche, « haut »
+  vu de l'image de référence) ou `null`. Erreur `no_plane` si les points sont alignés.
+
+**Reste pour le plugin** : demander le lot (`media.frames`, gris ; 480 px suffisent), appeler `camera_solve` avec la
+progression, garder la réponse (les `frames` repartent telles quelles vers `camera_project` et `camera_plane`),
+dessiner les points (`seen` de l'image courante, couleur selon `error`), choix d'un point (nul) ou de trois et plus
+(plan), focale `fixed_known` saisie en pixels source puis ramenée au lot, conversion des pixels du lot vers la source,
+images clés du nul et de `corner_pin` (8 nombres par image), messages pour `rotation_only` et `failed`.
+
 ## 9. Bobine 0.6.4 et Trackine 2.0.0
 
 Tout sort ensemble : Bobine 0.6.4 apporte l'effet `corner_pin` et le SDK 0.5.0 (commandes de masques et d'effets) ;
