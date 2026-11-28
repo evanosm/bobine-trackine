@@ -8,7 +8,6 @@ import {
   PRESETS,
   presetOf,
   remaining,
-  stabilizeParams,
 } from "../src/options";
 
 const BASE: Options = optionsFrom({});
@@ -18,8 +17,15 @@ describe("réglages d'un calcul", () => {
     expect(BASE).toEqual({
       camera: "smooth",
       smoothing: 50,
-      crop: true,
+      framing: "auto",
       maxCrop: 150,
+      method: "similarity",
+      keepScale: false,
+      extraZoom: 0,
+      detailed: false,
+      rollingShutter: false,
+      synthRange: 6,
+      feather: 24,
       scale: false,
       rotation: false,
       output: "clip",
@@ -34,12 +40,8 @@ describe("réglages d'un calcul", () => {
     expect(o.camera).toBe("locked");
     expect(o.maxCrop).toBe(100);
     expect(o.rotation).toBe(true);
-  });
-
-  it("traduit les réglages en paramètres du programme natif", () => {
-    expect(stabilizeParams(BASE)).toEqual({ smoothing: 0.5, max_zoom: 1.5, locked: false });
-    expect(stabilizeParams({ ...BASE, crop: false }).max_zoom).toBe(1);
-    expect(stabilizeParams({ ...BASE, camera: "locked" }).locked).toBe(true);
+    // « Recadrer » décoché dans « Mes extensions » : stabiliser seulement.
+    expect(optionsFrom({ autocrop: false }).framing).toBe("none");
   });
 
   it("reconnaît le préréglage choisi, et « Personnalisé » dès qu'un réglage s'en écarte", () => {
