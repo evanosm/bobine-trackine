@@ -5,7 +5,6 @@ import {
   cornerPinCommands,
   cornerPinSupported,
   cornersOf,
-  type EffectKeyframe,
   freeEffectId,
   minimumVersion,
 } from "../src/cornerPin";
@@ -59,7 +58,7 @@ describe("sorties du suivi de points", () => {
     const trimmed = {
       ...video,
       source_in: 2 * SECOND,
-      props: { ...video.props, speed: { rate: 2 } },
+      props: { ...video.props, speed: { type: "constant", rate: 2 } },
     };
     expect(clipLocal(trimmed as Clip, 4)).toBe(SECOND);
     expect(mediaTime(trimmed as Clip, SECOND)).toBe(4);
@@ -262,10 +261,11 @@ describe("coins (effet corner_pin)", () => {
       index: null,
     });
     const paste = commands[1];
-    const keys: EffectKeyframe[] = paste && paste.type === "PasteKeyframes" ? paste.keys : [];
-    const tlx = keys.filter((k) => k.prop.effect.param === "tl_x");
-    expect(tlx.map((k) => k.value)).toEqual([0, 10]);
-    expect(keys.filter((k) => k.prop.effect.param === "br_y").map((k) => k.value)).toEqual([0, 0]);
+    const keys: CopiedKeyframe[] = paste && paste.type === "PasteKeyframes" ? paste.keys : [];
+    const param = (k: CopiedKeyframe) =>
+      typeof k.prop === "object" && "effect" in k.prop ? k.prop.effect.param : "";
+    expect(keys.filter((k) => param(k) === "tl_x").map((k) => k.value)).toEqual([0, 10]);
+    expect(keys.filter((k) => param(k) === "br_y").map((k) => k.value)).toEqual([0, 0]);
     expect(cornerPinCommands(seq, video, SOURCE, points.slice(0, 2), target, SOURCE, TOL)).toEqual(
       [],
     );

@@ -16,7 +16,7 @@ import { cornerPinSupported } from "./cornerPin";
 import { regionUnderText, textSize } from "./follow";
 import { formatDuration, formatNumber, LANG, say, type TextKey } from "./i18n";
 import { bobineEngines, scriptUrl } from "./manifest";
-import { fileName, fpsOf, mediaTimeAt, seconds } from "./model";
+import { fileName, fpsOf, mediaTimeAt, seconds, speedRate } from "./model";
 import { canCreateNull } from "./nullObject";
 import {
   type Action,
@@ -649,7 +649,7 @@ function drawCurve(): void {
   if (!ctx || !t || t.action !== "stabilize" || !track) return;
   ctx.clearRect(0, 0, curve.width, curve.height);
   const clip = t.video.clip;
-  const rate = clip.props.speed?.rate ?? 1;
+  const rate = speedRate(clip);
   const start = seconds(clip.source_in);
   const end = start + seconds(clip.duration) * Math.abs(rate || 1);
   const ratio = window.devicePixelRatio || 1;

@@ -127,10 +127,9 @@ l'objet nul que si Bobine sait en créer (sonde sans effet, `src/nullObject.ts`)
 Suivi de points : `src/points.ts` (le suivi et son format gardé, version 1), `src/trackPlan.ts` (taille et cadence
 d'analyse, intervalle à lire), `src/pointOutputs.ts` (stabiliser, transformer, un nul par point),
 `src/cornerPin.ts` (coins), `src/trackMessages.ts` (messages entre le panneau et la logique),
-`src/panelGeometry.ts` (poignées). Les coins visent l'effet `corner_pin` de Bobine 0.6.4, que le SDK 0.4.0 ne
-connaît pas : `src/cornerPin.ts` en porte des **types locaux** (`AddCornerPin`, `PasteEffectKeyframes`,
-`EffectProp`, `EffectKeyframe`), à retirer quand le SDK 0.5.0 sort ; la proposition part par l'appel brut
-`bobine.call("project.propose", …)`. Aucune méthode de l'API 0.4 ne dit sans effet visible si Bobine connaît
+`src/panelGeometry.ts` (poignées). Les coins visent l'effet `corner_pin` de Bobine 0.6.4 : `src/cornerPin.ts` utilise
+les types du SDK 0.5.0 (`AddEffect`, `PasteKeyframes`, `CopiedKeyframe`) et la proposition part par
+`bobine.project.propose`. Aucune méthode de l'API ne dit sans effet visible si Bobine connaît
 cet effet : l'option n'apparaît que si le manifeste exige Bobine 0.6.4 ou plus (lu depuis les fichiers du plugin)
 ou si le projet contient déjà un effet `corner_pin`. Tant que le manifeste demande 0.4.2, elle reste donc cachée.
 
@@ -165,8 +164,8 @@ refusé (`bad_path`). Il avance la progression ligne par ligne et s'arrête quan
 
 ## Développer
 
-Il faut Node 22.12 ou plus récent, pnpm et Rust (stable). Le SDK (0.4.0 ou plus récent : `native.call`,
-`media.frames`, `media.thumbnail`, `post`) n'est pas encore sur npm : clone-le à côté de ce dépôt, la dépendance pointe vers
+Il faut Node 22.12 ou plus récent, pnpm et Rust (stable). Le SDK (0.5.0 ou plus récent : `native.call`,
+`media.frames`, `media.thumbnail`, `post`, commandes d'effets) n'est pas encore sur npm : clone-le à côté de ce dépôt, la dépendance pointe vers
 `../bobine-plugin-sdk`. La CI le prend à un commit fixé dans `.github/workflows/`.
 
 ```sh

@@ -266,8 +266,8 @@ Fait, version du plugin laissée à 1.1.0 (2.0.0 posée à la fusion) :
   pas à un redémarrage de Bobine. Pour le garder vraiment, il faudrait un dossier de données du plugin qui dure
   (côté app) ou l'écrire dans le projet.
 - Coins : aucune sonde sans effet n'existe dans l'API 0.4 ; l'option apparaît si le manifeste exige Bobine 0.6.4
-  (à poser avec la 2.0.0) ou si le projet a déjà un effet `corner_pin`. Types locaux dans `src/cornerPin.ts`, à
-  remplacer par ceux du SDK 0.5.0.
+  (à poser avec la 2.0.0) ou si le projet a déjà un effet `corner_pin`. `src/cornerPin.ts` utilise
+  les types du SDK 0.5.0 (fait, 2026-11-28).
 - « Accrocher le texte » garde le suivi de zone : le suivi de points est meilleur sur le flou (0,54 px contre 1,9)
   mais ne traverse pas encore une occultation. Reprendre la traversée du suivi de zone dans le suivi de points
   permettrait de n'avoir qu'un moteur.

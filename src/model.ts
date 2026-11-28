@@ -183,7 +183,7 @@ export function fpsOf(rate: { num: number; den: number }): number {
  * milieu du clip si `at` tombe en dehors.
  */
 export function mediaTimeAt(clip: Clip, at: number): number {
-  const rate = clip.props.speed?.rate ?? 1;
+  const rate = speedRate(clip);
   const start = seconds(clip.timeline_start);
   const length = seconds(clip.duration);
   const local = at >= start && at < start + length ? at - start : length / 2;
@@ -193,4 +193,10 @@ export function mediaTimeAt(clip: Clip, at: number): number {
 /** Nom du fichier d'un média, sans son dossier. */
 export function fileName(path: string): string {
   return path.split(/[\\/]/).pop() ?? "";
+}
+
+/** Vitesse constante d'un clip (1 sans réglage) ; une courbe ou un arrêt sur image comptent pour 1. */
+export function speedRate(clip: Clip): number {
+  const speed = clip.props.speed;
+  return speed?.type === "constant" ? speed.rate : 1;
 }

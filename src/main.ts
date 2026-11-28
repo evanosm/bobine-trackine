@@ -35,6 +35,7 @@ import {
   mediaOf,
   mediaTimeAt,
   seconds,
+  speedRate,
 } from "./model";
 import {
   type Action,
@@ -399,7 +400,7 @@ function mediaRate(media: Media): { fps: number; tolerance: number } {
 
 /** Plage du média montrée par le clip (secondes). */
 function clipRange(video: Found): { start: number; end: number } {
-  const rate = video.clip.props.speed?.rate ?? 1;
+  const rate = speedRate(video.clip);
   const start = seconds(video.clip.source_in);
   return { start, end: start + seconds(video.clip.duration) * Math.abs(rate || 1) };
 }
@@ -559,10 +560,7 @@ async function trackApply(ctx: Context, clipId: string, output: TrackOutput): Pr
       tolerance,
     );
     if (pin.length === 0) return bobine.ui.notify("info", say("nothingToApply"));
-    // Commandes de Bobine 0.6.4 que le SDK 0.4.0 ne type pas : envoyées par l'appel brut.
-    const { applied } = (await bobine.call("project.propose", { label, commands: pin })) as {
-      applied: boolean;
-    };
+    const { applied } = await bobine.project.propose({ label, commands: pin });
     if (applied) await bobine.ui.notify("ok", say("cornersDone"));
     return;
   }

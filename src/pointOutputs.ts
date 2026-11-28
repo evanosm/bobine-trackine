@@ -10,7 +10,7 @@ import {
   type Vec2,
 } from "@bobine/plugin-sdk";
 import type { Sample as Key } from "./keyframes";
-import { fitOf, motionAt, placement, seconds } from "./model";
+import { fitOf, motionAt, placement, seconds, speedRate } from "./model";
 import { attachOf, commonTimes, sampleAt, type TrackPoint } from "./points";
 import { type Correction, stabilizeTrajectory } from "./stabilize";
 import { applyToClip, nullRequest, type Trajectory } from "./trajectory";
@@ -19,13 +19,13 @@ type Size = { width: number; height: number };
 
 /** Instant local d'un clip (flicks depuis son début) qui montre l'instant `t` du média. */
 export function clipLocal(clip: Clip, t: number): number {
-  const rate = clip.props.speed?.rate ?? 1;
+  const rate = speedRate(clip);
   return flicks((t - seconds(clip.source_in)) / (rate || 1));
 }
 
 /** Instant du média montré au temps local `local` (flicks) du clip. */
 export function mediaTime(clip: Clip, local: number): number {
-  const rate = clip.props.speed?.rate ?? 1;
+  const rate = speedRate(clip);
   return seconds(clip.source_in) + seconds(local) * rate;
 }
 
