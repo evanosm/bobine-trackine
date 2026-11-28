@@ -156,7 +156,7 @@ pub struct Plan {
     pub zoom_capped: bool,
     /// Paires d'images sans mouvement fiable.
     pub unreliable: usize,
-    /// Vitesse de lecture estimée de l'obturateur roulant (0 à 1 image), 0 sans correction.
+    /// Vitesse de lecture estimée de l'obturateur roulant (en images, 0 à 2 : voir `motion::estimate_readout`), 0 sans correction.
     pub readout: f64,
     /// Corrections en similitude (normalisées, zoom compris) pour les images clés.
     pub similarities: Vec<Similarity>,

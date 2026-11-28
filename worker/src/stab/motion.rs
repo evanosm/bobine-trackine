@@ -313,7 +313,10 @@ pub fn mesh_motion(
 
 /// Obturateur roulant : une ligne `y` de l'image k est lue `ρ·(y/H − ½)` image après le milieu de
 /// l'image, et l'image bouge de `v_k` (vitesse en coordonnées normalisées par image). Le décalage
-/// d'une ligne vaut donc `κ_k·(y/H − ½)` avec `κ_k = ρ·v_k`. Estime `ρ` (0 à 1) sur tout le clip.
+/// d'une ligne vaut donc `κ_k·(y/H − ½)` avec `κ_k = ρ·v_k`. Estime `ρ` sur tout le clip.
+///
+/// `ρ` va de 0 à 2 : la vitesse mesurée d'une image à l'autre sous-estime un tremblement rapide
+/// (quelques images par oscillation), et `ρ` effectif compense ; il peut donc dépasser une image.
 ///
 /// Entre deux images, le décalage change de `ρ·(v_k − v_{k−1})·(y/H − ½)` : un cisaillement
 /// horizontal et un étirement vertical qu'une similitude ne sait pas faire. On mesure ces deux
@@ -345,7 +348,7 @@ pub fn estimate_readout(
     if den < 1e-12 {
         return 0.0;
     }
-    (num / den).clamp(0.0, 1.0)
+    (num / den).clamp(0.0, 2.0)
 }
 
 /// Vitesse de l'image à chaque image (translation par image, moyenne des paires voisines) ;
