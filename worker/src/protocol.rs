@@ -5,13 +5,19 @@
 //! Méthodes :
 //! - `ping` → `"pong"` ;
 //! - `track_region` `{frames, rect: {x, y, w, h}, scale?}` → une pose par image suivie ;
-//! - `stabilize` `{frames, smoothing?, max_zoom?}` → une correction par image.
+//! - `stabilize` `{frames, smoothing?, max_zoom?}` → une correction par image ;
+//! - `track_points` `{frames, direction, steps?, points, options?}` → la position de chaque point
+//!   à chaque image (suivi de points, `points.rs`) ;
+//! - `track_save` `{key, data}` et `track_load` `{key}` : données de suivi gardées (`store.rs`).
 //!
 //! `frames` est le chemin relatif de l'en-tête renvoyé par `media.frames` (champ `header`).
 
 use crate::frames::{Failure, FrameSet};
 use crate::geometry::Similarity;
 use crate::image::{GrayFrame, Point, Rect};
+use crate::points::{
+    BelowPolicy, PointError, PointOptions, PointSetup, PointState, PointTracker, Prefilter,
+};
 use crate::region::{Confidence, RegionError, RegionParams, RegionTracker, TrackMode, TrackStep};
 use crate::stabilize::{MotionEstimator, MotionParams, Smoothing, StabilizeParams, stabilize};
 use serde::Deserialize;
@@ -45,6 +51,9 @@ pub fn handle_line(work_dir: &Path, line: &str, emit: &mut dyn FnMut(Value)) {
         "ping" => Ok(json!("pong")),
         "track_region" => track_region(work_dir, params, &mut progress),
         "stabilize" => stabilize_frames(work_dir, params, &mut progress),
+        "track_points" => track_points(work_dir, params, &mut progress),
+        "track_save" => track_save(work_dir, params),
+        "track_load" => track_load(work_dir, params),
         other => Err(Failure::new(
             "unknown_method",
             other.chars().take(64).collect::<String>(),
@@ -306,6 +315,213 @@ impl Hiding {
             })
             .collect()
     }
+}
+
+/// Un point à suivre, en pixels des images du lot : centre du motif à la première image
+/// analysée, demi-côtés du motif et de la zone de recherche.
+#[derive(Debug, Deserialize)]
+struct PointRequest {
+    id: String,
+    x: f64,
+    y: f64,
+    feature_w: f64,
+    feature_h: f64,
+    search_w: f64,
+    search_h: f64,
+}
+
+#[derive(Debug, Deserialize, Default)]
+#[serde(default)]
+struct PointOptionsRequest {
+    /// `none`, `blur` (rayon `blur` en pixels) ou `sharpen`.
+    prefilter: Option<String>,
+    blur: Option<f64>,
+    subpixel: Option<bool>,
+    adapt: Option<bool>,
+    /// Seuil de confiance, 0 à 1.
+    threshold: Option<f64>,
+    /// `continue`, `stop`, `extrapolate` ou `adapt`.
+    below: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct TrackPointsRequest {
+    frames: String,
+    /// `forward` : de la première image du lot à la dernière ; `backward` : l'inverse.
+    direction: String,
+    /// Images analysées au plus après celle de départ (toutes par défaut).
+    steps: Option<usize>,
+    points: Vec<PointRequest>,
+    #[serde(default)]
+    options: PointOptionsRequest,
+}
+
+/// Réglages du suivi de points d'après la requête (valeurs par défaut de `PointOptions`).
+fn point_options(o: &PointOptionsRequest) -> Result<PointOptions, Failure> {
+    let base = PointOptions::default();
+    let prefilter = match o.prefilter.as_deref() {
+        None | Some("none") => Prefilter::None,
+        Some("blur") => {
+            let radius = o.blur.unwrap_or(2.0);
+            if !radius.is_finite() {
+                return Err(Failure::new("bad_params", "blur must be a number"));
+            }
+            Prefilter::Blur(radius.clamp(0.5, 20.0))
+        }
+        Some("sharpen") => Prefilter::Sharpen,
+        Some(_) => return Err(Failure::new("bad_params", "unknown prefilter")),
+    };
+    let below = match o.below.as_deref() {
+        None | Some("stop") => BelowPolicy::Stop,
+        Some("continue") => BelowPolicy::Continue,
+        Some("extrapolate") => BelowPolicy::Extrapolate,
+        Some("adapt") => BelowPolicy::Adapt,
+        Some(_) => return Err(Failure::new("bad_params", "unknown below policy")),
+    };
+    let threshold = o.threshold.unwrap_or(base.threshold);
+    if !threshold.is_finite() {
+        return Err(Failure::new("bad_params", "threshold must be a number"));
+    }
+    Ok(PointOptions {
+        prefilter,
+        subpixel: o.subpixel.unwrap_or(base.subpixel),
+        adapt: o.adapt.unwrap_or(base.adapt),
+        threshold: threshold.clamp(0.0, 1.0),
+        below,
+    })
+}
+
+/// Points au plus par requête (le panneau en pose 4).
+const MAX_POINTS: usize = 16;
+
+/// Suit des points posés sur la première image analysée (la dernière du lot en arrière).
+/// Chaque image rend la position des points encore suivis ; un point arrêté n'y est plus.
+fn track_points(
+    work_dir: &Path,
+    params: &Value,
+    progress: &mut dyn FnMut(f64),
+) -> Result<Value, Failure> {
+    let p: TrackPointsRequest = serde_json::from_value(params.clone()).map_err(bad_params)?;
+    let backward = match p.direction.as_str() {
+        "forward" => false,
+        "backward" => true,
+        _ => return Err(Failure::new("bad_params", "direction: forward or backward")),
+    };
+    if p.points.is_empty() || p.points.len() > MAX_POINTS {
+        return Err(Failure::new("bad_params", "1 to 16 points"));
+    }
+    let options = point_options(&p.options)?;
+    let mut set = FrameSet::open(work_dir, &p.frames)?;
+    let total = set.count;
+    // Ordre des images analysées : la première est celle où les points sont posés.
+    let order: Vec<usize> = if backward {
+        (0..total).rev().collect()
+    } else {
+        (0..total).collect()
+    };
+    let wanted = p.steps.map_or(total, |s| (s + 1).min(total));
+    let first = set
+        .frame_at(order[0])?
+        .ok_or_else(|| Failure::new("bad_header", "no frames"))?;
+    let mut trackers = Vec::with_capacity(p.points.len());
+    for point in &p.points {
+        let all = [
+            point.x,
+            point.y,
+            point.feature_w,
+            point.feature_h,
+            point.search_w,
+            point.search_h,
+        ];
+        if all.iter().any(|v| !v.is_finite()) {
+            return Err(Failure::new("bad_params", "point values must be numbers"));
+        }
+        let feature = (
+            point.feature_w.clamp(2.0, 200.0),
+            point.feature_h.clamp(2.0, 200.0),
+        );
+        let setup = PointSetup {
+            center: Point::new(point.x, point.y),
+            feature,
+            // La zone de recherche contient toujours le motif.
+            search: (
+                point.search_w.clamp(feature.0 + 2.0, 400.0),
+                point.search_h.clamp(feature.1 + 2.0, 400.0),
+            ),
+        };
+        let tracker = PointTracker::new(&first, setup, options).map_err(|e| match e {
+            PointError::Outside => {
+                Failure::new("bad_region", format!("point {} is outside", point.id))
+            }
+            PointError::TooUniform => {
+                Failure::new("too_uniform", format!("point {} is too uniform", point.id))
+            }
+        })?;
+        trackers.push(tracker);
+    }
+    progress(1.0 / wanted as f64);
+    let mut frames = Vec::new();
+    for (n, &index) in order.iter().enumerate().take(wanted).skip(1) {
+        // En arrière, chaque image se lit à sa place ; en avant, à la suite.
+        let frame = if backward {
+            set.frame_at(index)?
+        } else {
+            set.next_frame()?
+        };
+        let Some(frame) = frame else { break };
+        let mut points = Vec::new();
+        for (tracker, point) in trackers.iter_mut().zip(&p.points) {
+            if tracker.is_stopped() {
+                continue;
+            }
+            let step = tracker.step(&frame);
+            if step.state == PointState::Stopped {
+                continue;
+            }
+            points.push(json!({
+                "id": point.id,
+                "x": step.center.x,
+                "y": step.center.y,
+                "confidence": step.confidence,
+                "sharpness": step.sharpness,
+                "state": step.state.name(),
+            }));
+        }
+        if points.is_empty() {
+            break;
+        }
+        frames.push(json!({ "t": set.timestamps[index], "points": points }));
+        progress((n + 1) as f64 / wanted as f64);
+    }
+    progress(1.0);
+    Ok(json!({
+        "width": set.width,
+        "height": set.height,
+        "start": set.timestamps[order[0]],
+        "frames": frames,
+    }))
+}
+
+#[derive(Debug, Deserialize)]
+struct SaveRequest {
+    key: String,
+    data: Value,
+}
+
+#[derive(Debug, Deserialize)]
+struct LoadRequest {
+    key: String,
+}
+
+fn track_save(work_dir: &Path, params: &Value) -> Result<Value, Failure> {
+    let p: SaveRequest = serde_json::from_value(params.clone()).map_err(bad_params)?;
+    crate::store::save(work_dir, &p.key, &p.data)?;
+    Ok(json!(true))
+}
+
+fn track_load(work_dir: &Path, params: &Value) -> Result<Value, Failure> {
+    let p: LoadRequest = serde_json::from_value(params.clone()).map_err(bad_params)?;
+    crate::store::load(work_dir, &p.key)
 }
 
 #[derive(Debug, Deserialize)]
@@ -730,6 +946,109 @@ mod tests {
         for p in &placed {
             assert!(p.distance(placed[0]) < 0.2, "{p:?} contre {:?}", placed[0]);
         }
+    }
+
+    /// Lot de 10 images d'une texture qui glisse de (1,5 ; 0,5) px par image.
+    fn sliding_set(dir: &Path) {
+        let tex = Texture::new(41);
+        let frames: Vec<GrayFrame> = (0..10)
+            .map(|k| render_translated(&tex, 200, 150, 1.5 * k as f64, 0.5 * k as f64))
+            .collect();
+        write_set(dir, &frames);
+    }
+
+    fn point_at(x: f64, y: f64) -> Value {
+        json!({ "id": "p1", "x": x, "y": y, "feature_w": 10, "feature_h": 10,
+                "search_w": 30, "search_h": 30 })
+    }
+
+    #[test]
+    fn points_are_followed_forward_from_the_first_frame() {
+        let dir = work_dir("points-forward");
+        sliding_set(&dir);
+        let (progress, reply) = send(
+            &dir,
+            json!({ "id": 9, "method": "track_points", "params": {
+                "frames": "frames-1.json", "direction": "forward",
+                "points": [point_at(100.0, 75.0)] } }),
+        );
+        let result = &reply["result"];
+        assert_eq!(result["start"], 0.0);
+        let frames = result["frames"].as_array().expect("frames");
+        assert_eq!(frames.len(), 9, "l'image de départ n'est pas renvoyée");
+        for (n, frame) in frames.iter().enumerate() {
+            let k = (n + 1) as f64;
+            let p = &frame["points"][0];
+            assert_eq!(p["id"], "p1");
+            assert_eq!(p["state"], "tracked");
+            assert!((p["x"].as_f64().expect("x") - (100.0 + 1.5 * k)).abs() < 0.05);
+            assert!((p["y"].as_f64().expect("y") - (75.0 + 0.5 * k)).abs() < 0.05);
+            assert!((frame["t"].as_f64().expect("t") - k / 10.0).abs() < 1e-9);
+        }
+        assert_eq!(
+            progress.last().expect("progression")["progress"]["value"],
+            1.0
+        );
+    }
+
+    #[test]
+    fn points_are_followed_backward_from_the_last_frame_one_step_at_a_time() {
+        let dir = work_dir("points-backward");
+        sliding_set(&dir);
+        let (_, reply) = send(
+            &dir,
+            json!({ "id": 10, "method": "track_points", "params": {
+                "frames": "frames-1.json", "direction": "backward", "steps": 1,
+                "points": [point_at(100.0 + 13.5, 75.0 + 4.5)] } }),
+        );
+        let result = &reply["result"];
+        assert!((result["start"].as_f64().expect("start") - 0.9).abs() < 1e-9);
+        let frames = result["frames"].as_array().expect("frames");
+        assert_eq!(frames.len(), 1, "une image en arrière");
+        let p = &frames[0]["points"][0];
+        assert!((frames[0]["t"].as_f64().expect("t") - 0.8).abs() < 1e-9);
+        assert!((p["x"].as_f64().expect("x") - 112.0).abs() < 0.05, "{p}");
+    }
+
+    #[test]
+    fn bad_point_requests_are_refused_with_clear_codes() {
+        let dir = work_dir("points-bad");
+        sliding_set(&dir);
+        let ask = |params: Value| {
+            send(
+                &dir,
+                json!({ "id": 11, "method": "track_points", "params": params }),
+            )
+            .1["error"]["code"]
+                .clone()
+        };
+        let base = |direction: &str, point: Value| json!({ "frames": "frames-1.json", "direction": direction, "points": [point] });
+        assert_eq!(ask(base("sideways", point_at(100.0, 75.0))), "bad_params");
+        assert_eq!(ask(base("forward", point_at(3.0, 75.0))), "bad_region");
+        let mut odd = base("forward", point_at(100.0, 75.0));
+        odd["options"] = json!({ "below": "panic" });
+        assert_eq!(ask(odd), "bad_params");
+    }
+
+    #[test]
+    fn tracking_data_is_kept_and_found_again_by_its_key() {
+        let dir = work_dir("points-store");
+        let data = json!({ "version": 1, "points": [] });
+        let (_, saved) = send(
+            &dir,
+            json!({ "id": 12, "method": "track_save", "params": { "key": "c1|f", "data": data } }),
+        );
+        assert_eq!(saved["result"], true);
+        let (_, loaded) = send(
+            &dir,
+            json!({ "id": 13, "method": "track_load", "params": { "key": "c1|f" } }),
+        );
+        assert_eq!(loaded["result"], data);
+        let (_, missing) = send(
+            &dir,
+            json!({ "id": 14, "method": "track_load", "params": { "key": "autre" } }),
+        );
+        assert_eq!(missing["result"], Value::Null);
     }
 
     #[test]

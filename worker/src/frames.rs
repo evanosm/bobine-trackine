@@ -8,7 +8,7 @@
 use crate::image::GrayFrame;
 use serde::Deserialize;
 use std::fs::File;
-use std::io::{BufReader, Read};
+use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::{Component, Path, PathBuf};
 
 /// Plus grand côté accepté (Bobine n'écrit jamais plus de 1920 px).
@@ -145,6 +145,20 @@ impl FrameSet {
         let frame = GrayFrame::new(self.width, self.height, data)
             .map_err(|e| Failure::new("bad_header", e.to_string()))?;
         Ok(Some(frame))
+    }
+
+    /// Image `index` (0 = la première), lue où qu'elle soit : sert à remonter le temps (analyse
+    /// en arrière). La lecture suivante de `next_frame` reprend juste après elle.
+    pub fn frame_at(&mut self, index: usize) -> Result<Option<GrayFrame>, Failure> {
+        if index >= self.count {
+            return Ok(None);
+        }
+        let offset = (index * self.width * self.height) as u64;
+        self.reader
+            .seek(SeekFrom::Start(offset))
+            .map_err(|e| Failure::new("io", e.to_string()))?;
+        self.read = index;
+        self.next_frame()
     }
 }
 

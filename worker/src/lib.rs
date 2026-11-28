@@ -9,9 +9,11 @@ pub mod frames;
 pub mod geometry;
 pub mod image;
 pub mod lk;
+pub mod points;
 pub mod protocol;
 pub mod region;
 pub mod rng;
 pub mod stabilize;
+pub mod store;
 #[cfg(test)]
 mod synthetic;
