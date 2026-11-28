@@ -18,6 +18,8 @@ struct Panel {
     size_u: f64,
     size_v: f64,
     seed: u64,
+    /// Unités de texture par unité de scène (25 pour la pièce : un grain de quelques pixels à 6 unités).
+    detail: f64,
 }
 
 impl Panel {
@@ -37,6 +39,7 @@ impl Panel {
             size_u,
             size_v,
             seed,
+            detail: 25.0,
         }
     }
 
@@ -87,6 +90,29 @@ impl Scene {
         }
     }
 
+    /// Ajoute un panneau plat devant le décor (une affiche, un écran) : coin haut gauche
+    /// `origin`, axes unitaires `u` (vers sa droite) et `v` (vers son bas), largeur et hauteur,
+    /// graine et finesse de sa texture (unités de texture par unité de scène, 25 pour la pièce). Rend
+    /// ses quatre coins (haut gauche, haut droite, bas droite, bas gauche) : la vérité terrain du suivi de surface.
+    pub fn add_panel(
+        &mut self,
+        origin: Vector3<f64>,
+        u: Vector3<f64>,
+        v: Vector3<f64>,
+        size: (f64, f64),
+        texture: (u64, f64),
+    ) -> [Vector3<f64>; 4] {
+        let mut panel = Panel::new(origin, u, v, size.0, size.1, texture.0);
+        panel.detail = texture.1;
+        self.panels.push(panel);
+        [
+            origin,
+            origin + u * size.0,
+            origin + u * size.0 + v * size.1,
+            origin + v * size.1,
+        ]
+    }
+
     /// La même pièce, toute grise : rien à suivre.
     pub fn bare_room() -> Scene {
         Scene {
@@ -97,19 +123,18 @@ impl Scene {
 
     /// Intensité (0 à 1) vue le long d'un rayon.
     fn shade(&self, from: &Vector3<f64>, dir: &Vector3<f64>) -> f64 {
-        let mut best: Option<(f64, f64, f64, u64)> = None;
+        let mut best: Option<(f64, f64, f64, &Panel)> = None;
         for panel in &self.panels {
             if let Some((t, a, b)) = panel.hit(from, dir)
                 && best.is_none_or(|(bt, _, _, _)| t < bt)
             {
-                best = Some((t, a, b, panel.seed));
+                best = Some((t, a, b, panel));
             }
         }
         match best {
             None => 0.5,
             Some(_) if !self.textured => 0.5,
-            // 25 unités de texture par unité de scène : un grain de quelques pixels à 6 unités.
-            Some((_, a, b, seed)) => texture(a * 25.0, b * 25.0, seed),
+            Some((_, a, b, p)) => texture(a * p.detail, b * p.detail, p.seed),
         }
     }
 

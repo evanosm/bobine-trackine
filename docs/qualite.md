@@ -282,3 +282,80 @@ Lecture :
   quand elle est cachée, testé seulement dans `mask.rs`).
 - Écart mesuré sur les sommets seulement ; les poignées sont transformées par le même modèle (testé dans
   `test/maskTrack.test.ts`), pas mesurées au banc.
+
+## Suivre une surface (lot T4, 2026-11-28)
+
+### Banc
+
+Aucun FFmpeg : la pièce de synthèse de la caméra 3D (`worker/src/camera/scene.rs`) reçoit une surface plane, rendue
+par lancer de rayons depuis une caméra connue, puis suivie par le protocole (`track_surface`) comme dans Bobine.
+Les vrais coins sont ceux du panneau projetés par la vraie caméra ; le suivi part des vrais coins de la première
+image (de la dernière en arrière).
+
+```sh
+(cd worker && cargo run --release --example surface_quality)   # 300 images de 960 × 540
+```
+
+300 images de 960 × 540 (la taille d'analyse du plugin pour un plan de 10 s), focale 864 px. Surfaces : une
+affiche de 3 × 2 unités sur le mur du fond, à 14 unités ; un écran de 2 × 1,2 unités flottant à 7 unités devant le
+décor (parallaxe avec le fond), texture fine, ou trois fois moins fine (« peu détaillé » : peu de détails dedans,
+des bords contrastés). Mouvements de la caméra 3D : marche à la main (on avance de 2,5 unités : l'affiche grandit
+de 22 %), panoramique de 40° avec déplacement, travelling latéral. « Bruit » : bruit de capteur gaussien (3 niveaux
+de gris sur 255).
+
+Mesure : écart de chaque coin trouvé au vrai, en pixels d'une image 1080p (écart à 960 px × 2), moyen sur toutes
+les images, au pire, et à la dernière image.
+
+### Résultats
+
+Repère : moins de 1 px aux coins en 1080p sur `main`. Temps : Apple M1 Pro, build release, programme natif seul
+(machine chargée par d'autres compilations pendant la mesure).
+
+Avant (suivi de zone `Planar` seul, points pris jusqu'au bord de la surface) :
+
+| Plan                           | Images suivies | Écart moyen | Pire coin | Dernière image |
+| ------------------------------ | -------------- | ----------- | --------- | -------------- |
+| affiche, main                  | 299 / 299      | 0,42 px     | 1,47 px   | 1,29 px        |
+| affiche, main, bruit           | 299 / 299      | 0,40 px     | 1,28 px   | 0,98 px        |
+| affiche, main, en arrière      | 299 / 299      | 0,33 px     | 1,54 px   | 1,45 px        |
+| affiche, pano + translation    | 299 / 299      | 0,29 px     | 1,18 px   | 0,35 px        |
+| écran, travelling              | 251 / 299      | 9,24 px     | 72,13 px  | perdu          |
+| écran, main                    | 299 / 299      | 1,78 px     | 7,01 px   | 7,01 px        |
+| écran peu détaillé, travelling | 59 / 299       | 15,21 px    | 50,74 px  | perdu          |
+
+Après (points à 9 px des bords, puis recalage direct de toute la surface contre l'image de départ) :
+
+| Plan                           | Images suivies | Écart moyen | Pire coin | Dernière image | Temps  |
+| ------------------------------ | -------------- | ----------- | --------- | -------------- | ------ |
+| affiche, main                  | 299 / 299      | 0,03 px     | 0,12 px   | 0,05 px        | 10,8 s |
+| affiche, main, bruit           | 299 / 299      | 0,09 px     | 0,30 px   | 0,16 px        | 9,2 s  |
+| affiche, main, en arrière      | 299 / 299      | 0,01 px     | 0,10 px   | 0,10 px        | 6,1 s  |
+| affiche, pano + translation    | 299 / 299      | 0,01 px     | 0,05 px   | 0,02 px        | 5,0 s  |
+| écran, travelling              | 299 / 299      | 0,01 px     | 0,03 px   | 0,02 px        | 9,8 s  |
+| écran, main                    | 299 / 299      | 0,01 px     | 0,07 px   | 0,07 px        | 6,5 s  |
+| écran peu détaillé, travelling | 299 / 299      | 0,01 px     | 0,04 px   | 0,02 px        | 9,7 s  |
+
+Repère (< 1 px aux coins sur `main`) : atteint partout, 0,12 px au pire sans bruit, 0,30 px avec bruit. Avant, il
+ne l'était pas : la dérive montait à 1,3 à 1,5 px en fin de plan sur l'affiche, et l'écran flottant se perdait.
+
+### Ce qui compte
+
+1. **Points loin des bords** : un point posé sur le bord d'un écran a une fenêtre de Lucas-Kanade (7 px de rayon)
+   qui voit aussi le décor derrière, qui bouge autrement (parallaxe). Sur un écran peu détaillé, ces points de bord
+   sont les plus contrastés, donc la majorité : le suivi glissait avec le fond (0,7 px par image). Les prendre à
+   9 px des bords suffit.
+2. **Recalage direct** : le suivi de zone ne se compare à l'image de départ que tant que la surface lui ressemble
+   (échelle ± 10 %, rotation ± 6°) ; au-delà, il enchaîne les images et dérive. Le recalage de toute la surface
+   (Gauss-Newton sur l'homographie, gain et décalage de luminosité, écarts pondérés) contre l'image de départ, à
+   partir de la surface retenue à l'image précédente et du mouvement mesuré depuis, n'a pas cette limite : il passe
+   de 1,3 px à 0,05 px en fin de plan. Il coûte environ deux fois le temps du suivi seul.
+
+### Limites connues
+
+- Plans synthétiques : surface parfaitement plane, mate, sans reflet ni flou de bougé, éclairage constant (le gain
+  et le décalage de luminosité sont modélisés, non mesurés). Un vrai écran allumé change d'image : seule sa
+  bordure, son cadre et ce qui l'entoure dans la surface dessinée restent fixes ; dessiner la surface sur le cadre
+  de l'écran plutôt que sur l'image qu'il montre.
+- Pas d'occultation mesurée : une main devant l'affiche fait baisser la confiance ; le suivi continue tant que la
+  surface reste reconnaissable, sinon il s'arrête.
+- Une surface qui sort en partie de l'image continue d'être suivie par ce qui reste visible (non mesuré).

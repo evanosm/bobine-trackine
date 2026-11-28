@@ -29,11 +29,15 @@
       {
         "id": "mask",
         "title": { "fr": "Suivre le masque", "en": "Track the mask" }
+      },
+      {
+        "id": "camera",
+        "title": { "fr": "Suivre la caméra", "en": "Track the camera" }
       }
     ],
     "menus": {
-      "plugins": ["track", "stabilize", "follow", "mask"],
-      "clip": ["track", "stabilize", "follow", "mask"]
+      "plugins": ["track", "stabilize", "follow", "mask", "camera"],
+      "clip": ["track", "stabilize", "follow", "mask", "camera"]
     },
     "settings": [
       {

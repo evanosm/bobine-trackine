@@ -6,7 +6,7 @@ Identifiant : `genez.trackine`. Demande Bobine 0.4.2 ou plus récente (panneaux 
 
 ## Ce qu'il fait
 
-Quatre commandes, dans le menu Plugins, la palette (Ctrl+K) et le clic droit sur un clip, et un panneau dans la
+Cinq commandes, dans le menu Plugins, la palette (Ctrl+K) et le clic droit sur un clip, et un panneau dans la
 bibliothèque :
 
 - **Suivre.** Le suivi de points : on pose de 1 à 4 points sur l'image d'un clip vidéo (le sélectionné, sinon
@@ -47,6 +47,19 @@ bibliothèque :
   perspective. Résultat : une image clé du tracé par image analysée, proposée en une étape d'historique ; les images
   clés du tracé comprises dans la plage suivie sont remplacées, les autres gardées. La commande suit le masque choisi
   en dernier dans le panneau (sinon le premier), en avant depuis la tête de lecture, puis propose le résultat.
+- **Suivre la caméra.** Résout la caméra 3D du clip vidéo (sa rotation, sa position et sa focale à chaque image)
+  et un nuage de points du décor, sur toute la durée du clip. La commande lance l'analyse avec les réglages du
+  panneau ; le reste se fait dans le panneau (outil « Suivre la caméra ») : on choisit des points du décor, puis
+  on pose **un nul par point** (position, taille et roulis apparents à chaque image) ou **un clip sur un plan** du
+  décor (le sol, un mur : trois points ou plus), par l'effet « coins » du clip choisi. Une caméra sur pied est
+  reconnue : rotation seule, des nuls mais pas de plan.
+
+Dans le panneau seulement, l'outil **Suivre une surface** : on glisse les quatre coins d'une surface plane (un
+écran, une affiche, un panneau) sur l'image, Trackine la suit image par image en perspective, en avant ou en
+arrière depuis l'image affichée, une image ou jusqu'au bout. Corriger un coin à une image relance le suivi depuis
+là. Sorties : **les coins d'un clip** (le clip choisi recouvre la surface : remplacer un écran), **un nul au
+centre** (position, taille et rotation de la surface) ou **un masque de ce clip** (un masque fixe déjà dessiné
+sur le clip suivi épouse la surface à chaque image).
 
 Dans tous les cas, Bobine montre la proposition sur la timeline : tu l'appliques ou tu l'annules. Une fois
 appliquée, c'est une étape de l'historique (« Trackine : Stabiliser le plan »), annulable, et les images clés sont
@@ -79,6 +92,27 @@ suivi, estompé là où l'image est douteuse, en pointillés là où il vient en
 d'analyse partent de l'image affichée ; la courbe de confiance montre la ressemblance de la zone à celle du départ
 (un trait sous la courbe marque une image douteuse). Glisser le tracé entier le corrige à cette image : s'il avait été
 analysé après, l'analyse repart de là. « Appliquer » propose les images clés du tracé.
+
+Suivre une surface, dans le panneau : « Poser la surface ici » place un rectangle au milieu de l'image affichée ;
+glisser un coin le déplace seul, glisser l'intérieur déplace toute la surface. Les diagonales en pointillés se
+croisent au centre (là où se pose le nul). Mêmes quatre boutons d'analyse et courbe de confiance (ressemblance
+de la surface trouvée à celle posée) que pour les points. Une surface est perdue quand elle ne ressemble plus à
+celle du départ : le suivi s'arrête là et le dit. Sorties, d'après ce que Bobine sait faire : les coins d'un clip
+qui chevauche (effet `corner_pin`), un nul au centre (Bobine 0.5), un masque fixe du clip suivi.
+
+Suivre la caméra, dans le panneau :
+
+- **Focale**, inconnue et fixe par défaut (le plus juste) ; connue, en millimètres avec la largeur du capteur
+  (36 mm par défaut) ou en pixels de la source ; variable, seulement pour un vrai zoom pendant le plan.
+- **Détail**, normal par défaut : points suivis par image, léger 250, normal 500, fin 1 000 (plus lent, plus juste
+  sur un décor riche).
+
+Après l'analyse, les points du décor sont dessinés sur l'image affichée, en vert (erreur sous 0,5 px du lot), jaune
+(sous 1 px) ou rouge. Un clic en choisit un, Maj et clic en ajoute ou en retire, un lasso tracé à la souris prend
+ceux qu'il entoure. Avec trois points ou plus et la sortie « Un clip sur le plan », le plan qui passe par eux est
+dessiné en grille : la glisser la déplace sur le plan, « Taille » (% du carré par défaut) et « Angle » (degrés dans
+le plan) la règlent ; ses proportions sont celles du clip choisi. « Analyser de nouveau » relance la résolution
+(après un changement de focale, par exemple).
 
 Réglages des commandes, dans « Mes extensions » (ceux du suivi de points sont dans le panneau, gardés avec
 le suivi) :
@@ -123,6 +157,19 @@ Limites connues :
   lue linéaire pour le tracé de départ. Une proposition prend 500 commandes au plus : au-delà (plus de 16 s à
   30 im./s), une image sur deux (ou plus) reçoit une image clé, et Trackine le dit. Un tracé dont le nombre de
   points change après l'analyse remet le suivi à zéro. Le visage (contour, repères) n'est pas encore suivi.
+- Suivre une surface : une surface plane seulement (une affiche pliée ou un visage ne se suivent pas en
+  perspective), luminance seule, analysée comme le suivi de points (960 px, 30 images par seconde au plus). Elle ne
+  traverse pas une occultation : elle s'arrête, on la corrige à l'image où elle revient puis on relance. Un reflet
+  qui bouge sur un écran compte moins (pondération des écarts) mais peut la faire perdre. La surface est gardée
+  comme le suivi de points (même clé, marquée `|surface`), le temps d'une session de Bobine.
+- Masque suivi : seulement un masque fixe (non animé) déjà dessiné sur le clip suivi, à sa place à l'image affichée
+  au moment d'appliquer ; ses poignées suivent la surface en perspective approchée. Un masque déjà animé, ou un
+  masque qui doit suivre autre chose qu'une surface plane, relève de l'outil « Suivre le masque ». 490 images clés
+  au plus (une commande chacune) : au-delà, une sur deux, puis une sur trois.
+- Suivre la caméra : images de 480 px, 3 000 au plus (cadence réduite au-delà de 100 s à 30 images par seconde).
+  Pas de distorsion d'objectif, centre optique au milieu de l'image, focale variable fragile (un travelling avant
+  ressemble à un zoom). Les nuls portent la position, la taille apparente et le roulis, pas la profondeur (Bobine
+  reste en 2D). La résolution est gardée comme le suivi de points (clé marquée `|camera`).
 
 Qualité mesurée sur des plans à mouvement connu (caméra à la main, flou de bougé, occultation, marche) :
 [docs/qualite.md](docs/qualite.md).
@@ -132,11 +179,11 @@ Qualité mesurée sur des plans à mouvement connu (caméra à la main, flou de 
 ```
 bobine.json        manifeste (source de vérité : permissions, commandes, réglages, panneau, programmes natifs)
 src/main.ts        logique : une ligne par outil (`register…`), rien d'autre
-src/tools/         logique, un fichier par outil (stabilize, follow, points, mask) + socle commun (job.ts : un calcul
+src/tools/         logique, un fichier par outil (stabilize, follow, points, mask, surface, camera) + socle commun (job.ts : un calcul
                    à la fois, progression, Annuler, natif, commandes ; proposal.ts : calcul puis proposition)
 src/panel.ts       panneau : point d'entrée, la liste des outils
 src/panel/         panneau : coquille commune (shell.ts : clip choisi, image, carte « En cours », événements),
-                   interface d'un outil (tool.ts), un fichier par outil (stabilize, follow, points, mask)
+                   interface d'un outil (tool.ts), un fichier par outil (stabilize, follow, points, mask, surface, camera)
 src/*.ts           fonctions pures (modèle, trajectoires, suivi, sorties), testées dans test/
 test/              tests du plugin (vitest)
 worker/            programme natif en Rust : moteur de suivi et protocole 1 des programmes natifs de Bobine
@@ -177,15 +224,23 @@ d'OpenCV ni d'une bibliothèque GPL : `nalgebra`, `rayon`, `serde`, `serde_json`
 
 Protocole du programme natif (`trackine-worker --bobine-worker 1`, une ligne JSON par message) :
 
-| Méthode        | Paramètres                                                                                                                                                                                                                                                                                                                                                                                                                       | Réponse                                                                                                                                                                                                                                        |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ping`         | aucun                                                                                                                                                                                                                                                                                                                                                                                                                            | `"pong"`                                                                                                                                                                                                                                       |
-| `track_region` | `frames` (champ `header` renvoyé par `media.frames`), `rect: {x, y, w, h}` en pixels de ces images, `scale` (booléen)                                                                                                                                                                                                                                                                                                            | `poses` : une pose par image suivie (`t`, `x`, `y` du centre, `scale`, `rotation` en radians, `confidence` : `reliable`, `doubtful` ou `hidden`), `gaps` (`{from, to}` cachés), `lost`, `total`                                                |
-| `stabilize`    | `frames`, `smoothing` (0 à 1), `max_zoom` (1 à 1,5), `locked` (booléen)                                                                                                                                                                                                                                                                                                                                                          | `corrections` : par image, `p' = scale · R(rotation) · p + (dx, dy)`, origine au centre de l'image ; `zoom`, `needed_zoom`, `zoom_capped`, `unreliable`                                                                                        |
-| `track_points` | `frames`, `direction` (`forward` depuis la première image du lot, `backward` depuis la dernière), `steps` (facultatif), `points` (`id`, `x`, `y` du centre du motif, demi-côtés `feature_w`, `feature_h`, `search_w`, `search_h`, en pixels de ces images), `options` (`prefilter` : `none`, `blur` avec `blur` en px, `sharpen` ; `subpixel`, `adapt`, `threshold` 0 à 1, `below` : `stop`, `continue`, `extrapolate`, `adapt`) | `start` (instant de l'image de départ), `frames` : par image analysée, `t` et les points encore suivis (`id`, `x`, `y`, `confidence` 0 à 1, `sharpness`, `state` : `tracked`, `low`, `extrapolated`, `adapted`) ; un point arrêté n'y est plus |
-| `track_save`   | `key`, `data` (objet JSON avec un champ `version` entier, 8 Mo au plus)                                                                                                                                                                                                                                                                                                                                                          | `true` ; écrit `tracks/<empreinte de la clé>.json` dans le dossier de travail                                                                                                                                                                  |
-| `track_load`   | `key`                                                                                                                                                                                                                                                                                                                                                                                                                            | le `data` gardé sous cette clé, ou `null`                                                                                                                                                                                                      |
-| `track_mask`   | `frames`, `direction`, `steps` (comme `track_points`), `outline` (tracé aplati, `[{x, y}]` en pixels de ces images, à l'image de départ), `method` (`position`, `rotation`, `similarity`, `affine`, `perspective`)                                                                                                                                                                                                               | `start`, `points` (points suivis), `lost`, `frames` : par image suivie, `t`, `m` (modèle départ → image, homographie 3 × 3 rangée par lignes), `confidence` (0 à 1), `state` (`reliable`, `doubtful`)                                          |
+| Méthode         | Paramètres                                                                                                                                                                                                                                                                                                                                                                                                                       | Réponse                                                                                                                                                                                                                                        |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ping`          | aucun                                                                                                                                                                                                                                                                                                                                                                                                                            | `"pong"`                                                                                                                                                                                                                                       |
+| `track_region`  | `frames` (champ `header` renvoyé par `media.frames`), `rect: {x, y, w, h}` en pixels de ces images, `scale` (booléen)                                                                                                                                                                                                                                                                                                            | `poses` : une pose par image suivie (`t`, `x`, `y` du centre, `scale`, `rotation` en radians, `confidence` : `reliable`, `doubtful` ou `hidden`), `gaps` (`{from, to}` cachés), `lost`, `total`                                                |
+| `stabilize`     | `frames`, `smoothing` (0 à 1), `max_zoom` (1 à 1,5), `locked` (booléen)                                                                                                                                                                                                                                                                                                                                                          | `corrections` : par image, `p' = scale · R(rotation) · p + (dx, dy)`, origine au centre de l'image ; `zoom`, `needed_zoom`, `zoom_capped`, `unreliable`                                                                                        |
+| `track_points`  | `frames`, `direction` (`forward` depuis la première image du lot, `backward` depuis la dernière), `steps` (facultatif), `points` (`id`, `x`, `y` du centre du motif, demi-côtés `feature_w`, `feature_h`, `search_w`, `search_h`, en pixels de ces images), `options` (`prefilter` : `none`, `blur` avec `blur` en px, `sharpen` ; `subpixel`, `adapt`, `threshold` 0 à 1, `below` : `stop`, `continue`, `extrapolate`, `adapt`) | `start` (instant de l'image de départ), `frames` : par image analysée, `t` et les points encore suivis (`id`, `x`, `y`, `confidence` 0 à 1, `sharpness`, `state` : `tracked`, `low`, `extrapolated`, `adapted`) ; un point arrêté n'y est plus |
+| `track_save`    | `key`, `data` (objet JSON avec un champ `version` entier, 8 Mo au plus)                                                                                                                                                                                                                                                                                                                                                          | `true` ; écrit `tracks/<empreinte de la clé>.json` dans le dossier de travail                                                                                                                                                                  |
+| `track_load`    | `key`                                                                                                                                                                                                                                                                                                                                                                                                                            | le `data` gardé sous cette clé, ou `null`                                                                                                                                                                                                      |
+| `track_surface` | `frames`, `direction` (comme `track_points`), `steps` (facultatif), `corners` : les quatre coins `[x, y]` à l'image de départ (haut gauche, haut droite, bas droite, bas gauche), en pixels de ces images                                                                                                                                                                                                                        | `start`, `frames` : par image suivie, `t`, `corners`, `confidence` (0 à 1, ressemblance à la surface de départ), `state` (`reliable` ou `doubtful`) ; `lost` si le suivi s'arrête avant la fin                                                 |
+| `track_mask`    | `frames`, `direction`, `steps` (comme `track_points`), `outline` (tracé aplati, `[{x, y}]` en pixels de ces images, à l'image de départ), `method` (`position`, `rotation`, `similarity`, `affine`, `perspective`)                                                                                                                                                                                                               | `start`, `points` (points suivis), `lost`, `frames` : par image suivie, `t`, `m` (modèle départ → image, homographie 3 × 3 rangée par lignes), `confidence` (0 à 1), `state` (`reliable`, `doubtful`)                                          |
+
+Suivre une surface (`worker/src/surface.rs`, méthode `track_surface`) : le suivi de zone en mode `Planar`
+(`region.rs` : points Lucas-Kanade pris à 9 px des bords de la surface, homographie par RANSAC) donne le mouvement
+d'une image à la suivante, puis un recalage direct de toute la surface contre l'image de départ (Gauss-Newton sur
+les 8 coefficients de l'homographie, plus un gain et un décalage de luminosité, écarts pondérés) retire la dérive.
+Côté plugin : `src/surface.ts` (format gardé version 1, vue du panneau, messages, homographie, centre, masque
+déformé), `src/tools/surface.ts`, `src/panel/surface.ts`. Banc : `worker/examples/surface_quality.rs`.
 
 Suivi de masque : `worker/src/mask.rs` (points de Shi-Tomasi dans le tracé, loin du bord ; Lucas-Kanade aller-retour
 d'image en image, puis recalage contre l'image de départ ramenée par le modèle : pas de dérive ; RANSAC à graine fixe
@@ -194,10 +249,16 @@ de confiance que le suivi de zone, arrêt après une image perdue ou trois doute
 `src/maskTrack.ts` (repères calque, source et lot ; tracé transformé, sommets et poignées ; format gardé, version 1 ;
 images clés proposées), `src/tools/mask.ts`, `src/panel/mask.ts`. Banc : `worker/examples/mask_quality.rs`.
 
-La caméra 3D (`worker/src/camera/`, lot T6, pas encore branchée dans le plugin) résout la caméra de chaque image et un
-nuage de points (pistes sur tout le clip, matrice essentielle, PnP, ajustement de faisceaux), puis reprojette en 2D
-ce qu'on pose dans la scène : méthodes `camera_solve`, `camera_project` et `camera_plane`, décrites dans
-`docs/plan-suivi-complet.md` (§ 8.1) ; banc à vérité terrain sans FFmpeg : `worker/examples/camera_quality.rs`.
+Suivre la caméra (`worker/src/camera/`) résout la caméra de chaque image et un nuage de points (pistes sur tout le
+clip, matrice essentielle, PnP, ajustement de faisceaux), puis reprojette en 2D ce qu'on pose dans la scène :
+méthodes `camera_solve` (`seen_ends` : seulement la première et la dernière image où chaque point est vu),
+`camera_project` et `camera_plane`, décrites dans `docs/plan-suivi-complet.md` (§ 8.1) ; banc à vérité terrain
+sans FFmpeg : `worker/examples/camera_quality.rs`. Côté plugin : `src/camera.ts` (réglages, résolution gardée
+version 1, projection, choix de points, plan et rectangle, messages), `src/tools/camera.ts` (commande `camera`),
+`src/panel/camera.ts`. Le panneau ne reçoit pas le nuage entier (un message fait 64 Ko au plus) : il demande les
+points vus à l'image affichée (`camera-frame-get`) et la caméra de cette image, qui lui suffit pour dessiner la
+grille du plan et y glisser le rectangle. Les sorties passent par `quadPinCommands` (`src/cornerPin.ts`) : coins en
+pixels de la source du clip suivi, ramenés à la séquence par sa transformation, puis à la source du clip choisi.
 
 Le programme ne lit que les fichiers du dossier `BOBINE_WORK_DIR` : un chemin absolu ou qui contient `..` est
 refusé (`bad_path`). Il avance la progression ligne par ligne et s'arrête quand stdin se ferme.

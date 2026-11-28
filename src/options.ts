@@ -4,9 +4,13 @@ import type { Follow } from "./follow";
 
 /**
  * Ce que fait le calcul : stabiliser un clip vidéo, accrocher un texte à la vidéo dessous, ou
- * suivre des points posés sur un clip vidéo, ou suivre un masque du clip.
+ * suivre des points posés sur un clip vidéo, un masque du clip, une surface (quatre coins) ou la
+ * caméra 3D.
  */
-export type Action = "stabilize" | "follow" | "track" | "mask";
+export type Action = "stabilize" | "follow" | "track" | "mask" | "surface" | "camera";
+
+/** Toutes les actions (messages reçus : une action inconnue est ignorée). */
+export const ACTIONS: Action[] = ["stabilize", "follow", "track", "mask", "surface", "camera"];
 
 /**
  * Où va le résultat d'un suivi : les images clés du texte lui-même, ou un objet nul animé
@@ -89,6 +93,9 @@ export const PRESETS: Record<Action, { id: PresetId; apply: (o: Options) => Opti
   track: [],
   // La méthode du suivi de masque est dans le panneau, gardée avec le suivi (`maskTrack.ts`).
   mask: [],
+  // Suivre une surface, suivre la caméra : leurs réglages sont dans le panneau.
+  surface: [],
+  camera: [],
 };
 
 /** Le préréglage qui donne exactement ces réglages, sinon `custom` (« Personnalisé »). */
@@ -141,10 +148,7 @@ function isJob(value: unknown): value is Job {
   return (
     typeof j.clip === "string" &&
     typeof j.name === "string" &&
-    (j.action === "stabilize" ||
-      j.action === "follow" ||
-      j.action === "track" ||
-      j.action === "mask") &&
+    ACTIONS.includes(j.action as Action) &&
     (j.progress === null || (typeof j.progress === "number" && Number.isFinite(j.progress))) &&
     typeof j.started === "number" &&
     typeof j.cancelling === "boolean"

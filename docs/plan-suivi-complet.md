@@ -188,8 +188,8 @@ dans le programme natif**, puis tout ce qu'on pose dans la scène est **reprojet
 
 ### 8.1 État du moteur (2026-11-28, branche `feat/t6-camera`)
 
-Moteur fait dans le programme natif (`worker/src/camera/`), **pas encore branché dans le plugin** (après la fusion de
-T1). Chiffres et limites : `docs/qualite.md` (« Caméra 3D »). En bref, sur 300 images de 480 px : reprojection 0,1 à
+Moteur fait dans le programme natif (`worker/src/camera/`), branché dans le plugin sur la branche `feat/t6-surface`
+(§ 11). Chiffres et limites : `docs/qualite.md` (« Caméra 3D »). En bref, sur 300 images de 480 px : reprojection 0,1 à
 0,2 px, dérive 0,3 à 1,1 % à focale fixe (connue ou non), 2,5 à 9 % en focale variable, 2 à 3,5 s de calcul.
 
 - **Fait** : pistes sur tout le clip (`tracks.rs` : Shi-Tomasi, Lucas-Kanade aller-retour, ré-ensemencement des zones
@@ -226,7 +226,7 @@ des points à cette caméra = 1.
   corners}`, `corners` : par image les 4 coins projetés (haut-gauche, haut-droite, bas-droite, bas-gauche, « haut »
   vu de l'image de référence) ou `null`. Erreur `no_plane` si les points sont alignés.
 
-**Reste pour le plugin** : demander le lot (`media.frames`, gris ; 480 px suffisent), appeler `camera_solve` avec la
+**Fait dans le plugin** (§ 11, branche `feat/t6-surface`) : demander le lot (`media.frames`, gris ; 480 px suffisent), appeler `camera_solve` avec la
 progression, garder la réponse (les `frames` repartent telles quelles vers `camera_project` et `camera_plane`),
 dessiner les points (`seen` de l'image courante, couleur selon `error`), choix d'un point (nul) ou de trois et plus
 (plan), focale `fixed_known` saisie en pixels source puis ramenée au lot, conversion des pixels du lot vers la source,
@@ -304,3 +304,42 @@ Fait, version du plugin laissée à 1.1.0 (2.0.0 posée à la fusion) :
   mais jamais appliquées dans l'app.
 - Les masques arrivent avec Bobine 0.6 : la commande dit « ce clip n'a pas de masque » sur une version plus ancienne.
 - Visage (contour, repères) : lot T5.
+
+## 12. État de T4 et de l'intégration de T6 (2026-11-28, branche `feat/t6-surface`)
+
+**T4, « Suivre une surface »** (outil du panneau, pas de commande : il faut d'abord dessiner la surface) :
+
+- **Moteur** (`worker/src/surface.rs`, méthode `track_surface`) : suivi de zone en mode `Planar` avec des points pris
+  à 9 px des bords (un point de bord voit le décor derrière la surface), puis recalage direct de toute la surface
+  contre l'image de départ (Gauss-Newton sur l'homographie, gain et décalage de luminosité, écarts pondérés). Le
+  recalage est appliqué à chaque image, pas seulement quand les points se raréfient : mesuré, il retire la dérive
+  dès qu'elle existe (1,3 px en fin de plan sur l'affiche à la main, 0,05 px après).
+- **Panneau** : quatre coins glissés sur l'image (un coin, ou toute la surface par l'intérieur), quatre boutons
+  d'analyse depuis l'image affichée, courbe de confiance (ressemblance à la surface de départ), correction d'une
+  surface à une image qui relance le suivi depuis là. Données gardées comme le suivi de points (clé `|surface`).
+- **Sorties** : coins d'un clip (effet `corner_pin`, `quadPinCommands`), nul au centre (croisement des diagonales,
+  avec taille et rotation de la surface), masque suivi. Le masque n'est pris que s'il est **fixe** et déjà sur le clip
+  suivi : chaque image clé de son tracé est le tracé déformé par l'homographie depuis l'image affichée (une commande
+  `SetMaskPath` par image clé, allégées, 490 au plus). Un masque déjà animé est refusé avec un message : c'est le
+  travail de « Suivre le masque » (T2).
+- **Banc** (`worker/examples/surface_quality.rs`) : affiche et écran dans la pièce de synthèse, sept plans ; 0,01 à
+  0,09 px de moyenne, 0,30 px au pire (avec bruit), repère < 1 px sur `main` atteint. Détail : `docs/qualite.md`.
+- **Pas fait** : sortie rendue (inutile avec `corner_pin`), traversée d'une occultation, surface non plane.
+
+**T6, « Suivre la caméra »** (commande `camera` et outil du panneau) :
+
+- **Analyse** : lot de 480 px en gris, à la cadence du média (30 au plus), 3 000 images au plus ; `camera_solve` avec
+  la progression et Annuler ; focale inconnue fixe (défaut), connue (millimètres et largeur du capteur, ou pixels de
+  la source, ramenée au lot) ou variable ; détail léger, normal ou fin (250, 500 ou 1 000 points par image). Messages
+  pour `rotation_only` (caméra sur pied : nuls seulement) et `failed` (raison en clair).
+- **Données gardées** : la réponse compactée (caméras, et pour chaque point sa position, son erreur, la première et
+  la dernière image où il est vu : `seen_ends` de `camera_solve`), clé `|camera`. Le panneau ne reçoit jamais le
+  nuage entier (64 Ko par message) : il demande les points vus à l'image affichée et la caméra de cette image.
+- **Panneau** : points dessinés (vert, jaune, rouge selon l'erreur), clic, Maj et clic, lasso ; avec trois points ou
+  plus, le plan ajusté (`camera_plane`) est dessiné en grille projetée, glissé sur le plan à la souris (rayon de la
+  caméra de l'image affichée), taille et angle en champs, proportions du clip choisi.
+- **Sorties** : un nul par point (`camera_project` : position, taille, roulis, ramenés à la source puis à la séquence
+  par la transformation du clip suivi) ; un clip posé sur le plan (coins du rectangle projetés à chaque image en
+  TypeScript, `planeQuads`, puis `quadPinCommands`).
+- **Vérifié** : tests du plugin (projection identique à celle du programme natif, rayon et plan, choix, rectangle,
+  messages), panneau dans un navigateur avec un faux Bobine. **Pas vérifié** : dans Bobine, sur un vrai plan.
