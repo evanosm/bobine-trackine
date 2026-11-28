@@ -50,6 +50,10 @@ struct SolveRequest {
     /// Indices (dans le lot) des images à ne pas analyser.
     #[serde(default)]
     ignore: Vec<usize>,
+    /// Vrai : `seen` ne garde que la première et la dernière image où le point est vu (une
+    /// réponse bien plus courte sur un long clip, assez pour savoir quand le dessiner).
+    #[serde(default)]
+    seen_ends: bool,
 }
 
 fn unknown() -> String {
@@ -91,6 +95,7 @@ pub fn camera_solve(
         ignored: p.ignore,
         ..SolveOptions::default()
     };
+    let ends = p.seen_ends;
     let count = set.count;
     let mut next = || set.next_frame();
     // Bobine arrête un calcul en tuant le programme : rien n'est écrit sur disque, l'arrêt est sûr.
@@ -118,11 +123,15 @@ pub fn camera_solve(
         .points
         .iter()
         .map(|p| {
-            let seen: Vec<[f64; 3]> = p
+            let all: Vec<[f64; 3]> = p
                 .sightings
                 .iter()
                 .map(|(f, at)| [*f as f64, r2(at.x), r2(at.y)])
                 .collect();
+            let seen = match (all.first(), all.last()) {
+                (Some(first), Some(last)) if ends && all.len() > 2 => vec![*first, *last],
+                _ => all,
+            };
             json!({
                 "position": [r6(p.position.x), r6(p.position.y), r6(p.position.z)],
                 "gray": p.gray.round(),

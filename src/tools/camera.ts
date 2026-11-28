@@ -187,6 +187,8 @@ async function cameraSolve(ctx: Context, clipId: string): Promise<void> {
     const result = await native<SolveResult>("camera_solve", {
       frames: frames.header,
       ...solveParams(session.data.settings, session.data.source, frames),
+      // Première et dernière image où chaque point est vu : assez pour le panneau.
+      seen_ends: true,
     });
     setBusy(false);
     const solve = compactSolve(result);
