@@ -457,8 +457,10 @@ fn points_report(root: &Path, scenes: &[&str]) {
     for &scene in scenes {
         let dir = root.join(scene);
         let truth = Truth::read(&dir.join("truth.json"));
-        let mut runs: Vec<(usize, &str, Value)> =
-            widths.iter().map(|&w| (w, "sans traitement", json!({}))).collect();
+        let mut runs: Vec<(usize, &str, Value)> = widths
+            .iter()
+            .map(|&w| (w, "sans traitement", json!({})))
+            .collect();
         for (width, blur) in [(640, 1.0), (960, 1.0), (960, 2.0), (1280, 2.0)] {
             let label = if blur == 1.0 {
                 "flou 1 px"
