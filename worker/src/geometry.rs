@@ -435,6 +435,179 @@ fn has_collinear_triple(p: &[Point]) -> bool {
         || area(p[1], p[2], p[3]) < limit
 }
 
+// ── Suivi de masque (T2) : translation, rotation seule et affine, robustes ───────────────────
+
+/// Transformation affine `x' = a·x + b·y + c`, `y' = d·x + e·y + f` (déplacement, rotation,
+/// échelle, inclinaison : un parallélogramme reste un parallélogramme).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Affine {
+    pub m: [f64; 6],
+}
+
+impl Affine {
+    pub fn apply(&self, p: Point) -> Point {
+        let m = &self.m;
+        Point::new(
+            m[0] * p.x + m[1] * p.y + m[2],
+            m[3] * p.x + m[4] * p.y + m[5],
+        )
+    }
+
+    pub fn to_homography(&self) -> Homography {
+        let m = &self.m;
+        Homography {
+            m: [m[0], m[1], m[2], m[3], m[4], m[5], 0.0, 0.0, 1.0],
+        }
+    }
+
+    /// Moindres carrés sur au moins 3 correspondances non alignées : la partie linéaire `A`
+    /// vaut `(Σ d·sᵀ)(Σ s·sᵀ)⁻¹` sur les points centrés, puis la translation recale les centres.
+    pub fn fit(src: &[Point], dst: &[Point]) -> Option<Affine> {
+        if src.len() < 3 || src.len() != dst.len() {
+            return None;
+        }
+        let cs = centroid(src);
+        let cd = centroid(dst);
+        // s·sᵀ (symétrique : sxx, sxy, syy) et d·sᵀ (uxx = Σ u·x, uxy = Σ u·y, …).
+        let (mut sxx, mut sxy, mut syy) = (0.0, 0.0, 0.0);
+        let (mut uxx, mut uxy, mut vxx, mut vxy) = (0.0, 0.0, 0.0, 0.0);
+        for (s, d) in src.iter().zip(dst) {
+            let (x, y) = (s.x - cs.x, s.y - cs.y);
+            let (u, v) = (d.x - cd.x, d.y - cd.y);
+            sxx += x * x;
+            sxy += x * y;
+            syy += y * y;
+            uxx += u * x;
+            uxy += u * y;
+            vxx += v * x;
+            vxy += v * y;
+        }
+        let det = sxx * syy - sxy * sxy;
+        // Points alignés (ou confondus) : l'inclinaison n'est pas mesurable.
+        if det.abs() <= 1e-9 * (sxx + syy).powi(2) || det.abs() < 1e-12 {
+            return None;
+        }
+        let (i00, i01, i11) = (syy / det, -sxy / det, sxx / det);
+        let a = uxx * i00 + uxy * i01;
+        let b = uxx * i01 + uxy * i11;
+        let d = vxx * i00 + vxy * i01;
+        let e = vxx * i01 + vxy * i11;
+        Some(Affine {
+            m: [
+                a,
+                b,
+                cd.x - (a * cs.x + b * cs.y),
+                d,
+                e,
+                cd.y - (d * cs.x + e * cs.y),
+            ],
+        })
+    }
+}
+
+/// Déplacement et rotation seuls (échelle 1), moindres carrés : l'angle qui aligne au mieux les
+/// points centrés (méthode de Kabsch dans le plan).
+pub fn fit_rigid(src: &[Point], dst: &[Point]) -> Option<Similarity> {
+    if src.is_empty() || src.len() != dst.len() {
+        return None;
+    }
+    let cs = centroid(src);
+    let cd = centroid(dst);
+    let (mut dot, mut cross) = (0.0, 0.0);
+    for (s, d) in src.iter().zip(dst) {
+        let (x, y) = (s.x - cs.x, s.y - cs.y);
+        let (u, v) = (d.x - cd.x, d.y - cd.y);
+        dot += x * u + y * v;
+        cross += x * v - y * u;
+    }
+    // Un seul point (ou des points confondus) : pas d'angle, translation seule.
+    let angle = if dot.hypot(cross) < 1e-9 {
+        0.0
+    } else {
+        cross.atan2(dot)
+    };
+    let rot = Similarity::from_parts(1.0, angle, 0.0, 0.0);
+    let moved = rot.apply(cs);
+    Some(Similarity {
+        tx: cd.x - moved.x,
+        ty: cd.y - moved.y,
+        ..rot
+    })
+}
+
+fn pick(idx: &[usize], from: &[Point]) -> Vec<Point> {
+    idx.iter().map(|&i| from[i]).collect()
+}
+
+/// Translation robuste (échantillons d'une correspondance, puis moyenne des inliers).
+pub fn ransac_translation(
+    src: &[Point],
+    dst: &[Point],
+    params: &RansacParams,
+) -> Option<Robust<Similarity>> {
+    ransac(
+        src.len().min(dst.len()),
+        1,
+        params,
+        false,
+        |idx| {
+            let d = centroid(&pick(idx, dst)).minus(centroid(&pick(idx, src)));
+            Some(Similarity::translation(d.x, d.y))
+        },
+        |m, i| m.apply(src[i]).distance(dst[i]),
+    )
+}
+
+/// Déplacement et rotation robustes (échantillons de 2 correspondances).
+pub fn ransac_rigid(
+    src: &[Point],
+    dst: &[Point],
+    params: &RansacParams,
+) -> Option<Robust<Similarity>> {
+    ransac(
+        src.len().min(dst.len()),
+        2,
+        params,
+        false,
+        |idx| {
+            let s = pick(idx, src);
+            if idx.len() == 2 && s[0].distance(s[1]) < 2.0 {
+                return None;
+            }
+            fit_rigid(&s, &pick(idx, dst))
+        },
+        |m, i| m.apply(src[i]).distance(dst[i]),
+    )
+}
+
+/// Affine robuste (échantillons de 3 correspondances, jamais alignées).
+pub fn ransac_affine(
+    src: &[Point],
+    dst: &[Point],
+    params: &RansacParams,
+) -> Option<Robust<Affine>> {
+    ransac(
+        src.len().min(dst.len()),
+        3,
+        params,
+        false,
+        |idx| {
+            let s = pick(idx, src);
+            if idx.len() == 3 {
+                let area = ((s[1].x - s[0].x) * (s[2].y - s[0].y)
+                    - (s[1].y - s[0].y) * (s[2].x - s[0].x))
+                    .abs();
+                let size = s[1].distance(s[0]).max(s[2].distance(s[0])).max(1.0);
+                if area < 0.01 * size * size {
+                    return None;
+                }
+            }
+            Affine::fit(&s, &pick(idx, dst))
+        },
+        |m, i| m.apply(src[i]).distance(dst[i]),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -496,5 +669,52 @@ mod tests {
         let p = Point::new(150.0, 20.0);
         assert!(r.model.apply(p).distance(truth.apply(p)) < 1e-6);
         assert!(r.inlier_count() >= 55);
+    }
+
+    #[test]
+    fn ransac_affine_recovers_a_skew_despite_outliers() {
+        let truth = Affine {
+            m: [1.08, 0.12, -4.0, -0.05, 0.93, 6.5],
+        };
+        let src = cloud(60, 5);
+        let mut dst: Vec<Point> = src.iter().map(|&p| truth.apply(p)).collect();
+        let mut rng = Rng::new(6);
+        for d in dst.iter_mut().take(20) {
+            *d = Point::new(rng.unit() * 200.0, rng.unit() * 150.0);
+        }
+        let r = ransac_affine(&src, &dst, &RansacParams::default()).expect("modèle");
+        let p = Point::new(180.0, 140.0);
+        assert!(r.model.apply(p).distance(truth.apply(p)) < 1e-6);
+        assert!(r.inlier_count() >= 40);
+    }
+
+    #[test]
+    fn an_affine_of_aligned_points_is_refused() {
+        let line: Vec<Point> = (0..5)
+            .map(|i| Point::new(i as f64, 2.0 * i as f64))
+            .collect();
+        assert!(Affine::fit(&line, &line).is_none());
+    }
+
+    #[test]
+    fn a_rigid_fit_keeps_the_scale_at_one() {
+        // Des points tournés de 0,3 rad ET agrandis : le modèle rigide garde l'angle, pas l'échelle.
+        let truth = Similarity::about(Point::new(100.0, 75.0), 1.2, 0.3, 7.0, -2.0);
+        let src = cloud(30, 7);
+        let dst: Vec<Point> = src.iter().map(|&p| truth.apply(p)).collect();
+        let fit = fit_rigid(&src, &dst).expect("rigide");
+        assert!((fit.scale() - 1.0).abs() < 1e-12);
+        assert!((fit.angle() - 0.3).abs() < 1e-9);
+    }
+
+    #[test]
+    fn ransac_translation_ignores_outliers() {
+        let src = cloud(40, 8);
+        let mut dst: Vec<Point> = src.iter().map(|p| p.plus(Point::new(3.5, -1.25))).collect();
+        dst[0] = Point::new(0.0, 0.0);
+        dst[1] = Point::new(50.0, 50.0);
+        let r = ransac_translation(&src, &dst, &RansacParams::default()).expect("modèle");
+        assert!((r.model.tx - 3.5).abs() < 1e-9 && (r.model.ty + 1.25).abs() < 1e-9);
+        assert_eq!(r.inlier_count(), 38);
     }
 }

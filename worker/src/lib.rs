@@ -10,6 +10,7 @@ pub mod frames;
 pub mod geometry;
 pub mod image;
 pub mod lk;
+pub mod mask;
 pub mod points;
 pub mod protocol;
 pub mod region;
