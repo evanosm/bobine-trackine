@@ -235,3 +235,59 @@ focales voisines en mode zoom, focale libre pour les images situées entre deux 
   distance 1, justes pour poser un objet sur le décor lointain, pas pour mesurer.
 - Les pistes sont suivies d'image en image (Lucas-Kanade) : un point suivi longtemps glisse un peu, ce qui borne
   probablement la dérive vers 0,3 à 1 % sur ces plans.
+
+## Stabilisateur complet (lot T3, 2026-11-28)
+
+Banc : `worker/examples/stab_quality.rs`, sur les plans `main`, `flou` et `marche` (analyse à 480 px, 30 im./s) et un
+plan **`obturateur`** fabriqué par le banc lui-même (sans FFmpeg) : un décor texturé filmé par une caméra qui glisse
+(120 px/s) et tremble vite (3 à 9 Hz, jusqu'à 22 px), chaque ligne de l'image lue 0,8 image plus tard que la
+première (capteur à obturateur roulant). À-coups mesurés comme plus haut (différence seconde d'un point du décor,
+coins et centre), mais dans l'image de SORTIE de chaque méthode (déformation inversée point par point), en pixels
+1080p. Cadrage « recadrer et agrandir », lissage 50.
+
+```sh
+(cd worker && cargo run --release --example stab_quality -- ../quality/clips)
+```
+
+| Plan       | Brut     | Position | Similitude | Perspective | Déformation locale | Image perdue (similitude) |
+| ---------- | -------- | -------- | ---------- | ----------- | ------------------ | ------------------------- |
+| main       | 6,17 px  | 1,58 px  | 0,14 px    | 0,19 px     | 0,25 px            | 9 % (agrandi à 105 %)     |
+| flou       | 14,47 px | 4,20 px  | 0,76 px    | 0,90 px     | 1,03 px            | 20 % (112 %)              |
+| marche     | 9,88 px  | 2,46 px  | 0,16 px    | 0,26 px     | 0,49 px            | 15 % (109 %)              |
+| obturateur | 19,93 px | 9,05 px  | 8,94 px    | 1,47 px     | 0,75 px            | 12 % (106 %)              |
+
+Obturateur roulant corrigé (vitesse de lecture estimée sur le clip) :
+
+| Plan               | Similitude, sans → avec | Déformation locale, sans → avec | Lecture estimée                         |
+| ------------------ | ----------------------- | ------------------------------- | --------------------------------------- |
+| obturateur         | 8,94 → 2,31 px          | 0,75 → 0,76 px                  | 106 % d'image (vrai : 80 %)             |
+| main, flou, marche | inchangé                | inchangé                        | 0 à 1 % : rien à corriger, rien d'abîmé |
+
+Cadrage, en similitude : « stabiliser seulement » laisse 0 à 1,4 % de la sortie vide (bords noirs, moyenne sur le
+plan) ; « synthétiser les bords » (6 images de chaque côté) les remplit tous (0,00 %) ; « recadrer » perd la même
+part de l'image que « recadrer et agrandir », en bandes noires au lieu d'un agrandissement.
+
+Temps (M1 Pro, programme natif seul) : analyse 0,4 à 0,6 s pour 120 images de 480 px (environ 7 s pour 1 min à
+30 im./s) ; un réglage changé ne refait que le plan, 0,01 s (similitude) à 0,05 s (déformation locale) pour 120
+images ; rendu d'une image 1080p en couleur 9 à 12 ms (recadrer et agrandir) et 13 à 17 ms (bords synthétisés), soit
+**16 à 30 s de calcul pour 1 min de 1080p**, extrapolé. Le décodage et l'encodage ProRes par Bobine ne sont pas
+mesurés ici (le plugin annonce 15 ms de plus par image, à vérifier dans Bobine).
+
+Ce qui est atteint, ce qui ne l'est pas (repères, pas des seuils) :
+
+- Similitude : à-coups divisés par 19 à 62, du même ordre que le moteur 1.1 (0,16 / 0,74 / 0,18 px avant, 0,14 /
+  0,76 / 0,16 px ici) : le suivi sur tout le clip vaut la mesure image par image.
+- **Position** seule laisse le roulis (1,6 à 4,2 px) : attendu, c'est sa définition.
+- **Perspective et déformation locale** sont un peu moins calmes que la similitude sur une scène plane vue sans
+  perspective (0,2 à 1 px) : plus de liberté, donc plus de bruit de mesure. Elles prennent l'avantage dès que l'image
+  se déforme : sur le plan à obturateur roulant, 1,47 px (perspective) et 0,75 px (déformation locale) contre 8,9 px.
+- **Obturateur roulant** : la correction (un cisaillement par image, vitesse estimée) ramène la similitude de 8,9 à
+  2,3 px, sans rien abîmer sur les plans qui n'en ont pas. La vitesse estimée (106 %) dépasse la vraie (80 %) : la
+  vitesse de la caméra mesurée d'une image à l'autre sous-estime un tremblement de 9 Hz, le paramètre compense.
+  Pour un plan très ondulé, la déformation locale reste la meilleure (0,75 px), avec ou sans correction.
+- Pas encore de plan réel avec parallaxe forte (premier plan proche, fond lointain) : c'est là que la déformation
+  locale devrait gagner sur la perspective. À mesurer sur un vrai plan.
+
+Réglage essayé sans gain : rigidité des cases du maillage. Plus rigide (1,0) : 0,21 / 0,98 / 0,33 px sur les plans
+plans mais 1,05 px sur `obturateur` et moins de parallaxe suivie ; plus souple (0,25) : l'inverse (0,30 / 1,13 / 0,78
+et 0,53 px). Gardé : 0,5.
