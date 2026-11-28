@@ -6,32 +6,68 @@ Identifiant : `genez.trackine`. Demande Bobine 0.4.2 ou plus récente (panneaux 
 
 ## Ce qu'il fait
 
-Deux commandes, dans le menu Plugins, la palette (Ctrl+K) et le clic droit sur un clip, et un panneau dans la
+Trois commandes, dans le menu Plugins, la palette (Ctrl+K) et le clic droit sur un clip, et un panneau dans la
 bibliothèque :
 
+- **Suivre.** Le suivi de points : on pose de 1 à 4 points sur l'image d'un clip vidéo (le sélectionné, sinon
+  celui sous la tête de lecture), Trackine les suit image par image, puis on applique le résultat. Chaque point a
+  une zone de motif (le détail à retrouver), une zone de recherche (où le chercher dans l'image suivante : plus
+  grande pour un mouvement rapide, mais plus lente) et un point d'attache, décalable du motif (suivre un coin et
+  poser l'objet à côté). L'analyse part de l'image affichée, en avant ou en arrière, d'une image ou jusqu'au bout du
+  clip ; chaque image reçoit une confiance (ressemblance au motif), tracée en courbe sous l'image. Déplacer un point
+  à une image le corrige là et relance l'analyse depuis cette image ; ce qui précède est gardé. Sorties :
+  - **ce clip, stabilisé** : le mouvement inverse sur le clip lui-même (1 point : position ; 2 points : aussi
+    rotation et échelle) ;
+  - **un autre clip** (parmi ceux qui chevauchent le clip suivi) : il suit le point d'attache 1, en X et Y, en X
+    seul ou en Y seul, et avec 2 points il peut tourner et changer de taille avec le segment entre eux ;
+  - **un nul par point** (Bobine 0.5 ou plus) : un objet nul animé par point, auquel on lie ce qu'on veut ;
+  - **les coins d'un clip** (Bobine 0.6.4 ou plus, 3 ou 4 points) : l'effet « coins » du clip choisi suit les points
+    1 à 4 (haut gauche, haut droite, bas gauche, bas droite) ; avec 3 points, le 4e coin complète le
+    parallélogramme. Le choix n'apparaît que si Bobine sait poser cet effet.
+
+  Lancée depuis le menu sur un clip sans point, la commande pose un premier point au centre de l'image ; avec des
+  points, elle relance l'analyse en avant depuis la tête de lecture. Sur un texte, « Suivre » prend son préréglage
+  **Accrocher le texte** (ci-dessous).
 - **Stabiliser le plan.** Prend le clip vidéo sélectionné (sinon celui sous la tête de lecture), mesure le
   mouvement de la caméra à chaque image et propose des images clés de position, de rotation et d'échelle qui
   annulent le tremblement (caméra fluide), ou tout mouvement (caméra fixe, comme sur un pied). L'image est
   légèrement agrandie pour cacher les bords (150 % au plus).
-- **Accrocher le texte.** Sélectionne un clip texte posé au-dessus d'une vidéo. Trackine suit la zone de la vidéo
-  cachée sous le texte au début du clip, sur toute la durée du texte, et propose des images clés de position (et de
-  taille, de rotation si on le demande). Si quelque chose passe devant la zone, elle suit la caméra le temps d'être
-  retrouvée (2 s au plus). Quand elle n'est plus reconnue, le suivi s'arrête là et Trackine le dit, plutôt que
+- **Accrocher le texte** (le préréglage de « Suivre » pour un texte, gardé aussi comme commande). Sélectionne un
+  clip texte posé au-dessus d'une vidéo. Trackine suit la zone de la vidéo cachée sous le texte au début du clip,
+  sur toute la durée du texte, et propose des images clés de position (et de taille, de rotation si on le
+  demande). Si quelque chose passe devant la zone, elle suit la caméra le temps d'être retrouvée (2 s au plus). Quand elle n'est plus reconnue, le suivi s'arrête là et Trackine le dit, plutôt que
   d'inventer la suite. Avec Bobine 0.5 ou plus, le résultat peut aussi être un **objet nul** animé auquel le texte
-  est lié (sortie « Objet nul ») : on y lie ensuite d'autres clips dans l'Inspector.
+  est lié (sortie « Objet nul ») : on y lie ensuite d'autres clips dans l'Inspector. Ce préréglage garde son propre
+  suivi de zone : sur le banc, il traverse une occultation que le suivi de points ne sait pas encore traverser
+  ([docs/qualite.md](docs/qualite.md)).
 
-Dans les deux cas, Bobine montre la proposition sur la timeline : tu l'appliques ou tu l'annules. Une fois
+Dans tous les cas, Bobine montre la proposition sur la timeline : tu l'appliques ou tu l'annules. Une fois
 appliquée, c'est une étape de l'historique (« Trackine : Stabiliser le plan »), annulable, et les images clés sont
 ordinaires : visibles et modifiables comme les autres. L'animation existante de la position, de la rotation et de
 l'échelle du clip est remplacée.
 
 **Panneau Trackine** (onglet de la bibliothèque) : il suit le clip sélectionné. Un clip vidéo montre son image et
-les réglages de stabilisation ; un texte montre la vidéo dessous avec la zone qui sera suivie, et les réglages du
-suivi. Préréglages (Léger, Moyen, Fort, Trépied ; Position, Complet), puis tous les réglages ; un réglage sans effet
-disparaît (le lissage d'une caméra fixe). Le calcul est mené par la logique du plugin : il continue panneau fermé.
-La carte « En cours » montre la progression et l'annule.
+un choix d'outil : « Stabiliser le plan » (ses réglages) ou « Suivre des points ». Un texte montre la vidéo dessous
+avec la zone qui sera suivie, et les réglages du suivi. Préréglages (Léger, Moyen, Fort, Trépied ; Position,
+Complet), puis tous les réglages ; un réglage sans effet disparaît (le lissage d'une caméra fixe). Le calcul est
+mené par la logique du plugin : il continue panneau fermé. La carte « En cours » montre la progression et l'annule.
 
-Réglages des commandes, dans « Mes extensions » :
+Suivre des points, dans le panneau : les points sont dessinés sur l'image à la tête de lecture (motif en trait
+plein, zone de recherche en pointillés, attache en croix ; un point sans position à cette image est estompé, à sa
+position la plus proche). Glisser un point le place, glisser un coin du point choisi change la taille de son motif
+ou de sa zone, Alt et glisser décale l'attache. « Ajouter un point » (4 au plus), « Retirer le point », puis les
+quatre boutons d'analyse : une image en arrière, en arrière, en avant, une image en avant. Réglages du suivi :
+
+| Réglage            | Défaut  | Effet                                                                                                                |
+| ------------------ | ------- | -------------------------------------------------------------------------------------------------------------------- |
+| Avant comparaison  | flouter | Rien, flouter (rayon en pixels de l'image analysée, 2 par défaut) ou accentuer (motif peu contrasté).                |
+| Sous-pixel         | oui     | Position au centième de pixel ; sans lui, au pixel près.                                                             |
+| Adapter le motif   | non     | Le motif mélange celui du départ et le dernier retrouvé, aux images sûres (90 % et plus) : suit un objet qui change. |
+| Seuil de confiance | 80 %    | En dessous, la règle suivante s'applique.                                                                            |
+| Sous le seuil      | arrêter | S'arrêter (rien d'inventé), continuer, prolonger le mouvement, ou adapter le motif à ce qui est trouvé.              |
+
+Réglages des commandes, dans « Mes extensions » (ceux du suivi de points sont dans le panneau, gardés avec
+le suivi) :
 
 | Réglage                        | Défaut | Effet                                                                                             |
 | ------------------------------ | ------ | ------------------------------------------------------------------------------------------------- |
@@ -48,13 +84,25 @@ Limites connues :
 - La stabilisation corrige une similitude (déplacement, rotation, zoom), pas la perspective ni le rolling shutter.
   Une coupe dans le clip est traitée comme une image immobile.
 - Images analysées à la cadence de la séquence, 30 par seconde au plus (moins au-delà de 100 s pour stabiliser, de
-  66 s pour suivre), réduites à 480 px pour la stabilisation et 640 px pour le suivi. Le suivi d'un texte accepte
-  un saut de 15 % de l'image entre deux images analysées.
+  66 s pour accrocher un texte), réduites à 480 px pour la stabilisation et 640 px pour un texte. Le suivi d'un
+  texte accepte un saut de 15 % de l'image entre deux images analysées.
 - Pendant une occultation, la zone suit la caméra : juste pour un élément du décor, approché pour un objet qui bouge
   seul.
 - La taille du texte est estimée d'après sa police et son nombre de lettres (Bobine ne la donne pas aux plugins) :
   la zone suivie peut être un peu plus grande ou plus petite que le texte dessiné.
 - Une courbe d'accélération sur les images clés existantes de la vidéo n'est pas suivie (interpolation linéaire).
+- Suivi de points : luminance seule (Bobine donne aux plugins des images en niveaux de gris, `media.frames`) ; un
+  motif qui ne se distingue que par sa couleur ne se suit pas. Images analysées à la cadence du média (30 par seconde
+  au plus), à 960 px de large quand le lot tient sous 480 Mo (environ 30 s en 16:9), sinon à 640 px puis moins
+  souvent. Un point est un motif qui glisse : ni sa rotation ni son changement de taille ne sont suivis (deux points
+  donnent rotation et échelle). Il ne traverse pas une occultation : il s'arrête, ou prolonge son mouvement si on le
+  demande.
+- Le suivi de points est gardé par Trackine dans le dossier de travail de son programme natif (clé : le clip et
+  l'empreinte du média) pour le reprendre ou le corriger plus tard. Bobine vide ce dossier à chaque session (et
+  quand le plugin est désactivé ou mis à jour) : le suivi tient le temps d'une session de Bobine, pas d'une
+  réouverture du projet. Les images clés appliquées, elles, restent dans le projet.
+- Un clip à vitesse variable ou inversé : le suivi de points suppose une vitesse constante.
+- « Un nul par point » demande une confirmation par nul (une proposition chacun).
 
 Qualité mesurée sur des plans à mouvement connu (caméra à la main, flou de bougé, occultation, marche) :
 [docs/qualite.md](docs/qualite.md).
@@ -73,8 +121,23 @@ scripts/quality/   plans de test à vérité terrain (FFmpeg) ; mesure : worker/
 Le plugin demande les images à Bobine (`media.frames`, niveaux de gris), qui les décode et les écrit dans le dossier
 de travail du programme natif. Le plugin passe ensuite le nom du lot au programme natif (`native.call`), reçoit de
 la géométrie, en fait une trajectoire (`src/trajectory.ts` : position, rotation, échelle au fil du temps) et la pose
-en images clés par `project.propose`, ou sur un objet nul par `project.null.create` (Bobine 0.5 ; pas encore dans le SDK,
-typé dans `src/nullObject.ts`). Le panneau ne propose l'objet nul que si Bobine sait en créer (sonde sans effet).
+en images clés par `project.propose`, ou sur un objet nul par `project.createNull` (Bobine 0.5). Le panneau ne propose
+l'objet nul que si Bobine sait en créer (sonde sans effet, `src/nullObject.ts`).
+
+Suivi de points : `src/points.ts` (le suivi et son format gardé, version 1), `src/trackPlan.ts` (taille et cadence
+d'analyse, intervalle à lire), `src/pointOutputs.ts` (stabiliser, transformer, un nul par point),
+`src/cornerPin.ts` (coins), `src/trackMessages.ts` (messages entre le panneau et la logique),
+`src/panelGeometry.ts` (poignées). Les coins visent l'effet `corner_pin` de Bobine 0.6.4, que le SDK 0.4.0 ne
+connaît pas : `src/cornerPin.ts` en porte des **types locaux** (`AddCornerPin`, `PasteEffectKeyframes`,
+`EffectProp`, `EffectKeyframe`), à retirer quand le SDK 0.5.0 sort ; la proposition part par l'appel brut
+`bobine.call("project.propose", …)`. Aucune méthode de l'API 0.4 ne dit sans effet visible si Bobine connaît
+cet effet : l'option n'apparaît que si le manifeste exige Bobine 0.6.4 ou plus (lu depuis les fichiers du plugin)
+ou si le projet contient déjà un effet `corner_pin`. Tant que le manifeste demande 0.4.2, elle reste donc cachée.
+
+Le suivi de points (`worker/src/points.rs`) est écrit pour Trackine : corrélation normalisée du motif dans la zone
+de recherche, sur une pyramide (les trois meilleurs pics de l'étage le plus réduit descendent jusqu'à la pleine
+résolution), puis sous-pixel par une parabole sur le pic et quelques itérations Lucas-Kanade
+(`lk::refine_translation`). Confiance = corrélation au point trouvé ; netteté = écart au second pic.
 
 Le moteur (`worker/src/`, sauf `frames.rs`, `protocol.rs` et `main.rs`) vient de `crates/tracking` de Bobine au tag
 `avant-refresh` : Lucas-Kanade pyramidal, RANSAC à graine fixe, lissage gaussien de la trajectoire. Il est pur
@@ -83,11 +146,14 @@ d'OpenCV ni d'une bibliothèque GPL : `nalgebra`, `rayon`, `serde`, `serde_json`
 
 Protocole du programme natif (`trackine-worker --bobine-worker 1`, une ligne JSON par message) :
 
-| Méthode        | Paramètres                                                                                                            | Réponse                                                                                                                                                                                         |
-| -------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ping`         | aucun                                                                                                                 | `"pong"`                                                                                                                                                                                        |
-| `track_region` | `frames` (champ `header` renvoyé par `media.frames`), `rect: {x, y, w, h}` en pixels de ces images, `scale` (booléen) | `poses` : une pose par image suivie (`t`, `x`, `y` du centre, `scale`, `rotation` en radians, `confidence` : `reliable`, `doubtful` ou `hidden`), `gaps` (`{from, to}` cachés), `lost`, `total` |
-| `stabilize`    | `frames`, `smoothing` (0 à 1), `max_zoom` (1 à 1,5), `locked` (booléen)                                               | `corrections` : par image, `p' = scale · R(rotation) · p + (dx, dy)`, origine au centre de l'image ; `zoom`, `needed_zoom`, `zoom_capped`, `unreliable`                                         |
+| Méthode        | Paramètres                                                                                                                                                                                                                                                                                                                                                                                                                       | Réponse                                                                                                                                                                                                                                        |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ping`         | aucun                                                                                                                                                                                                                                                                                                                                                                                                                            | `"pong"`                                                                                                                                                                                                                                       |
+| `track_region` | `frames` (champ `header` renvoyé par `media.frames`), `rect: {x, y, w, h}` en pixels de ces images, `scale` (booléen)                                                                                                                                                                                                                                                                                                            | `poses` : une pose par image suivie (`t`, `x`, `y` du centre, `scale`, `rotation` en radians, `confidence` : `reliable`, `doubtful` ou `hidden`), `gaps` (`{from, to}` cachés), `lost`, `total`                                                |
+| `stabilize`    | `frames`, `smoothing` (0 à 1), `max_zoom` (1 à 1,5), `locked` (booléen)                                                                                                                                                                                                                                                                                                                                                          | `corrections` : par image, `p' = scale · R(rotation) · p + (dx, dy)`, origine au centre de l'image ; `zoom`, `needed_zoom`, `zoom_capped`, `unreliable`                                                                                        |
+| `track_points` | `frames`, `direction` (`forward` depuis la première image du lot, `backward` depuis la dernière), `steps` (facultatif), `points` (`id`, `x`, `y` du centre du motif, demi-côtés `feature_w`, `feature_h`, `search_w`, `search_h`, en pixels de ces images), `options` (`prefilter` : `none`, `blur` avec `blur` en px, `sharpen` ; `subpixel`, `adapt`, `threshold` 0 à 1, `below` : `stop`, `continue`, `extrapolate`, `adapt`) | `start` (instant de l'image de départ), `frames` : par image analysée, `t` et les points encore suivis (`id`, `x`, `y`, `confidence` 0 à 1, `sharpness`, `state` : `tracked`, `low`, `extrapolated`, `adapted`) ; un point arrêté n'y est plus |
+| `track_save`   | `key`, `data` (objet JSON avec un champ `version` entier, 8 Mo au plus)                                                                                                                                                                                                                                                                                                                                                          | `true` ; écrit `tracks/<empreinte de la clé>.json` dans le dossier de travail                                                                                                                                                                  |
+| `track_load`   | `key`                                                                                                                                                                                                                                                                                                                                                                                                                            | le `data` gardé sous cette clé, ou `null`                                                                                                                                                                                                      |
 
 Le programme ne lit que les fichiers du dossier `BOBINE_WORK_DIR` : un chemin absolu ou qui contient `..` est
 refusé (`bad_path`). Il avance la progression ligne par ligne et s'arrête quand stdin se ferme.
@@ -120,6 +186,8 @@ ta machine. `pnpm build:js` reconstruit seulement la logique.
 2. Pose une vidéo sur la timeline, sélectionne-la, puis lance **Stabiliser le plan** depuis le menu Plugins.
 3. Pour le suivi, ajoute un texte au-dessus de la vidéo, sélectionne-le, puis lance **Accrocher le texte** (ou ouvre
    l'onglet Trackine de la bibliothèque : il suit le clip sélectionné).
+4. Pour suivre des points, sélectionne la vidéo, ouvre l'onglet Trackine, choisis l'outil « Suivre des points »,
+   ajoute un point, glisse-le sur un détail contrasté, puis analyse en avant.
 
 Après `pnpm build`, désactive puis réactive le plugin dans « Mes extensions » : le programme natif est relancé au
 prochain appel. Son stderr arrive dans le journal de Bobine.
