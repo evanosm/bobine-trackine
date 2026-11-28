@@ -293,7 +293,7 @@ impl<T> Robust<T> {
 }
 
 /// RANSAC générique : `fit` estime un modèle sur des indices, `error` mesure une correspondance.
-fn ransac<T: Copy + Send>(
+pub(crate) fn ransac<T: Copy + Send>(
     n: usize,
     sample_size: usize,
     params: &RansacParams,

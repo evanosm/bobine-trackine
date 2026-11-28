@@ -5,7 +5,8 @@
 //! Méthodes :
 //! - `ping` → `"pong"` ;
 //! - `track_region` `{frames, rect: {x, y, w, h}, scale?}` → une pose par image suivie ;
-//! - `stabilize` `{frames, smoothing?, max_zoom?}` → une correction par image.
+//! - `stabilize` `{frames, smoothing?, max_zoom?}` → une correction par image ;
+//! - `camera_solve`, `camera_project`, `camera_plane` : caméra 3D (voir `camera/protocol.rs`).
 //!
 //! `frames` est le chemin relatif de l'en-tête renvoyé par `media.frames` (champ `header`).
 
@@ -45,6 +46,9 @@ pub fn handle_line(work_dir: &Path, line: &str, emit: &mut dyn FnMut(Value)) {
         "ping" => Ok(json!("pong")),
         "track_region" => track_region(work_dir, params, &mut progress),
         "stabilize" => stabilize_frames(work_dir, params, &mut progress),
+        "camera_solve" => crate::camera::protocol::camera_solve(work_dir, params, &mut progress),
+        "camera_project" => crate::camera::protocol::camera_project(params),
+        "camera_plane" => crate::camera::protocol::camera_plane(params),
         other => Err(Failure::new(
             "unknown_method",
             other.chars().take(64).collect::<String>(),
