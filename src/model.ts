@@ -158,18 +158,20 @@ export function seconds(flicks: number): number {
   return flicks / FLICKS_PER_SECOND;
 }
 
-export type Media = { id: string; path: string; info: MediaInfo };
+/** Un média : `fingerprint` = taille et empreinte du fichier (Bobine), vide si absente. */
+export type Media = { id: string; path: string; fingerprint: string; info: MediaInfo };
 
 /** Le média d'un clip et son analyse, ou `null` s'il n'est pas encore analysé. */
 export function mediaOf(project: Project, clip: Clip): Media | null {
   if (clip.source.type !== "media") return null;
   const id = clip.source.id;
   const asset = project.media.find((m) => m.id === id) as
-    | { id: string; path?: string; info?: MediaInfo | null }
+    | { id: string; path?: string; fingerprint?: string; info?: MediaInfo | null }
     | undefined;
   const info = asset?.info;
   if (!asset || !info || info.width <= 0 || info.height <= 0) return null;
-  return { id, path: typeof asset.path === "string" ? asset.path : "", info };
+  const fingerprint = typeof asset.fingerprint === "string" ? asset.fingerprint : "";
+  return { id, path: typeof asset.path === "string" ? asset.path : "", fingerprint, info };
 }
 
 export function fpsOf(rate: { num: number; den: number }): number {

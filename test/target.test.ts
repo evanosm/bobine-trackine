@@ -1,6 +1,6 @@
 import type { Project } from "@bobine/plugin-sdk";
 import { describe, expect, it } from "vitest";
-import { commandTarget, panelTarget } from "../src/target";
+import { commandTarget, panelTarget, trackTargets } from "../src/target";
 import { SECOND, sequence, textClip, videoClip } from "./fixtures";
 
 /** Projet dont les médias `m-<clip>` sont analysés ; `kinds` pour une image fixe. */
@@ -50,5 +50,30 @@ describe("ce sur quoi Trackine travaille", () => {
       reason: "noVideo",
     });
     expect(commandTarget("follow", project(["v1"]), seq, ["v1"], 0)).toEqual({ reason: "noText" });
+  });
+
+  it("commande Suivre : un texte sélectionné prend son préréglage, sinon le clip vidéo", () => {
+    const onText = commandTarget("track", project(["v1"]), seq, ["titre"], 0);
+    expect("reason" in onText ? onText.reason : onText.action).toBe("follow");
+    const onVideo = commandTarget("track", project(["v1"]), seq, [], SECOND / 2);
+    expect("reason" in onVideo ? onVideo.reason : onVideo.action).toBe("stabilize");
+  });
+
+  it("le suivi d'un clip va aux clips qui le chevauchent ; les coins, aux médias seulement", () => {
+    const other = videoClip("v2", 3 * SECOND, 2 * SECOND);
+    const later = videoClip("v3", 5 * SECOND, SECOND);
+    const layered = sequence([
+      { kind: "video", clips: [text, other, later] },
+      { kind: "video", clips: [video] },
+    ]);
+    const found = { clip: video, trackIndex: 1 };
+    const all = trackTargets(project(["v1", "v2", "v3"]), layered, found, false);
+    expect(all).toEqual([
+      { id: "titre", name: "Salut" },
+      { id: "v2", name: "v2.mp4" },
+    ]);
+    expect(trackTargets(project(["v1", "v2"]), layered, found, true).map((c) => c.id)).toEqual([
+      "v2",
+    ]);
   });
 });

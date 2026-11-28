@@ -2,8 +2,11 @@
 // testées). Une même forme sert aux commandes (réglages de « Mes extensions ») et au panneau.
 import type { Follow } from "./follow";
 
-/** Ce que fait le calcul : stabiliser un clip vidéo ou accrocher un texte à la vidéo dessous. */
-export type Action = "stabilize" | "follow";
+/**
+ * Ce que fait le calcul : stabiliser un clip vidéo, accrocher un texte à la vidéo dessous, ou
+ * suivre des points posés sur un clip vidéo.
+ */
+export type Action = "stabilize" | "follow" | "track";
 
 /**
  * Où va le résultat d'un suivi : les images clés du texte lui-même, ou un objet nul animé
@@ -82,6 +85,8 @@ export const PRESETS: Record<Action, { id: PresetId; apply: (o: Options) => Opti
     { id: "position", apply: (o) => ({ ...o, scale: false, rotation: false }) },
     { id: "full", apply: (o) => ({ ...o, scale: true, rotation: true }) },
   ],
+  // Les réglages du suivi de points sont dans le panneau (`TrackOptions` de `points.ts`).
+  track: [],
 };
 
 /** Le préréglage qui donne exactement ces réglages, sinon `custom` (« Personnalisé »). */
@@ -134,7 +139,7 @@ function isJob(value: unknown): value is Job {
   return (
     typeof j.clip === "string" &&
     typeof j.name === "string" &&
-    (j.action === "stabilize" || j.action === "follow") &&
+    (j.action === "stabilize" || j.action === "follow" || j.action === "track") &&
     (j.progress === null || (typeof j.progress === "number" && Number.isFinite(j.progress))) &&
     typeof j.started === "number" &&
     typeof j.cancelling === "boolean"
