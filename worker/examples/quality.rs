@@ -390,8 +390,8 @@ fn track_points_bench(
     truth: &Truth,
     a: Analysis,
     spots: &[Point],
-    feature: (f64, f64),
-    search: (f64, f64),
+    // Demi-côtés du motif puis de la zone de recherche.
+    (feature, search): ((f64, f64), (f64, f64)),
     options: Value,
 ) -> PointsRun {
     let f = a.width as f64 / truth.width;
@@ -485,8 +485,7 @@ fn points_report(root: &Path, scenes: &[&str]) {
                 &truth,
                 a,
                 &point_spots(scene),
-                (24.0, 24.0),
-                (84.0, 84.0),
+                ((24.0, 24.0), (84.0, 84.0)),
                 options,
             );
             println!(
@@ -523,8 +522,10 @@ fn points_report(root: &Path, scenes: &[&str]) {
             &truth,
             a,
             &[spot],
-            (ZONE_SIZE.0 / 2.0, ZONE_SIZE.1 / 2.0),
-            (ZONE_SIZE.0 / 2.0 + 150.0, ZONE_SIZE.1 / 2.0 + 150.0),
+            (
+                (ZONE_SIZE.0 / 2.0, ZONE_SIZE.1 / 2.0),
+                (ZONE_SIZE.0 / 2.0 + 150.0, ZONE_SIZE.1 / 2.0 + 150.0),
+            ),
             json!({ "below": "extrapolate" }),
         );
         println!(
