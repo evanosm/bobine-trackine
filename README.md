@@ -1,7 +1,7 @@
 # Trackine
 
 Plugin de suivi et de stabilisation 2D pour [Bobine](https://genez.app/bobine), l'éditeur vidéo de Genez.
-Identifiant : `genez.trackine`. Demande Bobine 0.4.2 ou plus récente (panneaux qui suivent le clip, `media.thumbnail`,
+Identifiant : `genez.trackine`. Demande Bobine 0.6.4 ou plus récente (effet `corner_pin`, masques ; panneaux qui suivent le clip, `media.thumbnail`,
 `plugin.post`, `native.stop`, progression).
 
 ## Ce qu'il fait
@@ -226,7 +226,7 @@ d'analyse, intervalle à lire), `src/pointOutputs.ts` (stabiliser, transformer, 
 les types du SDK 0.5.0 (`AddEffect`, `PasteKeyframes`, `CopiedKeyframe`) et la proposition part par
 `bobine.project.propose`. Aucune méthode de l'API ne dit sans effet visible si Bobine connaît
 cet effet : l'option n'apparaît que si le manifeste exige Bobine 0.6.4 ou plus (lu depuis les fichiers du plugin)
-ou si le projet contient déjà un effet `corner_pin`. Tant que le manifeste demande 0.4.2, elle reste donc cachée.
+ou si le projet contient déjà un effet `corner_pin`. Le manifeste demande 0.6.4 : elle est donc proposée.
 
 Le suivi de points (`worker/src/points.rs`) est écrit pour Trackine : corrélation normalisée du motif dans la zone
 de recherche, sur une pyramide (les trois meilleurs pics de l'étage le plus réduit descendent jusqu'à la pleine

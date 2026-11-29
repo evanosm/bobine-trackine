@@ -3,14 +3,14 @@
   "kind": "plugin",
   "name": { "fr": "Trackine", "en": "Trackine" },
   "description": {
-    "fr": "Suit des points posés sur une vidéo et stabilise un plan qui tremble. Un texte s'accroche à ce qu'il recouvre, même quand quelque chose passe devant. Le résultat arrive en images clés ordinaires, proposées avant d'être appliquées.",
-    "en": "Tracks points placed on a video and steadies a shaky shot. A text pins to what it covers, even when something passes in front. The result comes as ordinary keyframes, shown before they are applied."
+    "fr": "Suit des points, un masque, une surface plane ou toute la caméra du plan, et stabilise un plan qui tremble, jusqu'en perspective. Remplace un écran, pose un titre sur le sol, accroche un texte à ce qu'il recouvre. Le résultat est proposé avant d'être appliqué : des images clés ordinaires, ou un plan rendu quand Bobine ne sait pas l'animer.",
+    "en": "Tracks points, a mask, a flat surface or the whole camera of the shot, and steadies a shaky shot, up to perspective. Replaces a screen, sets a title on the floor, pins a text to what it covers. The result is shown before it is applied: ordinary keyframes, or a rendered shot when Bobine cannot animate it."
   },
   "author": "Genez",
   "icon": "assets/icon.svg",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "api": "1",
-  "engines": { "bobine": ">=0.4.2" },
+  "engines": { "bobine": ">=0.6.4" },
   "permissions": ["project:read", "project:write", "media:frames", "native:worker"],
   "contributes": {
     "commands": [
