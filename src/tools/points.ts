@@ -42,6 +42,7 @@ import {
 } from "../trackMessages";
 import { lotRange, snapTime, trackPlan } from "../trackPlan";
 import { type SummaryItem, summarizePoints } from "../workspaceMessages";
+import { history } from "./history";
 import {
   beginJob,
   Cancelled,
@@ -125,6 +126,17 @@ function show(session: Session): void {
 }
 
 function change(session: Session, data: TrackData): void {
+  // Annuler dans l'espace : les données d'avant, gardées une fois par étape.
+  history.remember(
+    session.key,
+    session.data,
+    () => session.data,
+    (before) => {
+      session.data = before;
+      save(session);
+      show(session);
+    },
+  );
   session.data = data;
   save(session);
   show(session);

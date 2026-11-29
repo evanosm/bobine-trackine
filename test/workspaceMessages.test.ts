@@ -95,3 +95,27 @@ describe("suppression d'un calque", () => {
     expect(asWorkspaceMessage({ type: "layer-clear", clip: "c1", tool: "stabilize" })).toBeNull();
   });
 });
+
+describe("annuler et refaire entre l'espace et la logique", () => {
+  it("une étape porte un id, ou null quand ce qui suit ne s'annule pas", () => {
+    expect(asWorkspaceMessage({ type: "history-step", id: "ab:3" })).toEqual({
+      type: "history-step",
+      id: "ab:3",
+    });
+    expect(asWorkspaceMessage({ type: "history-step", id: null })).toEqual({
+      type: "history-step",
+      id: null,
+    });
+    expect(asWorkspaceMessage({ type: "history-step", id: "" })).toBeNull();
+  });
+
+  it("annuler ou refaire nomme l'étape ; une autre opération ne passe pas", () => {
+    expect(asWorkspaceMessage({ type: "history", op: "redo", id: "ab:3" })).toEqual({
+      type: "history",
+      op: "redo",
+      id: "ab:3",
+    });
+    expect(asWorkspaceMessage({ type: "history", op: "clear", id: "ab:3" })).toBeNull();
+    expect(asWorkspaceMessage({ type: "history", op: "undo" })).toBeNull();
+  });
+});

@@ -312,6 +312,15 @@ const TEXTS = {
   },
   maskOutput: { fr: "Tracé du masque", en: "Mask path" },
   noPoint: { fr: "Aucun", en: "None" },
+  historyNeedsUpdate: {
+    fr: "Annuler le montage depuis Trackine demande Bobine 0.6.6 ou plus : clique dans la timeline, puis Ctrl+Z.",
+    en: "Undoing the edit from Trackine needs Bobine 0.6.6 or later: click the timeline, then Ctrl+Z.",
+  },
+  stepImage: { fr: "Modifier sur l'image", en: "Edit on the image" },
+  stepAnalyze: { fr: "Analyse", en: "Analysis" },
+  stepRemove: { fr: "Supprimer", en: "Delete" },
+  stepSetting: { fr: "Réglage", en: "Setting" },
+  stepLayer: { fr: "Calque", en: "Layer" },
 
   // Suivre (points).
   trackHint: {

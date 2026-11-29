@@ -182,7 +182,7 @@
                 <select class="select" id="c-detail"></select>
               </div>
               <div class="row actions">
-                <button class="btn" id="c-solve" type="button">Analyser de nouveau</button>
+                <button class="btn" id="c-solve" type="button" data-nostep>Analyser de nouveau</button>
               </div>
             </fieldset>
             <fieldset class="fields" data-action="stabilize">
@@ -215,7 +215,7 @@
                 <input class="check" id="detailed" type="checkbox" />
               </div>
               <div class="row actions">
-                <button class="btn" id="stab-analyze" type="button">Analyser</button>
+                <button class="btn" id="stab-analyze" type="button" data-nostep>Analyser</button>
               </div>
             </fieldset>
             <fieldset class="fields" data-action="follow">
@@ -265,7 +265,7 @@
                 <output class="value" id="c-selection"></output>
               </div>
               <div class="row actions">
-                <button class="btn" id="c-clear" type="button">Tout désélectionner</button>
+                <button class="btn" id="c-clear" type="button" data-local>Tout désélectionner</button>
               </div>
             </fieldset>
             <fieldset class="fields" data-action="stabilize">
@@ -280,9 +280,10 @@
             </fieldset>
           </div>
 
-          <!-- Sortie : où va le suivi, puis Appliquer. -->
+          <!-- Sortie : où va le suivi. Les choix des points, de la surface et de la caméra restent à
+               l'outil (`data-local`) : ils ne font pas d'étape d'annulation. -->
           <div class="pane" role="tabpanel" id="pane-output" aria-labelledby="tab-output" hidden>
-            <fieldset class="fields" data-action="track">
+            <fieldset class="fields" data-action="track" data-local>
               <div class="row" id="apply-row">
                 <label class="label" for="apply-to" id="apply-label">Type</label>
                 <select class="select" id="apply-to"></select>
@@ -304,7 +305,7 @@
                 <input class="check" id="t-scale" type="checkbox" />
               </div>
             </fieldset>
-            <fieldset class="fields" data-action="surface">
+            <fieldset class="fields" data-action="surface" data-local>
               <div class="row" id="s-apply-row">
                 <label class="label" for="s-apply-to" id="s-apply-label">Type</label>
                 <select class="select" id="s-apply-to"></select>
@@ -324,7 +325,7 @@
                 <output class="value" id="mask-out"></output>
               </div>
             </fieldset>
-            <fieldset class="fields" data-action="camera">
+            <fieldset class="fields" data-action="camera" data-local>
               <div class="row" id="c-apply-row">
                 <label class="label" for="c-apply-to" id="c-apply-label">Type</label>
                 <select class="select" id="c-apply-to"></select>

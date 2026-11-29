@@ -51,6 +51,7 @@ import {
   setValue,
   state,
   tips,
+  touched,
 } from "./shell";
 import type { PanelTool, Timeline } from "./tool";
 
@@ -408,6 +409,7 @@ function endDrag(): void {
   const t = shownTime();
   if (!d || !track || t === null) return;
   const { point } = d;
+  touched();
   if (d.handle.kind === "move") {
     placeAt(point.id, point.center);
   } else {
@@ -432,6 +434,7 @@ function addPoint(at: Vec2): DrawnPoint | null {
   if (!clip || t === null) return null;
   const points = track?.points ?? [];
   if (points.length >= MAX_POINTS) return null;
+  touched();
   const id = freePointId(points);
   const center = {
     x: Math.min(clip.source.width, Math.max(0, at.x)),
@@ -455,6 +458,7 @@ function addPoint(at: Vec2): DrawnPoint | null {
 
 function removeSelected(): void {
   if (!track || !selectedPoint || state.busy) return;
+  touched();
   track = { ...track, points: track.points.filter((p) => p.id !== selectedPoint) };
   selectedPoint = track.points[0]?.id ?? null;
   sendShapes();

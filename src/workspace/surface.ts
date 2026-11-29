@@ -35,6 +35,7 @@ import {
   runEl,
   state,
   tips,
+  touched,
 } from "./shell";
 import type { PanelTool, Timeline } from "./tool";
 
@@ -231,6 +232,7 @@ function setQuad(q: Quad): void {
   const clip = surfaceClip();
   const t = shownTime();
   if (!clip || t === null) return;
+  touched();
   const others = (surface?.samples ?? []).filter((s) => Math.abs(s.t - t) > 0.5 / clip.fps);
   surface = {
     clip: clip.id,

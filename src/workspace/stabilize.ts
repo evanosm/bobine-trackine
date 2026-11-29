@@ -30,6 +30,7 @@ import {
   setValue,
   state,
   tips,
+  touched,
 } from "./shell";
 import type { PanelTool } from "./tool";
 
@@ -380,6 +381,7 @@ export const stabilizeTool: PanelTool = {
 
   removeSelected() {
     if (selected.size === 0 || state.busy) return;
+    touched();
     send("stab-remove", [...selected]);
     selected = new Set();
   },

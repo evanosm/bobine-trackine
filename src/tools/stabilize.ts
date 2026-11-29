@@ -23,6 +23,7 @@ import {
 } from "../stabRender";
 import { panelTarget, type Target } from "../target";
 import { applyToClip } from "../trajectory";
+import { history } from "./history";
 import {
   beginJob,
   Cancelled,
@@ -268,6 +269,20 @@ function registerPanelMessages(): void {
       if ("reason" in target || target.action !== "stabilize") return;
       const { options } = message;
       const key = analysisKey(target, options, ctx.sequence);
+      if (message.type === "stab-remove" || message.type === "stab-restore") {
+        // Annuler dans l'espace : la liste des points retirés d'avant, puis l'aperçu redemandé.
+        const { sequence } = ctx;
+        history.remember(
+          `stab|${key}`,
+          removedByKey.get(key) ?? [],
+          () => removedByKey.get(key) ?? [],
+          (ids) => {
+            removedByKey.set(key, ids);
+            if (!isBusy())
+              void look(target, options, sequence, message.time).catch(() => undefined);
+          },
+        );
+      }
       if (message.type === "stab-analyze") {
         await analyzeOnly(target, options, ctx.sequence);
       } else if (message.type === "stab-remove") {
