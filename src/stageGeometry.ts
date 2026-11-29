@@ -193,11 +193,30 @@ export type KeyAction =
   | { type: "step"; frames: number }
   | { type: "remove" }
   | { type: "fit" }
-  | { type: "close" };
+  | { type: "close" }
+  | { type: "mode"; mode: EditMode }
+  | { type: "track"; direction: "forward" | "backward"; steps: number | null };
+
+/** Outils d'édition de la barre du haut : ce que fait un clic sur l'image. */
+export type EditMode = "select" | "point" | "surface" | "hand" | "zoom";
+export const EDIT_MODES: EditMode[] = ["select", "point", "surface", "hand", "zoom"];
+
+/**
+ * Raccourcis à une lettre, libres dans Bobine (V y choisit aussi l'outil de sélection) : la lettre
+ * est lue sans tenir compte des majuscules ; Maj ne compte que pour T et G.
+ */
+export const MODE_KEYS: Record<EditMode, string> = {
+  select: "v",
+  point: "a",
+  surface: "s",
+  hand: "h",
+  zoom: "z",
+};
 
 /**
  * Ce que fait une touche dans l'espace. Rien dans un champ de saisie (le curseur y garde ses
  * flèches, Échap n'y ferme rien) ; rien avec Ctrl, Cmd ou Alt : Ctrl/Cmd+Z n'est jamais retenu.
+ * T suit en avant (Maj : en arrière), G une seule image (Maj : en arrière).
  */
 export function keyAction(e: {
   key: string;
@@ -213,5 +232,38 @@ export function keyAction(e: {
   if (e.key === "ArrowLeft") return { type: "step", frames: e.shiftKey ? -10 : -1 };
   if (e.key === "Delete" || e.key === "Backspace") return { type: "remove" };
   if (e.key === "0") return { type: "fit" };
-  return null;
+  const letter = e.key.length === 1 ? e.key.toLowerCase() : "";
+  const direction = e.shiftKey ? "backward" : "forward";
+  if (letter === "t") return { type: "track", direction, steps: null };
+  if (letter === "g") return { type: "track", direction, steps: 1 };
+  if (e.shiftKey) return null;
+  const mode = EDIT_MODES.find((m) => MODE_KEYS[m] === letter);
+  return mode ? { type: "mode", mode } : null;
+}
+
+/** Facteur d'un clic de l'outil zoom : ×2, ou ÷2 avec Alt. */
+export const clickZoom = (alt: boolean): number => (alt ? 0.5 : 2);
+
+/** Rectangle tiré entre deux points (pixels de la source) : ses quatre coins, sens horaire. */
+export function rectQuad(a: Vec2, b: Vec2): [Vec2, Vec2, Vec2, Vec2] {
+  const left = Math.min(a.x, b.x);
+  const right = Math.max(a.x, b.x);
+  const top = Math.min(a.y, b.y);
+  const bottom = Math.max(a.y, b.y);
+  return [
+    { x: left, y: top },
+    { x: right, y: top },
+    { x: right, y: bottom },
+    { x: left, y: bottom },
+  ];
+}
+
+/**
+ * Pas des numéros de la barre de temps (en images) : le plus petit d'une suite lisible
+ * (1, 2, 5, 10, 25, 50…) qui laisse au moins `minPx` pixels entre deux numéros.
+ */
+export function rulerStep(frames: number, width: number, minPx: number): number {
+  const steps = [1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
+  const perFrame = width / Math.max(1, frames);
+  return steps.find((s) => s * perFrame >= minPx) ?? 10000;
 }

@@ -79,3 +79,19 @@ describe("résumé d'un suivi pour le lanceur", () => {
     expect(result).toEqual({ from: 0, to: 1, analysed: 3, doubtful: 1 });
   });
 });
+
+describe("suppression d'un calque", () => {
+  it("un calque de masque nomme son masque ; les autres n'en gardent pas", () => {
+    expect(
+      asWorkspaceMessage({ type: "layer-clear", clip: "c1", tool: "mask", mask: "k1" }),
+    ).toEqual({ type: "layer-clear", clip: "c1", tool: "mask", mask: "k1" });
+    expect(
+      asWorkspaceMessage({ type: "layer-clear", clip: "c1", tool: "track", mask: "k1" }),
+    ).toEqual({ type: "layer-clear", clip: "c1", tool: "track", mask: null });
+  });
+
+  it("un masque sans id ou un type sans suivi gardé ne passent pas", () => {
+    expect(asWorkspaceMessage({ type: "layer-clear", clip: "c1", tool: "mask" })).toBeNull();
+    expect(asWorkspaceMessage({ type: "layer-clear", clip: "c1", tool: "stabilize" })).toBeNull();
+  });
+});

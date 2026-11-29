@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { toCanvas, toSource } from "../src/panelGeometry";
 import {
   clampTime,
+  clickZoom,
   fitCamera,
   hitRadius,
   keyAction,
@@ -11,6 +12,8 @@ import {
   loupeView,
   MAX_ZOOM,
   panBy,
+  rectQuad,
+  rulerStep,
   stepTime,
   thumbHeight,
   timeToX,
@@ -191,5 +194,91 @@ describe("clavier de l'espace de suivi", () => {
     expect(key("ArrowRight", { editing: true })).toBeNull();
     expect(key("Backspace", { editing: true })).toBeNull();
     expect(key("Escape", { editing: true })).toBeNull();
+  });
+});
+
+describe("raccourcis des outils et du suivi", () => {
+  const key = (k: string, more: Partial<Parameters<typeof keyAction>[0]> = {}) =>
+    keyAction({
+      key: k,
+      shiftKey: false,
+      ctrlKey: false,
+      metaKey: false,
+      altKey: false,
+      editing: false,
+      ...more,
+    });
+
+  it("une lettre choisit un outil d'édition, majuscule ou non", () => {
+    expect(key("v")).toEqual({ type: "mode", mode: "select" });
+    expect(key("a")).toEqual({ type: "mode", mode: "point" });
+    expect(key("S")).toEqual({ type: "mode", mode: "surface" });
+    expect(key("h")).toEqual({ type: "mode", mode: "hand" });
+    expect(key("z")).toEqual({ type: "mode", mode: "zoom" });
+    expect(key("x")).toBeNull();
+  });
+
+  it("T suit en avant, Maj+T en arrière ; G une seule image", () => {
+    expect(key("t")).toEqual({ type: "track", direction: "forward", steps: null });
+    expect(key("T", { shiftKey: true })).toEqual({
+      type: "track",
+      direction: "backward",
+      steps: null,
+    });
+    expect(key("g")).toEqual({ type: "track", direction: "forward", steps: 1 });
+    expect(key("G", { shiftKey: true })).toEqual({
+      type: "track",
+      direction: "backward",
+      steps: 1,
+    });
+  });
+
+  it("Maj avec une lettre d'outil, Cmd+Z ou un champ de saisie ne déclenchent rien", () => {
+    expect(key("V", { shiftKey: true })).toBeNull();
+    expect(key("z", { metaKey: true })).toBeNull();
+    expect(key("t", { editing: true })).toBeNull();
+    expect(key("t", { altKey: true })).toBeNull();
+  });
+});
+
+describe("outils de l'image", () => {
+  it("un clic du zoom double, Alt+clic divise par deux", () => {
+    expect(clickZoom(false)).toBe(2);
+    expect(clickZoom(true)).toBe(0.5);
+  });
+
+  it("le zoom au clic garde sous le pointeur le même pixel de la source", () => {
+    const cam = fitCamera(source);
+    const at = { x: 400, y: 300 };
+    const before = toSource(viewOf(canvas, source, cam), at);
+    const zoomed = zoomAt(cam, canvas, source, at, clickZoom(false));
+    const after = toSource(viewOf(canvas, source, zoomed), at);
+    expect(after.x).toBeCloseTo(before.x, 6);
+    expect(after.y).toBeCloseTo(before.y, 6);
+  });
+
+  it("un rectangle tiré dans n'importe quel sens donne quatre coins en sens horaire", () => {
+    const q = rectQuad({ x: 300, y: 200 }, { x: 100, y: 50 });
+    expect(q).toEqual([
+      { x: 100, y: 50 },
+      { x: 300, y: 50 },
+      { x: 300, y: 200 },
+      { x: 100, y: 200 },
+    ]);
+  });
+
+  it("les numéros de la barre de temps restent lisibles quelle que soit la longueur", () => {
+    expect(rulerStep(30, 900, 40)).toBe(2);
+    expect(rulerStep(180, 900, 40)).toBe(10);
+    expect(rulerStep(9000, 900, 40)).toBe(500);
+    expect(rulerStep(10, 900, 40)).toBe(1);
+  });
+
+  it("écran et image se répondent : un point de l'image revient au même pixel", () => {
+    const view = viewOf(canvas, source, { zoom: 3, center: { x: 500, y: 700 } });
+    const p = { x: 812.5, y: 433.25 };
+    const back = toSource(view, toCanvas(view, p));
+    expect(back.x).toBeCloseTo(p.x, 9);
+    expect(back.y).toBeCloseTo(p.y, 9);
   });
 });

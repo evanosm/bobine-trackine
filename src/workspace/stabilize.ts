@@ -19,7 +19,6 @@ import {
   canvas,
   change,
   clipOf,
-  cssColor,
   draw,
   drawFrame,
   fillSelect,
@@ -209,7 +208,7 @@ function drawPoints(): void {
   else delete panel.dataset.analyzed;
   const count = view?.points.length ?? 0;
   const removed = view?.removed.length ?? 0;
-  $("stab-hint").textContent = say(analyzed ? "stabHintPoints" : "stabHintIdle");
+  $("stab-count-label").title = say(analyzed ? "stabHintPoints" : "stabHintIdle");
   $("stab-count").textContent = !analyzed
     ? say("stabNone")
     : selected.size > 0
@@ -225,10 +224,13 @@ function drawPoints(): void {
 
 export const stabilizeTool: PanelTool = {
   id: "stabilize",
-  short: "shortStabilize",
-  line: "lineStabilize",
-  choice: true,
   presets: true,
+  wholeClip: true,
+  // « Suivre en avant » (T) analyse tout le plan (les points du stabilisateur).
+  analyze() {
+    if (!state.busy) send("stab-analyze");
+  },
+  canAnalyze: () => view?.analyzed !== true,
 
   setup() {
     labels([
@@ -246,6 +248,8 @@ export const stabilizeTool: PanelTool = {
       ["stab-analyze", "stabAnalyze"],
       ["stab-remove", "stabRemove"],
       ["stab-restore", "stabRestore"],
+      ["stab-count-label", "fieldPoints"],
+      ["stab-summary-label", "fieldResult"],
     ]);
     tips([
       ["method-label", "tipMethod"],
@@ -310,8 +314,8 @@ export const stabilizeTool: PanelTool = {
     });
     const removed = new Set(view.removed);
     // Points clairs cernés de noir : lisibles sur toute image (elle ne change pas avec le thème).
-    const light = cssColor("--color-accent-fg", "#ffffff");
-    const edge = cssColor("--color-viewer", "#000000");
+    const light = "#ffffff";
+    const edge = "#000000";
     const r = 2.5 * ratio;
     for (const p of view.points) {
       const c = at(p.x, p.y);

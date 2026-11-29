@@ -277,7 +277,7 @@ async function maskApply(ctx: Context, clipId: string, maskId: string): Promise<
   );
 }
 
-/** Les masques du clip déjà suivis, résumés pour le lanceur. */
+/** Les masques du clip déjà suivis, résumés en calques de l'espace. */
 export async function maskSummary(ctx: Context, clipId: string): Promise<SummaryItem[]> {
   const masks = findClip(ctx.sequence, clipId)?.clip.props.masks ?? [];
   const out: SummaryItem[] = [];
@@ -339,5 +339,16 @@ export function registerMask(): void {
     if (target.action !== "stabilize") return bobine.ui.notify("info", say("noVideo"));
     const clip = target.video.clip.id;
     await openWorkspace(clip, "mask", null, chosenMask.get(clip) ?? null);
+  });
+}
+
+/** Calque d'un masque supprimé dans l'espace : son suivi repart de rien (le masque reste). */
+export async function maskClear(ctx: Context, clipId: string, maskId: string): Promise<void> {
+  const found = await sessionFor(ctx, clipId, maskId);
+  if ("reason" in found) return;
+  const { data } = found.session;
+  change(found.session, {
+    ...emptyMaskTrack(data.clip, data.media, data.mask, data.source),
+    method: data.method,
   });
 }

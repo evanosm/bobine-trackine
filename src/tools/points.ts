@@ -230,7 +230,7 @@ async function trackRun(
   }
 }
 
-/** Les points du clip, résumés pour le lanceur (rien tant qu'aucun point n'est posé). */
+/** Les points du clip, résumés en calques de l'espace (rien tant qu'aucun point n'est posé). */
 export async function pointsSummary(ctx: Context, clipId: string): Promise<SummaryItem[]> {
   const found = await sessionFor(ctx, clipId);
   if ("reason" in found) return [];
@@ -341,4 +341,15 @@ export function registerPoints(): void {
   // « Suivre » ouvre l'espace de suivi sur le clip (outil « Points ») ; sur un texte, l'espace
   // s'ouvre sur « Accrocher le texte ».
   registerCommand("track", (_ctx, target) => openFor(target, "track"));
+}
+
+/** Calque « Points » supprimé dans l'espace : le suivi du clip repart de rien (réglages gardés). */
+export async function pointsClear(ctx: Context, clipId: string): Promise<void> {
+  const found = await sessionFor(ctx, clipId);
+  if ("reason" in found) return;
+  const { data } = found.session;
+  change(found.session, {
+    ...emptyTrack(data.clip, data.media, data.source),
+    options: data.options,
+  });
 }

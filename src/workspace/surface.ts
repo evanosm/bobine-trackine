@@ -9,7 +9,7 @@ import { say, type TextKey } from "../i18n";
 import { bobineEngines, scriptUrl } from "../manifest";
 import { findClip, fpsOf } from "../model";
 import { toCanvas, type View } from "../panelGeometry";
-import { hitRadius } from "../stageGeometry";
+import { hitRadius, rectQuad } from "../stageGeometry";
 import {
   asSurfaceMessage,
   defaultQuad,
@@ -26,7 +26,6 @@ import { snapTime } from "../trackPlan";
 import {
   $,
   canvas,
-  cssColor,
   draw,
   drawFrame,
   fillSelect,
@@ -44,8 +43,8 @@ let canCornerPin = false;
 
 /** La surface du clip montré, relue de la logique. */
 let surface: { clip: string; samples: SurfaceSample[] } | null = null;
-/** Glissé en cours : un coin (0 à 3) ou toute la surface, d'où il est parti, la surface en cours. */
-let drag: { corner: number | "all"; from: Vec2; start: Quad; quad: Quad } | null = null;
+/** Glissé en cours : un coin, toute la surface, ou un rectangle tiré avec « Dessiner une surface ». */
+let drag: { corner: number | "all" | "draw"; from: Vec2; start: Quad; quad: Quad } | null = null;
 
 const applyEl = $<HTMLSelectElement>("s-apply-to");
 const targetEl = $<HTMLSelectElement>("s-target");
@@ -99,7 +98,7 @@ function shownQuad(): { q: Quad; exact: boolean; c: number } | null {
   return s ? { q: s.q, exact: exact !== null, c: s.c } : null;
 }
 
-function drawSurface(ctx: CanvasRenderingContext2D, view: View, accent: string, ratio: number) {
+function drawSurface(ctx: CanvasRenderingContext2D, view: View, color: string, ratio: number) {
   const shown = shownQuad();
   if (!shown) return;
   const points = shown.q.map((p) => toCanvas(view, p));
@@ -110,15 +109,14 @@ function drawSurface(ctx: CanvasRenderingContext2D, view: View, accent: string, 
     else ctx.lineTo(p.x, p.y);
   }
   ctx.closePath();
-  // Un liseré sombre sous le trait : lisible sur une image claire comme sur une sombre.
-  ctx.globalAlpha = 0.6 * alpha;
-  ctx.strokeStyle = cssColor("--color-bg", "#141414");
-  ctx.lineWidth = 4 * ratio;
-  ctx.stroke();
+  // Une ombre fine sous le trait : lisible sur une image claire comme sur une sombre.
+  ctx.save();
+  ctx.shadowColor = "rgb(0 0 0 / 0.6)";
+  ctx.shadowBlur = ratio;
   ctx.globalAlpha = alpha;
-  ctx.strokeStyle = accent;
-  ctx.fillStyle = accent;
-  ctx.lineWidth = 1.5 * ratio;
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = ratio;
   ctx.stroke();
   // Diagonales en pointillés : leur croisement est le centre (où se pose le nul).
   ctx.setLineDash([3 * ratio, 3 * ratio]);
@@ -131,13 +129,13 @@ function drawSurface(ctx: CanvasRenderingContext2D, view: View, accent: string, 
   ctx.lineTo(d.x, d.y);
   ctx.stroke();
   ctx.setLineDash([]);
-  const s = 5 * ratio;
-  for (const p of points) ctx.fillRect(p.x - s, p.y - s, 2 * s, 2 * s);
+  const s = 3 * ratio;
+  for (const p of points) ctx.fillRect(Math.round(p.x - s), Math.round(p.y - s), 2 * s, 2 * s);
   const center = toCanvas(view, quadCenter(shown.q));
   ctx.beginPath();
-  ctx.arc(center.x, center.y, 3 * ratio, 0, Math.PI * 2);
+  ctx.arc(center.x, center.y, 2 * ratio, 0, Math.PI * 2);
   ctx.fill();
-  ctx.globalAlpha = 1;
+  ctx.restore();
 }
 
 /** Barre de temps : la confiance du suivi, ses images douteuses et celles posées à la main. */
@@ -261,25 +259,30 @@ function endDrag(): void {
   const d = drag;
   drag = null;
   if (!d) return;
+  // Un rectangle tiré trop petit (un simple clic) ne pose rien.
+  const [a, , c] = d.quad;
+  const tiny =
+    d.corner === "draw" && a && c && (Math.abs(c.x - a.x) < 8 || Math.abs(c.y - a.y) < 8);
   const moved = d.quad.some((p, i) => p.x !== d.start[i]?.x || p.y !== d.start[i]?.y);
-  if (moved) setQuad(d.quad);
+  if (moved && !tiny) setQuad(d.quad);
   else drawFrame();
 }
 
 export const surfaceTool: PanelTool = {
   id: "surface",
-  short: "shortSurface",
-  line: "lineSurface",
-  choice: true,
 
   setup() {
     labels([
-      ["s-hint", "surfaceHint"],
-      ["s-apply-label", "fieldApplyTo"],
+      ["s-model-label", "fieldModel"],
+      ["s-model", "modelPerspective"],
+      ["s-apply-label", "fieldType"],
       ["s-target-label", "fieldTarget"],
       ["s-mask-label", "fieldMask"],
     ]);
-    tips([["s-apply-label", "tipSurfaceOutputs"]]);
+    tips([
+      ["s-apply-label", "tipSurfaceOutputs"],
+      ["s-place", "surfaceHint"],
+    ]);
     applyEl.addEventListener("change", () => {
       const kind = (["corners", "null", "mask"] as SurfaceOutputKind[]).find(
         (k) => k === applyEl.value,
@@ -300,24 +303,27 @@ export const surfaceTool: PanelTool = {
       if (clip) setQuad(defaultQuad(clip.source));
     });
 
-    // Un coin saisi seul (le plus proche dans sa cible), ou toute la surface par l'intérieur.
+    // Un coin saisi seul (le plus proche dans sa cible), ou toute la surface par l'intérieur ;
+    // avec « Dessiner une surface », un glissé ailleurs tire une nouvelle surface à cette image.
     canvas.addEventListener("pointerdown", (e) => {
       const at = pointerSource(e);
       if (e.button !== 0 || !at || !state.frameView || !surfaceClip() || state.busy) return;
+      if (state.mode !== "select" && state.mode !== "surface") return;
       const shown = shownQuad();
-      if (!shown) return;
-      let corner: number | "all" | null = null;
+      let corner: number | "all" | "draw" | null = null;
       let best = hitRadius(state.frameView, window.devicePixelRatio || 1);
-      shown.q.forEach((p, i) => {
+      shown?.q.forEach((p, i) => {
         const d = Math.hypot(p.x - at.x, p.y - at.y);
         if (d <= best) {
           best = d;
           corner = i;
         }
       });
-      if (corner === null && inside(at, shown.q)) corner = "all";
+      if (corner === null && state.mode === "surface") corner = "draw";
+      else if (corner === null && shown && inside(at, shown.q)) corner = "all";
       if (corner === null) return;
-      drag = { corner, from: at, start: shown.q, quad: shown.q };
+      const start = corner === "draw" || !shown ? rectQuad(at, at) : shown.q;
+      drag = { corner, from: at, start, quad: start };
       canvas.setPointerCapture(e.pointerId);
       drawFrame();
     });
@@ -325,6 +331,11 @@ export const surfaceTool: PanelTool = {
       if (!drag) return;
       const at = pointerSource(e);
       if (!at) return;
+      if (drag.corner === "draw") {
+        drag = { ...drag, quad: rectQuad(drag.from, at) };
+        drawFrame();
+        return;
+      }
       const dx = at.x - drag.from.x;
       const dy = at.y - drag.from.y;
       const which = drag.corner;

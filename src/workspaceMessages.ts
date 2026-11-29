@@ -1,5 +1,6 @@
 // Messages de l'espace de suivi (fonctions pures, testées) : la logique dit à l'espace quel clip et
-// quel outil montrer (`focus`), et résume au lanceur les suivis d'un clip (`summary`).
+// quel outil montrer (`focus`), lui résume les suivis d'un clip (`summary`, ses calques) et oublie
+// le suivi d'un calque supprimé (`layer-clear`).
 import { ACTIONS, type Action } from "./options";
 
 /** Id du panneau de l'espace de suivi dans le manifeste (`where: "stage"`). */
@@ -20,7 +21,7 @@ export type Focus = {
 export type KeptTool = "track" | "mask" | "surface" | "camera";
 const KEPT: KeptTool[] = ["track", "mask", "surface", "camera"];
 
-/** Un suivi déjà fait sur un clip, tel que le lanceur le montre. */
+/** Un suivi déjà fait sur un clip : un calque de l'espace. */
 export type SummaryItem = {
   tool: KeptTool;
   /** Masque suivi (outil « Masque ») et son rang sur le clip (à partir de 1). */
@@ -42,7 +43,8 @@ export type WorkspaceMessage =
   | { type: "open"; clip: string; tool: Action; time: number | null; mask: string | null }
   | { type: "focus"; focus: Focus }
   | { type: "summary-get"; clip: string }
-  | { type: "summary"; clip: string; items: SummaryItem[] };
+  | { type: "summary"; clip: string; items: SummaryItem[] }
+  | { type: "layer-clear"; clip: string; tool: KeptTool; mask: string | null };
 
 const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const isAction = (v: unknown): v is Action => ACTIONS.includes(v as Action);
@@ -91,6 +93,13 @@ export function asWorkspaceMessage(data: unknown): WorkspaceMessage | null {
   if (m.type === "summary" && typeof m.clip === "string" && Array.isArray(m.items)) {
     const items = m.items.map(asItem).filter((i) => i !== null);
     return { type: "summary", clip: m.clip, items };
+  }
+  if (m.type === "layer-clear" && typeof m.clip === "string") {
+    const tool = KEPT.find((k) => k === m.tool);
+    const mask = textOf(m.mask);
+    // Un calque de masque nomme toujours son masque.
+    if (!tool || (tool === "mask" && !mask)) return null;
+    return { type: "layer-clear", clip: m.clip, tool, mask: tool === "mask" ? mask : null };
   }
   return null;
 }

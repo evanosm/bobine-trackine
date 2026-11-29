@@ -1,5 +1,5 @@
-// Carte « En cours » (progression, temps restant, Annuler), la même dans le lanceur et dans
-// l'espace de suivi : elle reste visible tant qu'un calcul tourne, même sans clip choisi.
+// État du calcul en cours (progression, temps restant, Annuler) dans la barre du haut de
+// l'espace : il reste visible tant qu'un calcul tourne, même sans clip choisi.
 import { bobine } from "@bobine/plugin-sdk";
 import { formatDuration, say, type TextKey } from "./i18n";
 import { type Action, type Job, remaining } from "./options";
@@ -20,13 +20,12 @@ export const JOB_TITLES: Record<Action, TextKey> = {
  */
 export function jobCard(root: HTMLElement): (job: Job | null) => void {
   const part = <T extends HTMLElement>(name: string) => root.querySelector(`.${name}`) as T;
-  const title = part<HTMLElement>("job-title");
   const name = part<HTMLElement>("job-name");
   const bar = part<HTMLElement>("job-bar");
   const fill = part<HTMLElement>("job-fill");
   const status = part<HTMLElement>("job-status");
   const cancel = part<HTMLButtonElement>("job-cancel");
-  title.textContent = say("jobTitle");
+  bar.setAttribute("aria-label", say("jobTitle"));
   cancel.textContent = say("jobCancel");
   let current: Job | null = null;
   let timer: ReturnType<typeof setInterval> | undefined;

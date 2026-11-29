@@ -4,6 +4,7 @@
 // logique (`tools/mask.ts`) : l'espace en montre la vue (message `mask`) et lui envoie ses demandes.
 import { activeSequence, type BezierPoint, bobine, type Mask, type Vec2 } from "@bobine/plugin-sdk";
 import { say, type TextKey } from "../i18n";
+import { layerId } from "../layers";
 import {
   asMaskMessage,
   flatten,
@@ -24,7 +25,6 @@ import { snapTime } from "../trackPlan";
 import {
   $,
   canvas,
-  cssColor,
   draw,
   drawFrame,
   fillSelect,
@@ -37,7 +37,6 @@ import {
 } from "./shell";
 import type { PanelTool, Timeline } from "./tool";
 
-const pickEl = $<HTMLSelectElement>("mask-pick");
 const methodEl = $<HTMLSelectElement>("mask-method");
 
 const METHOD_TEXT: Record<MaskMethod, TextKey> = {
@@ -127,19 +126,18 @@ function shownOutline(): { outline: Vec2[]; points: Vec2[]; kind: string } | nul
   };
 }
 
-function drawMask(ctx: CanvasRenderingContext2D, v: View, accent: string, ratio: number): void {
+function drawMask(ctx: CanvasRenderingContext2D, v: View, color: string, ratio: number): void {
   const shown = shownOutline();
   if (!shown || shown.outline.length < 2) return;
-  const fg = cssColor("--color-fg", "#eee");
-  const muted = cssColor("--color-fg-muted", "#999");
   ctx.save();
-  ctx.shadowColor = cssColor("--color-bg", "#141414");
-  ctx.shadowBlur = 3 * ratio;
-  // Tracé suivi : plein, couleur d'accent ; douteux : estompé ; tracé du projet : pointillés.
-  ctx.strokeStyle = shown.kind === "project" ? fg : shown.kind === "low" ? muted : accent;
-  ctx.fillStyle = ctx.strokeStyle;
-  ctx.lineWidth = (shown.kind === "project" ? 1.5 : 2) * ratio;
-  ctx.setLineDash(shown.kind === "project" ? [5 * ratio, 4 * ratio] : []);
+  ctx.shadowColor = "rgb(0 0 0 / 0.6)";
+  ctx.shadowBlur = ratio;
+  // Tracé suivi : plein, à la couleur du calque ; douteux : estompé ; tracé du projet : pointillés.
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.globalAlpha = shown.kind === "low" ? 0.5 : 1;
+  ctx.lineWidth = ratio;
+  ctx.setLineDash(shown.kind === "project" ? [4 * ratio, 3 * ratio] : []);
   ctx.beginPath();
   shown.outline.forEach((p, i) => {
     const q = toCanvas(v, p);
@@ -152,7 +150,7 @@ function drawMask(ctx: CanvasRenderingContext2D, v: View, accent: string, ratio:
   const s = 3 * ratio;
   for (const p of shown.points) {
     const q = toCanvas(v, p);
-    ctx.fillRect(q.x - s, q.y - s, 2 * s, 2 * s);
+    ctx.fillRect(Math.round(q.x - s), Math.round(q.y - s), 2 * s, 2 * s);
   }
   ctx.restore();
 }
@@ -172,20 +170,11 @@ function timeline(): Timeline | null {
 
 function drawTool(): void {
   const c = current();
-  const masks = c?.masks ?? [];
-  fillSelect(
-    pickEl,
-    masks.length > 0
-      ? masks.map((m, i): [string, string] => [m.id, say("maskName", { n: i + 1 })])
-      : [["", say("noMaskShort")]],
-  );
-  pickEl.value = c?.mask?.id ?? "";
-  pickEl.disabled = masks.length < 2;
   const hasMask = Boolean(c?.mask);
   const ours = view && c?.mask && view.mask === c.mask.id ? view : null;
   methodEl.value = ours?.method ?? "similarity";
   methodEl.disabled = !hasMask || state.busy;
-  $("mask-hint").textContent = say(hasMask ? "maskHint" : "noMask");
+  $("mask-out").textContent = say(hasMask ? "maskOutput" : "noMaskShort");
   runEl.textContent = say("runApply");
   runEl.disabled = state.busy || !ours || ours.samples.length < 2;
 }
@@ -244,29 +233,17 @@ function hitsMask(at: Vec2, radius: number): boolean {
 
 export const maskTool: PanelTool = {
   id: "mask",
-  short: "shortMask",
-  line: "lineMask",
-  choice: true,
 
   setup() {
     labels([
-      ["mask-pick-label", "fieldMask"],
-      ["mask-method-label", "fieldMethod"],
+      ["mask-method-label", "fieldModel"],
+      ["mask-out-label", "fieldType"],
     ]);
     tips([["mask-method-label", "tipMaskMethod"]]);
     fillSelect(
       methodEl,
       MASK_METHODS.map((m) => [m, say(METHOD_TEXT[m])]),
     );
-    pickEl.addEventListener("change", () => {
-      const c = current();
-      if (!c) return;
-      chosen.set(c.clip, pickEl.value);
-      view = null;
-      openMask();
-      draw();
-      drawFrame();
-    });
     methodEl.addEventListener("change", () => {
       const c = current();
       const method = MASK_METHODS.find((m) => m === methodEl.value);
@@ -306,7 +283,15 @@ export const maskTool: PanelTool = {
   },
 
   focus(f) {
-    if (f.mask) chosen.set(f.clip, f.mask);
+    if (!f.mask) return;
+    // Un autre masque : la vue de l'ancien ne vaut plus.
+    if (chosen.get(f.clip) !== f.mask) view = null;
+    chosen.set(f.clip, f.mask);
+  },
+
+  layer() {
+    const mask = current()?.mask;
+    return mask ? layerId("mask", mask.id) : null;
   },
 
   chosen: openMask,
