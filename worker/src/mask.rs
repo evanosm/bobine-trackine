@@ -13,6 +13,7 @@
 //! autres outils : une image douteuse attend la suivante ; perdue, ou trop d'images douteuses de
 //! suite, le suivi s'arrête à la dernière image sûre plutôt que d'inventer la suite.
 
+use crate::align::Motion;
 use crate::features::good_features;
 use crate::frames::{Failure, FrameSet};
 use crate::geometry::{
@@ -21,6 +22,7 @@ use crate::geometry::{
 };
 use crate::image::{GrayFrame, Point, Rect};
 use crate::lk::{Level, LkParams, PointStatus, Pyramid, track_points};
+use crate::surface::follow_zone;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::path::Path;
@@ -663,6 +665,55 @@ pub fn track_mask(
         MaskError::Outside => Failure::new("bad_region", "the mask is outside the image"),
         MaskError::TooUniform => Failure::new("too_uniform", "the masked area is too uniform"),
     })?;
+    // Méthodes qu'a l'alignement direct (`surface::follow_zone`, moteur à la Mocha) : toute la
+    // zone du masque recalée sur chaque image, sans points à perdre. « Position et rotation »
+    // (sans échelle) garde le suivi par points ci-dessous.
+    let direct = match method {
+        MaskMethod::Position => Some(Motion::Translation),
+        MaskMethod::PositionScaleRotation => Some(Motion::Similarity),
+        MaskMethod::Affine => Some(Motion::Affine),
+        MaskMethod::Perspective => Some(Motion::Perspective),
+        MaskMethod::PositionRotation => None,
+    };
+    if let Some(motion) = direct {
+        let search = 0.06 * set.width.max(set.height) as f64;
+        let start = set.timestamps.get(first_index).copied().unwrap_or(0.0);
+        let followed = follow_zone(
+            &mut set,
+            &order[..wanted],
+            first,
+            &outline,
+            &[],
+            motion,
+            search,
+            progress,
+        )?;
+        if let Some((steps, lost)) = followed {
+            let frames: Vec<Value> = steps
+                .iter()
+                .map(|s| {
+                    json!({
+                        "t": s.t,
+                        "m": s.model.m,
+                        "confidence": s.confidence,
+                        "state": if s.reliable { "reliable" } else { "doubtful" },
+                    })
+                })
+                .collect();
+            return Ok(json!({
+                "width": set.width,
+                "height": set.height,
+                "start": start,
+                "points": tracker.points().len(),
+                "lost": lost,
+                "frames": frames,
+            }));
+        }
+        return Err(Failure::new(
+            "too_uniform",
+            "the masked area is too uniform",
+        ));
+    }
     let frame_json = |t: f64, step: &MaskStep| {
         json!({
             "t": t,
@@ -1032,8 +1083,8 @@ mod tests {
     }
 
     #[test]
-    fn the_protocol_stops_where_the_mask_is_lost_and_says_so() {
-        let dir = work_dir("lost");
+    fn a_mask_hidden_for_one_frame_is_carried_through_and_found_again() {
+        let dir = work_dir("hidden");
         let mut frames: Vec<GrayFrame> = (0..3).map(|i| scene(&sliding(i))).collect();
         frames.push(GrayFrame::from_fn(W, H, |_, _| 0.5));
         frames.push(scene(&sliding(4)));
@@ -1044,8 +1095,29 @@ mod tests {
                     "outline": outline_json(&object_quad()), "method": "similarity" }),
         );
         let result = &reply["result"];
+        assert_eq!(result["lost"], json!(false));
+        let found = result["frames"].as_array().expect("images");
+        assert_eq!(found.len(), 4);
+        // L'image vide est portée par le mouvement, marquée douteuse.
+        assert_eq!(found[2]["state"], json!("doubtful"));
+        assert_eq!(found[3]["state"], json!("reliable"));
+    }
+
+    #[test]
+    fn the_protocol_stops_where_the_mask_is_lost_and_says_so() {
+        let dir = work_dir("lost");
+        let mut frames: Vec<GrayFrame> = (0..3).map(|i| scene(&sliding(i))).collect();
+        frames.push(GrayFrame::from_fn(W, H, |_, _| 0.5));
+        frames.push(GrayFrame::from_fn(W, H, |_, _| 0.5));
+        write_set(&dir, &frames);
+        let reply = request(
+            &dir,
+            json!({ "frames": "frames-1.json", "direction": "forward",
+                    "outline": outline_json(&object_quad()), "method": "similarity" }),
+        );
+        let result = &reply["result"];
         assert_eq!(result["lost"], json!(true));
-        // Les deux images avant la perte, rien après (pas même l'objet revenu).
+        // Les deux images avant la perte, rien d'inventé après.
         assert_eq!(result["frames"].as_array().map(Vec::len), Some(2));
     }
 

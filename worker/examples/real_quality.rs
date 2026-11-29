@@ -602,6 +602,12 @@ fn run_surface(
     out[if backward { count - 1 } else { 0 }] = Some(corners);
     for f in r["frames"].as_array().into_iter().flatten() {
         let index = (f["t"].as_f64().unwrap_or(0.0) * lot.fps).round() as usize;
+        if std::env::var("DIAG").is_ok() {
+            eprintln!(
+                "surf {index} {} {} {}",
+                f["state"], f["confidence"], f["corners"]
+            );
+        }
         let c = &f["corners"];
         let q: [Point; 4] = std::array::from_fn(|i| {
             Point::new(

@@ -203,26 +203,97 @@ pub fn track_surface(
             "the surface is outside the image or too small",
         ));
     }
-    let pyramid = Pyramid::new(&first, LEVELS);
-    let reference = Reference::new(&pyramid, &corners, &exclude, motion)
-        .ok_or_else(|| Failure::new("too_uniform", "the surface is too uniform to be tracked"))?;
     let search = p
         .search
         .unwrap_or(0.06 * first.width.max(first.height) as f64)
         .clamp(0.0, first.width.max(first.height) as f64);
+    let start = set.timestamps[order[0]];
+    let (steps, lost) = follow_zone(
+        &mut set,
+        &order[..wanted],
+        first,
+        &corners,
+        &exclude,
+        motion,
+        search,
+        progress,
+    )?
+    .ok_or_else(|| Failure::new("too_uniform", "the surface is too uniform to be tracked"))?;
+    let frames: Vec<Value> = steps
+        .iter()
+        .map(|s| {
+            json!({
+                "t": s.t,
+                "corners": corners_json(&corners.map(|c| s.model.apply(c))),
+                "confidence": r3(s.confidence),
+                "state": if s.reliable { "reliable" } else { "doubtful" },
+            })
+        })
+        .collect();
+    Ok(json!({
+        "width": set.width,
+        "height": set.height,
+        "start": start,
+        "frames": frames,
+        "lost": lost,
+    }))
+}
+
+/// Une image suivie d'une zone : instant, modèle départ → image, confiance (0 à 1) et sûreté.
+pub(crate) struct ZoneStep {
+    pub t: f64,
+    pub model: Homography,
+    pub confidence: f64,
+    pub reliable: bool,
+}
+
+/// Suit la zone `shape` (polygone, pixels de `first`) sur les images `order` du lot (la
+/// première est `first`), par alignement direct robuste : voir l'en-tête du module. Rend les
+/// images suivies (sans la première) et vrai si le suivi s'est arrêté avant la fin ; `None` si
+/// la zone est trop unie.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn follow_zone(
+    set: &mut FrameSet,
+    order: &[usize],
+    first: GrayFrame,
+    shape: &[Point],
+    exclude: &[Vec<Point>],
+    motion: Motion,
+    search: f64,
+    progress: &mut dyn FnMut(f64),
+) -> Result<Option<(Vec<ZoneStep>, bool)>, Failure> {
+    let pyramid = Pyramid::new(&first, LEVELS);
+    let Some(reference) = Reference::new(&pyramid, shape, exclude, motion) else {
+        return Ok(None);
+    };
+    // Coins du rectangle englobant : jugent la vraisemblance d'un modèle et servent à recaler
+    // les images cachées.
+    let x0 = shape.iter().map(|p| p.x).fold(f64::INFINITY, f64::min);
+    let x1 = shape.iter().map(|p| p.x).fold(f64::NEG_INFINITY, f64::max);
+    let y0 = shape.iter().map(|p| p.y).fold(f64::INFINITY, f64::min);
+    let y1 = shape.iter().map(|p| p.y).fold(f64::NEG_INFINITY, f64::max);
+    let corners = [
+        Point::new(x0, y0),
+        Point::new(x1, y0),
+        Point::new(x1, y1),
+        Point::new(x0, y1),
+    ];
+    let start_area = quad_area(&corners);
+    let backward = order.len() > 1 && order[1] < order[0];
     let rate = frame_rate(&set.timestamps);
     let max_hidden = ((MAX_HIDDEN_SECONDS * rate).ceil() as usize).max(1);
+    let wanted = order.len();
 
-    // Surface retenue aux deux images précédentes (départ → image) et image précédente.
+    // Zone retenue aux deux images précédentes (départ → image) et image précédente.
     let mut last = Homography::IDENTITY;
     let mut before_last = Homography::IDENTITY;
     let mut previous: (GrayFrame, Homography) = (first, Homography::IDENTITY);
-    let mut frames = Vec::new();
-    // Images portées par la prédiction en attendant que la surface se reconnaisse.
-    let mut hidden: Vec<Value> = Vec::new();
+    let mut steps: Vec<ZoneStep> = Vec::new();
+    // Images portées par la prédiction en attendant que la zone se reconnaisse.
+    let mut hidden: Vec<ZoneStep> = Vec::new();
     let mut lost = false;
     progress(1.0 / wanted as f64);
-    for (n, &index) in order.iter().enumerate().take(wanted).skip(1) {
+    for (n, &index) in order.iter().enumerate().skip(1) {
         // En arrière, chaque image se lit à sa place ; en avant, à la suite.
         let frame: Option<GrayFrame> = if backward {
             set.frame_at(index)?
@@ -256,11 +327,11 @@ pub fn track_surface(
         // Le départ ne se reconnaît plus assez : mouvement d'image à image, puis de nouveau
         // contre le départ.
         if best.is_none_or(|b| verdict(&b) != Verdict::Reliable) {
-            let shape = corners.map(|c| previous.1.apply(c));
+            let moved_shape: Vec<Point> = shape.iter().map(|c| previous.1.apply(*c)).collect();
             let earlier = Pyramid::new(&previous.0, LEVELS);
             // `previous.1` : départ → image précédente ; le pas cherché va de l'image précédente
             // à la courante.
-            if let Some(recent) = Reference::new(&earlier, &shape, &[], motion)
+            if let Some(recent) = Reference::new(&earlier, &moved_shape, &[], motion)
                 && let Some(step) = previous.1.inverse().and_then(|back| back.then(&predicted))
                 && let Some(moved) = recent.align(&image, &step, recent.level_count(), search)
                 && let Some(model) = previous.1.then(&moved.model)
@@ -282,26 +353,32 @@ pub fn track_surface(
             }
         }
         let t = set.timestamps[index];
-        let judged = best.map(|b| (verdict(&b), b));
-        match judged {
+        match best.map(|b| (verdict(&b), b)) {
             Some((v, b)) if v != Verdict::Hidden => {
-                // Surface reconnue : les images cachées sont recalées entre la dernière place
-                // sûre et celle-ci, puis gardées.
+                // Zone reconnue : les images cachées sont recalées entre la dernière place sûre
+                // et celle-ci, puis gardées.
                 if !hidden.is_empty() {
+                    let from = corners.map(|c| last_kept(&steps).apply(c));
+                    let to = corners.map(|c| b.model.apply(c));
                     let count = hidden.len() + 1;
                     for (i, h) in hidden.iter_mut().enumerate() {
                         let k = (i + 1) as f64 / count as f64;
-                        let q = blend(&corners, &last_shown(&frames, &corners), &b.model, k);
-                        h["corners"] = corners_json(&q);
+                        let q: [Point; 4] = std::array::from_fn(|j| {
+                            Point::new(
+                                from[j].x + (to[j].x - from[j].x) * k,
+                                from[j].y + (to[j].y - from[j].y) * k,
+                            )
+                        });
+                        h.model = Homography::fit(&corners, &q).unwrap_or(h.model);
                     }
-                    frames.append(&mut hidden);
+                    steps.append(&mut hidden);
                 }
-                frames.push(json!({
-                    "t": t,
-                    "corners": corners_json(&corners.map(|c| b.model.apply(c))),
-                    "confidence": r3(b.correlation.clamp(0.0, 1.0)),
-                    "state": if v == Verdict::Reliable { "reliable" } else { "doubtful" },
-                }));
+                steps.push(ZoneStep {
+                    t,
+                    model: b.model,
+                    confidence: b.correlation.clamp(0.0, 1.0),
+                    reliable: v == Verdict::Reliable,
+                });
                 before_last = last;
                 last = b.model;
                 previous = (frame, b.model);
@@ -311,12 +388,12 @@ pub fn track_surface(
                     lost = true;
                     break;
                 }
-                hidden.push(json!({
-                    "t": t,
-                    "corners": corners_json(&corners.map(|c| predicted.apply(c))),
-                    "confidence": 0.0,
-                    "state": "doubtful",
-                }));
+                hidden.push(ZoneStep {
+                    t,
+                    model: predicted,
+                    confidence: 0.0,
+                    reliable: false,
+                });
                 before_last = last;
                 last = predicted;
             }
@@ -328,38 +405,13 @@ pub fn track_surface(
         lost = true;
     }
     progress(1.0);
-    Ok(json!({
-        "width": set.width,
-        "height": set.height,
-        "start": set.timestamps[order[0]],
-        "frames": frames,
-        "lost": lost,
-    }))
+    Ok(Some((steps, lost)))
 }
 
-/// Coins de la dernière image gardée (ceux du départ s'il n'y en a pas).
-fn last_shown(frames: &[Value], corners: &[Point; 4]) -> [Point; 4] {
-    frames.last().map_or(*corners, |f| {
-        std::array::from_fn(|i| {
-            Point::new(
-                f["corners"][i][0].as_f64().unwrap_or(corners[i].x),
-                f["corners"][i][1].as_f64().unwrap_or(corners[i].y),
-            )
-        })
-    })
+/// Modèle de la dernière image gardée (l'identité s'il n'y en a pas).
+fn last_kept(steps: &[ZoneStep]) -> Homography {
+    steps.last().map_or(Homography::IDENTITY, |s| s.model)
 }
-
-/// Coins à la part `k` (0 à 1) du chemin entre `from` (coins) et la surface `to`.
-fn blend(corners: &[Point; 4], from: &[Point; 4], to: &Homography, k: f64) -> [Point; 4] {
-    std::array::from_fn(|i| {
-        let b = to.apply(corners[i]);
-        Point::new(
-            from[i].x + (b.x - from[i].x) * k,
-            from[i].y + (b.y - from[i].y) * k,
-        )
-    })
-}
-
 /// Images par seconde du lot (médiane des écarts entre instants), 30 par défaut.
 fn frame_rate(timestamps: &[f64]) -> f64 {
     let mut steps: Vec<f64> = timestamps
