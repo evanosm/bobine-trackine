@@ -8,9 +8,9 @@
   },
   "author": "Genez",
   "icon": "assets/icon.svg",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "api": "1",
-  "engines": { "bobine": ">=0.6.4" },
+  "engines": { "bobine": ">=0.6.5" },
   "permissions": ["project:read", "project:write", "media:frames", "native:worker"],
   "contributes": {
     "commands": [
@@ -95,6 +95,11 @@
         "id": "trackine",
         "title": { "fr": "Trackine", "en": "Trackine" },
         "where": "library"
+      },
+      {
+        "id": "workspace",
+        "title": { "fr": "Espace de suivi", "en": "Tracking space" },
+        "where": "stage"
       }
     ]
   },
