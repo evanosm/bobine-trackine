@@ -1,0 +1,50 @@
+{
+  "shots": [
+    {
+      "name": "tos-panel",
+      "license": "CC-BY 3.0, Blender Foundation (Tears of Steel, mango.blender.org), plan brut 02_3a",
+      "tests": "surface plane (appareil), perspective, main qui passe devant",
+      "surfaces": [],
+      "masks": []
+    },
+    {
+      "name": "tos-room",
+      "license": "CC-BY 3.0, Blender Foundation (Tears of Steel, mango.blender.org), plan brut 04_2a",
+      "tests": "panoramique dans un décor, acteurs qui entrent, fond vert à marqueurs",
+      "camera": true,
+      "surfaces": [],
+      "masks": []
+    },
+    {
+      "name": "tos-street",
+      "license": "CC-BY 3.0, Blender Foundation (Tears of Steel, mango.blender.org), plan brut 05_1a",
+      "tests": "travelling dans une rue, parallaxe, poteau au premier plan",
+      "camera": true,
+      "surfaces": [],
+      "masks": []
+    },
+    {
+      "name": "tos-face",
+      "license": "CC-BY 3.0, Blender Foundation (Tears of Steel, mango.blender.org), plan brut 08_3a",
+      "tests": "visage, fond vert à marqueurs, panneau à marqueurs",
+      "surfaces": [],
+      "masks": []
+    },
+    {
+      "name": "tos-rail",
+      "license": "CC-BY 3.0, Blender Foundation (Tears of Steel, film 1080p, 258,5 s à 264,5 s)",
+      "tests": "grue qui monte derrière une rambarde (premier plan qui passe devant), compression du film",
+      "camera": true
+    },
+    {
+      "name": "tos-closeup",
+      "license": "CC-BY 3.0, Blender Foundation (Tears of Steel, film 1080p, 315,5 s à 319,9 s)",
+      "tests": "gros plan de visage, faible profondeur de champ"
+    },
+    {
+      "name": "tos-dark",
+      "license": "CC-BY 3.0, Blender Foundation (Tears of Steel, film 1080p, 158,7 s à 164,7 s)",
+      "tests": "plan sombre à la main, flou de bougé, grain"
+    }
+  ]
+}
