@@ -1,5 +1,7 @@
 // Réglages du stabilisateur complet (fonctions pures, testées) : méthode, cadrage, options
 // avancées, et leur traduction pour le programme natif (`stab_solve`, `stab_render`).
+import { MAX_ANALYSIS_FPS } from "./stabilize";
+import { frameSize, TRACK_BUDGET } from "./trackPlan";
 
 /** Ce que la stabilisation corrige. */
 export type StabMethod = "position" | "similarity" | "perspective" | "mesh";
@@ -33,12 +35,16 @@ export const MAX_EXTRA_ZOOM = 50;
 export const MAX_SYNTH_RANGE = 15;
 export const MAX_FEATHER = 100;
 
-/** Défauts : similitude (images clés modifiables), recadrage automatique, rien d'avancé. */
+/**
+ * Défauts : similitude (images clés modifiables), recadrage automatique, analyse détaillée (960 px :
+ * sur un plan réel où des acteurs dominent, à-coups 2,35 → 0,86 px, `docs/qualite.md`) quand le
+ * clip tient dans un lot (`detailedFits`).
+ */
 export const STAB_DEFAULTS: Omit<StabOptions, "framing" | "maxCrop"> = {
   method: "similarity",
   keepScale: false,
   extraZoom: 0,
-  detailed: false,
+  detailed: true,
   rollingShutter: false,
   synthRange: 6,
   feather: 24,
@@ -119,4 +125,22 @@ export function analysisSide(o: Pick<StabOptions, "detailed">): number {
  */
 export function maxAnalysisFrames(o: Pick<StabOptions, "detailed">): number {
   return o.detailed ? 900 : 3000;
+}
+
+/**
+ * L'analyse détaillée tient : tout le clip, à la cadence de la séquence (30 im./s au plus), dans
+ * un lot de 960 px sous le budget et 900 images au plus. Sinon on analyse à 480 px, chaque image
+ * gardée, plutôt qu'à 960 px une image sur deux.
+ */
+export function detailedFits(
+  source: { width: number; height: number },
+  seconds: number,
+  sequenceFps: number,
+): boolean {
+  const rate = Math.min(MAX_ANALYSIS_FPS, Math.ceil(sequenceFps > 0 ? sequenceFps : 30));
+  const count = Math.ceil(Math.max(seconds, 0) * rate) + 1;
+  const f = frameSize(source, analysisSide({ detailed: true }));
+  return (
+    count <= maxAnalysisFrames({ detailed: true }) && count * f.width * f.height <= TRACK_BUDGET
+  );
 }

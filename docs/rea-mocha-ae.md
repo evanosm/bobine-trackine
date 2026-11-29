@@ -47,20 +47,20 @@ Notions :
 
 Les noms ci-dessous sont ceux de l'interface de Mocha Pro ; la version exacte de l'interface est à revérifier.
 
-| Réglage | Rôle documenté | Remarque pour Trackine |
-|---|---|---|
-| Input Clip / Channel | Image analysée ; canal Auto Channel, Luminance, Red, Green, Blue, Depth | Auto Channel choisit le canal le plus contrasté. Trackine est en niveaux de gris fixes. |
-| Pre-Filter / Preprocessing (Min % Pixels Used, Smoothing Level, Use Pre-Filter) | Prétraitement (contraste, flou) avant l'estimation | Le « Smoothing Level » règle la finesse de la pyramide spatiale ; il sert à la fois à l'anti-bruit et à élargir le bassin de convergence. |
-| Motion : Translation, Scale, Rotation, Shear, Perspective | Cases à cocher : degrés de liberté autorisés | Modèles emboîtés (translation, similitude, affine, homographie). Désactiver des paramètres contraint le modèle. |
-| Search Area : Horizontal / Vertical, Angle, Zoom % | Fenêtre de recherche de l'initialisation par image | Correspond à la plage de mouvement inter-images supposée. |
-| Large Motion | Option pour les mouvements rapides | Probablement une pyramide plus profonde ou un balayage grossier avant l'affinage. Non publié. |
-| Min % Pixels Used | Fraction minimale de pixels de la forme que l'algorithme doit utiliser | Sélection robuste : seuls les pixels les mieux explicatifs entrent dans l'estimation. Voir 1.4. |
-| Smoothing Level | Lissage de l'image avant suivi | Voir ci-dessus. |
-| Track Individual Fields | Suit chaque trame entrelacée séparément | Hors périmètre pour Trackine (contenu progressif). |
-| Angle / Zoom ranges | Plages de recherche en rotation et en échelle | Équivalent d'une initialisation multi-hypothèses. |
-| Exclusion (Layers Above, Exclude from track) | Zones à ne pas suivre (objet qui passe devant) | Un second calque peut servir de masque d'exclusion pour le premier : ses pixels sont retirés de l'estimation. |
-| Adjust Track | Mode de correction manuelle : l'utilisateur déplace les coins de la surface, Mocha réajuste | Voir 1.5. |
-| Auto Track / Keyframing | Suivi image par image avec points clés de la forme | Voir 1.6. |
+| Réglage                                                                         | Rôle documenté                                                                              | Remarque pour Trackine                                                                                                                    |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Input Clip / Channel                                                            | Image analysée ; canal Auto Channel, Luminance, Red, Green, Blue, Depth                     | Auto Channel choisit le canal le plus contrasté. Trackine est en niveaux de gris fixes.                                                   |
+| Pre-Filter / Preprocessing (Min % Pixels Used, Smoothing Level, Use Pre-Filter) | Prétraitement (contraste, flou) avant l'estimation                                          | Le « Smoothing Level » règle la finesse de la pyramide spatiale ; il sert à la fois à l'anti-bruit et à élargir le bassin de convergence. |
+| Motion : Translation, Scale, Rotation, Shear, Perspective                       | Cases à cocher : degrés de liberté autorisés                                                | Modèles emboîtés (translation, similitude, affine, homographie). Désactiver des paramètres contraint le modèle.                           |
+| Search Area : Horizontal / Vertical, Angle, Zoom %                              | Fenêtre de recherche de l'initialisation par image                                          | Correspond à la plage de mouvement inter-images supposée.                                                                                 |
+| Large Motion                                                                    | Option pour les mouvements rapides                                                          | Probablement une pyramide plus profonde ou un balayage grossier avant l'affinage. Non publié.                                             |
+| Min % Pixels Used                                                               | Fraction minimale de pixels de la forme que l'algorithme doit utiliser                      | Sélection robuste : seuls les pixels les mieux explicatifs entrent dans l'estimation. Voir 1.4.                                           |
+| Smoothing Level                                                                 | Lissage de l'image avant suivi                                                              | Voir ci-dessus.                                                                                                                           |
+| Track Individual Fields                                                         | Suit chaque trame entrelacée séparément                                                     | Hors périmètre pour Trackine (contenu progressif).                                                                                        |
+| Angle / Zoom ranges                                                             | Plages de recherche en rotation et en échelle                                               | Équivalent d'une initialisation multi-hypothèses.                                                                                         |
+| Exclusion (Layers Above, Exclude from track)                                    | Zones à ne pas suivre (objet qui passe devant)                                              | Un second calque peut servir de masque d'exclusion pour le premier : ses pixels sont retirés de l'estimation.                             |
+| Adjust Track                                                                    | Mode de correction manuelle : l'utilisateur déplace les coins de la surface, Mocha réajuste | Voir 1.5.                                                                                                                                 |
+| Auto Track / Keyframing                                                         | Suivi image par image avec points clés de la forme                                          | Voir 1.6.                                                                                                                                 |
 
 ### 1.3 Comportement à l'occultation et à la dérive
 
@@ -194,16 +194,16 @@ Les données produites alimentent un calque ou un effet (position, échelle, rot
 
 ### 2.2 Réglages (Tracker Options)
 
-| Réglage | Rôle |
-|---|---|
-| Track Type : Stabilize, Transform (Position, Rotation, Scale), Parallel Corner Pin, Perspective Corner Pin, Raw | Ce que l'on calcule à partir des 1 à 4 points. |
-| Channel : RGB, Luminance, Saturation | Canal comparé. |
-| Process Before Match : Blur (valeur en pixels), Enhance | Prétraitement avant correspondance : flou (anti-bruit, anti-grain) ou amélioration du contraste de bord. |
-| Subpixel Positioning | Résultat à une fraction de pixel au lieu d'un pixel entier. |
-| Track Fields | Entrelacé : suit chaque trame. |
-| Adapt Feature on Every Frame | Met à jour le motif à chaque image. |
-| If Confidence Is Below : Continue Tracking, Stop Tracking, Predict Motion, Adapt Feature | Que faire quand la confiance chute. |
-| Confidence | Valeur affichée par image (0 à 100 %) dans le panneau. |
+| Réglage                                                                                                         | Rôle                                                                                                     |
+| --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Track Type : Stabilize, Transform (Position, Rotation, Scale), Parallel Corner Pin, Perspective Corner Pin, Raw | Ce que l'on calcule à partir des 1 à 4 points.                                                           |
+| Channel : RGB, Luminance, Saturation                                                                            | Canal comparé.                                                                                           |
+| Process Before Match : Blur (valeur en pixels), Enhance                                                         | Prétraitement avant correspondance : flou (anti-bruit, anti-grain) ou amélioration du contraste de bord. |
+| Subpixel Positioning                                                                                            | Résultat à une fraction de pixel au lieu d'un pixel entier.                                              |
+| Track Fields                                                                                                    | Entrelacé : suit chaque trame.                                                                           |
+| Adapt Feature on Every Frame                                                                                    | Met à jour le motif à chaque image.                                                                      |
+| If Confidence Is Below : Continue Tracking, Stop Tracking, Predict Motion, Adapt Feature                        | Que faire quand la confiance chute.                                                                      |
+| Confidence                                                                                                      | Valeur affichée par image (0 à 100 %) dans le panneau.                                                   |
 
 Le point de suivi d'une version plus récente (After Effects CC) utilise le même mécanisme, avec la piste « Track
 Motion » dans le panneau Tracker, mais l'aide indique que les valeurs de confiance sont stockées par image dans les
@@ -267,16 +267,16 @@ pour compenser la différence entre le trajet réel et le trajet lissé.
 
 ### 3.2 Réglages
 
-| Réglage | Rôle |
-|---|---|
-| Result : Smooth Motion / No Motion | Conserver un mouvement lissé, ou viser une caméra fixe. |
-| Method : Position, Position Scale Rotation, Perspective, Subspace Warp | Complexité du modèle de mouvement compensé. |
-| Smoothness (% ou valeur) | Fréquence de coupure du lissage ; plus c'est haut, plus le cadrage varie lentement mais plus il faut rogner. |
-| Preserve Scale | Ne pas zoomer pour cacher les bords. |
-| Rolling Shutter Ripple : Automatic Reduction / Enhanced Reduction | Correction de l'obturateur roulant. |
-| Framing : Stabilize Only, Stabilize/Crop, Stabilize/Crop/Auto-scale, Stabilize/Synthesize Edges | Gestion des bords laissés vides après déformation. |
-| Auto-scale (maximum scale, action safe margin, additional scale) | Recadrage et zoom limités. |
-| Advanced : Detailed Analysis, Synthesize Edge Feathering, Synthesis Input Range, Hide Warning Banner, Bounding Box, Crop Less/Smooth More | Réglages fins. |
+| Réglage                                                                                                                                   | Rôle                                                                                                         |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Result : Smooth Motion / No Motion                                                                                                        | Conserver un mouvement lissé, ou viser une caméra fixe.                                                      |
+| Method : Position, Position Scale Rotation, Perspective, Subspace Warp                                                                    | Complexité du modèle de mouvement compensé.                                                                  |
+| Smoothness (% ou valeur)                                                                                                                  | Fréquence de coupure du lissage ; plus c'est haut, plus le cadrage varie lentement mais plus il faut rogner. |
+| Preserve Scale                                                                                                                            | Ne pas zoomer pour cacher les bords.                                                                         |
+| Rolling Shutter Ripple : Automatic Reduction / Enhanced Reduction                                                                         | Correction de l'obturateur roulant.                                                                          |
+| Framing : Stabilize Only, Stabilize/Crop, Stabilize/Crop/Auto-scale, Stabilize/Synthesize Edges                                           | Gestion des bords laissés vides après déformation.                                                           |
+| Auto-scale (maximum scale, action safe margin, additional scale)                                                                          | Recadrage et zoom limités.                                                                                   |
+| Advanced : Detailed Analysis, Synthesize Edge Feathering, Synthesis Input Range, Hide Warning Banner, Bounding Box, Crop Less/Smooth More | Réglages fins.                                                                                               |
 
 Les bannières « Analyzing in background » et « Stabilizing » reflètent un pipeline en deux passes : analyse (suivi de
 points sur tout le plan) puis stabilisation (lissage et déformation).
@@ -382,15 +382,15 @@ caméra 3D, avec un nuage de points 3D de la scène et des cibles pour poser des
 
 ### 4.2 Réglages
 
-| Réglage | Rôle |
-|---|---|
-| Shot Type : Fixed Angle of View, Variable Zoom, Specify Angle of View | Focale constante (inconnue), variable dans le plan, ou imposée. |
+| Réglage                                                                     | Rôle                                                                                        |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Shot Type : Fixed Angle of View, Variable Zoom, Specify Angle of View       | Focale constante (inconnue), variable dans le plan, ou imposée.                             |
 | Method (solve method) : Auto Detect, Typical, Mostly Flat Scene, Tripod Pan | Hypothèse de scène : générale, quasi plane (mur, sol), caméra en rotation pure sur trépied. |
-| Detailed Analysis | Davantage de points (analyse plus longue). |
-| Render Track Points | Affiche les points suivis (balises colorées). |
-| Average Error | Erreur de reprojection moyenne (en pixels) du résultat, affichée dans l'effet. |
-| Create Text / Solid / Null, Set Ground Plane and Origin | Pose de calques sur les points, définition du plan de sol et de l'origine. |
-| Track point filtering (sélection, calcul de plan par trois points ou plus) | Sélection manuelle de points pour créer une cible. |
+| Detailed Analysis                                                           | Davantage de points (analyse plus longue).                                                  |
+| Render Track Points                                                         | Affiche les points suivis (balises colorées).                                               |
+| Average Error                                                               | Erreur de reprojection moyenne (en pixels) du résultat, affichée dans l'effet.              |
+| Create Text / Solid / Null, Set Ground Plane and Origin                     | Pose de calques sur les points, définition du plan de sol et de l'origine.                  |
+| Track point filtering (sélection, calcul de plan par trois points ou plus)  | Sélection manuelle de points pour créer une cible.                                          |
 
 Remarques de l'aide : le suiveur travaille après réduction ; la qualité tient au parallaxe (un déplacement latéral
 de caméra, pas une simple rotation) ; en rotation pure, il faut choisir Tripod Pan.
@@ -472,18 +472,18 @@ Les dates sont des estimations. Statut : « oui » signifie en vigueur ou présu
 n'est pas faite ; ne pas implémenter. Les lignes marquées « à confirmer » ont un numéro ou un titre incertain :
 la ligne décrit une famille à rechercher.
 
-| Numéro | Titre | Titulaire | Dépôt | Expiration estimée | En vigueur ? | Ce qu'il ne faut pas implémenter |
-|---|---|---|---|---|---|---|
-| US 8,872,928 B2 (vérifié) | Methods and apparatus for subspace video stabilization | Adobe Inc., WARF | 2010-11-24 (priorité 2010-09-14) | 2033-03-20 (ajustée) | oui | Matrice de trajectoires de points, projection sur sous-espace de faible rang, lissage des coefficients, déformation par grille préservant le contenu. |
-| Famille à rechercher (numéro non confirmé) | Content-preserving warps for 3D video stabilization (famille de Liu, Gleicher, Jin, Agarwala) | Adobe Systems Inc | vers 2008 à 2009 | vers 2029 à 2030 | oui (présumé) | Reconstruction 3D éparse puis déformation à grille contrainte vers une caméra virtuelle lissée. |
-| Famille à rechercher (numéro non confirmé) | Rolling shutter / stabilisation (autour du Warp Stabilizer) | Adobe Systems Inc | 2011 à 2013 | 2031 à 2033 | oui (présumé) | Correction d'obturateur roulant couplée à la déformation du stabilisateur telle que revendiquée. |
-| Famille à rechercher (numéros non confirmés) | Calibration-free rolling shutter removal / L1 optimal camera paths | Google Inc | 2011 à 2012 | 2031 à 2032 | oui (présumé) | Mélange d'homographies par bandes calibrées par lissage ; chemins de caméra L1 par morceaux, tels que revendiqués. |
-| US 9,697,587 B2 (vérifié), US 9,953,400 B2, EP 3 025 491 B1 | Adaptive path smoothing for video stabilization | Microsoft Technology Licensing | 2013-07-23 | 2033-07-10 (ajustée) | oui | Lissage du chemin de caméra dont la force dépend des changements entre images ET des erreurs d'estimation des homographies. Trackine lisse à force fixe (gaussienne) : à garder ainsi ; ne pas faire dépendre le lissage de l'erreur d'estimation sans avis. Sa « déformation locale » ressemble aux chemins groupés des mêmes auteurs : faire vérifier. |
-| US 10,078,905 B2 (vérifié) | Processing of digital motion images | Imagineer Systems Ltd | 2015-04-02 | vers 2035 | oui | Homographie de suivi planaire entre les vues gauche et droite d'une image stéréo et son usage ; sans objet pour Trackine. |
-| Famille à rechercher (numéros non confirmés) | Image processing (suivi planaire, GB / US) | Imagineer Systems Ltd (puis Boris FX) | non connue (années 2000 probables) | non connue | inconnu, présumé oui tant que non vérifié | Toute sélection de pixels, mise à jour de gabarit ou mécanisme particulier revendiqué ; non vérifié. |
-| Famille à rechercher (numéros non confirmés) | Structure from motion / camera tracking (Hailin Jin, Jue Wang, etc.) | Adobe Systems Inc | 2005 à 2018 | 2025 à 2038 selon la date | inconnu (variable selon la date) | Revendications étroites (initialisation, gestion de zoom, segmentation). À lire au cas par cas. |
-| US 6,711,293 | Method and apparatus for identifying scale invariant features in an image | University of British Columbia (D. Lowe) | 1999-03-08 | 2020-03-08 environ | non (expiré) | Rien : SIFT est libre depuis 2020 (le brevet américain a expiré). Vérifier d'éventuelles familles hors États-Unis. |
-| Non identifié | Five-point relative pose (Nistér) | Sarnoff Corporation (à vérifier) | 2003 environ (à vérifier) | 2023 environ | probablement non, à vérifier | Si un brevet existe encore, utiliser l'algorithme à huit points de Hartley à la place. |
+| Numéro                                                      | Titre                                                                                         | Titulaire                                | Dépôt                              | Expiration estimée        | En vigueur ?                              | Ce qu'il ne faut pas implémenter                                                                                                                                                                                                                                                                                                                         |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------- | ---------------------------------- | ------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| US 8,872,928 B2 (vérifié)                                   | Methods and apparatus for subspace video stabilization                                        | Adobe Inc., WARF                         | 2010-11-24 (priorité 2010-09-14)   | 2033-03-20 (ajustée)      | oui                                       | Matrice de trajectoires de points, projection sur sous-espace de faible rang, lissage des coefficients, déformation par grille préservant le contenu.                                                                                                                                                                                                    |
+| Famille à rechercher (numéro non confirmé)                  | Content-preserving warps for 3D video stabilization (famille de Liu, Gleicher, Jin, Agarwala) | Adobe Systems Inc                        | vers 2008 à 2009                   | vers 2029 à 2030          | oui (présumé)                             | Reconstruction 3D éparse puis déformation à grille contrainte vers une caméra virtuelle lissée.                                                                                                                                                                                                                                                          |
+| Famille à rechercher (numéro non confirmé)                  | Rolling shutter / stabilisation (autour du Warp Stabilizer)                                   | Adobe Systems Inc                        | 2011 à 2013                        | 2031 à 2033               | oui (présumé)                             | Correction d'obturateur roulant couplée à la déformation du stabilisateur telle que revendiquée.                                                                                                                                                                                                                                                         |
+| Famille à rechercher (numéros non confirmés)                | Calibration-free rolling shutter removal / L1 optimal camera paths                            | Google Inc                               | 2011 à 2012                        | 2031 à 2032               | oui (présumé)                             | Mélange d'homographies par bandes calibrées par lissage ; chemins de caméra L1 par morceaux, tels que revendiqués.                                                                                                                                                                                                                                       |
+| US 9,697,587 B2 (vérifié), US 9,953,400 B2, EP 3 025 491 B1 | Adaptive path smoothing for video stabilization                                               | Microsoft Technology Licensing           | 2013-07-23                         | 2033-07-10 (ajustée)      | oui                                       | Lissage du chemin de caméra dont la force dépend des changements entre images ET des erreurs d'estimation des homographies. Trackine lisse à force fixe (gaussienne) : à garder ainsi ; ne pas faire dépendre le lissage de l'erreur d'estimation sans avis. Sa « déformation locale » ressemble aux chemins groupés des mêmes auteurs : faire vérifier. |
+| US 10,078,905 B2 (vérifié)                                  | Processing of digital motion images                                                           | Imagineer Systems Ltd                    | 2015-04-02                         | vers 2035                 | oui                                       | Homographie de suivi planaire entre les vues gauche et droite d'une image stéréo et son usage ; sans objet pour Trackine.                                                                                                                                                                                                                                |
+| Famille à rechercher (numéros non confirmés)                | Image processing (suivi planaire, GB / US)                                                    | Imagineer Systems Ltd (puis Boris FX)    | non connue (années 2000 probables) | non connue                | inconnu, présumé oui tant que non vérifié | Toute sélection de pixels, mise à jour de gabarit ou mécanisme particulier revendiqué ; non vérifié.                                                                                                                                                                                                                                                     |
+| Famille à rechercher (numéros non confirmés)                | Structure from motion / camera tracking (Hailin Jin, Jue Wang, etc.)                          | Adobe Systems Inc                        | 2005 à 2018                        | 2025 à 2038 selon la date | inconnu (variable selon la date)          | Revendications étroites (initialisation, gestion de zoom, segmentation). À lire au cas par cas.                                                                                                                                                                                                                                                          |
+| US 6,711,293                                                | Method and apparatus for identifying scale invariant features in an image                     | University of British Columbia (D. Lowe) | 1999-03-08                         | 2020-03-08 environ        | non (expiré)                              | Rien : SIFT est libre depuis 2020 (le brevet américain a expiré). Vérifier d'éventuelles familles hors États-Unis.                                                                                                                                                                                                                                       |
+| Non identifié                                               | Five-point relative pose (Nistér)                                                             | Sarnoff Corporation (à vérifier)         | 2003 environ (à vérifier)          | 2023 environ              | probablement non, à vérifier              | Si un brevet existe encore, utiliser l'algorithme à huit points de Hartley à la place.                                                                                                                                                                                                                                                                   |
 
 Remarques sur les non-brevets : Lucas-Kanade (1981), KLT (Tomasi et Kanade, 1991), Shi-Tomasi (1994), FAST (Rosten et
 Drummond, 2006), RANSAC (Fischler et Bolles, 1981, brevet ancien expiré), DLT, Gauss-Newton, Levenberg-Marquardt, IRLS,

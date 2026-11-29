@@ -96,8 +96,8 @@ const TEXTS = {
   },
   fieldDetailed: { fr: "Analyse détaillée", en: "Detailed analysis" },
   tipDetailed: {
-    fr: "Plus de points, sur une image deux fois plus grande : plus lent",
-    en: "More points, on a frame twice as large: slower",
+    fr: "Plus de points, sur une image deux fois plus grande : plus lent. Un clip trop long pour tenir en mémoire est analysé en taille normale",
+    en: "More points, on a frame twice as large: slower. A clip too long to fit in memory is analysed at normal size",
   },
   stabHintIdle: {
     fr: "Analyse le plan pour voir les points suivis et en retirer.",

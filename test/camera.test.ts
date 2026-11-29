@@ -5,6 +5,7 @@ import {
   type CameraFrame,
   cameraFps,
   cameraKey,
+  cameraPlan,
   cameraView,
   compactSolve,
   DEFAULT_CAMERA,
@@ -64,6 +65,15 @@ describe("suivre la caméra : réglages", () => {
     expect(cameraFps(25, 10)).toBe(25);
     expect(cameraFps(60, 10)).toBe(30);
     expect(cameraFps(30, 200)).toBe(15);
+  });
+
+  it("analyse à 960 px quand le clip tient dans un lot, à 480 px sinon", () => {
+    const hd = { width: 1920, height: 1080 };
+    expect(cameraPlan(hd, 24, 10)).toEqual({ box: 960, fps: 24 });
+    expect(cameraPlan(hd, 30, 40)).toEqual({ box: 480, fps: 30 });
+    const long = cameraPlan(hd, 30, 600);
+    expect(long.box).toBe(480);
+    expect(long.fps).toBeLessThan(30);
   });
 });
 

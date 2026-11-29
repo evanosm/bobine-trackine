@@ -8,6 +8,7 @@
 // l'origine, x à droite, y vers le bas, z vers l'avant.
 import type { Vec2 } from "@bobine/plugin-sdk";
 import { fromLot } from "./surface";
+import { frameSize, TRACK_BUDGET } from "./trackPlan";
 
 export const CAMERA_FORMAT = 1;
 
@@ -75,14 +76,40 @@ export function solveParams(
 
 /** Le plus d'images qu'une résolution analyse (les caméras repartent dans un appel de 1 Mo). */
 export const CAMERA_MAX_FRAMES = 3000;
-/** Largeur des images d'analyse : 480 px suffisent (banc de la caméra, `docs/qualite.md`). */
-export const CAMERA_BOX = 480;
+/**
+ * Côté des images d'analyse : 960 px (sur les plans réels, l'erreur de reprojection est divisée
+ * par 2 à 3 par rapport à 480, `docs/qualite.md`), 480 quand le lot serait trop lourd.
+ */
+export const CAMERA_BOX = 960;
+export const CAMERA_BOX_LIGHT = 480;
 
 /** Cadence d'analyse : celle du média (30 au plus), moins quand le clip est long. */
-export function cameraFps(mediaFps: number, seconds: number): number {
+export function cameraFps(
+  mediaFps: number,
+  seconds: number,
+  maxFrames = CAMERA_MAX_FRAMES,
+): number {
   const rate = Math.min(30, Math.ceil(mediaFps > 0 ? mediaFps : 30));
-  const most = Math.floor(CAMERA_MAX_FRAMES / Math.max(seconds, 0.001));
+  const most = Math.floor(maxFrames / Math.max(seconds, 0.001));
   return Math.max(1, Math.min(rate, most));
+}
+
+/**
+ * Taille et cadence de l'analyse de la caméra : 960 px si tout le clip tient dans un lot de Bobine
+ * à la cadence du média ; sinon 480 px, et une cadence plus basse au-delà de ce que le lot porte.
+ */
+export function cameraPlan(
+  source: Size,
+  mediaFps: number,
+  seconds: number,
+): { box: number; fps: number } {
+  const full = cameraFps(mediaFps, seconds);
+  const fine = frameSize(source, CAMERA_BOX);
+  const count = Math.ceil(Math.max(seconds, 0) * full) + 1;
+  if (count * fine.width * fine.height <= TRACK_BUDGET) return { box: CAMERA_BOX, fps: full };
+  const light = frameSize(source, CAMERA_BOX_LIGHT);
+  const most = Math.min(CAMERA_MAX_FRAMES, Math.floor(TRACK_BUDGET / (light.width * light.height)));
+  return { box: CAMERA_BOX_LIGHT, fps: cameraFps(mediaFps, seconds, most) };
 }
 
 // ── Résolution gardée ────────────────────────────────────────────────────────────────────────

@@ -22,7 +22,7 @@ describe("réglages d'un calcul", () => {
       method: "similarity",
       keepScale: false,
       extraZoom: 0,
-      detailed: false,
+      detailed: true,
       rollingShutter: false,
       synthRange: 6,
       feather: 24,

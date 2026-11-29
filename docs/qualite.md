@@ -428,15 +428,15 @@ Plans téléchargés par `bash scripts/quality/fetch-real.sh` dans `quality/real
 Xiph débite ~1,5 Mo/s), décrits dans `scripts/quality/real-shots.json` (licence, ce que chaque plan éprouve, surfaces
 et masques posés). Tous viennent de Tears of Steel (Blender Foundation, CC-BY 3.0, mango.blender.org) :
 
-| Plan          | Source                                  | Ce qu'il éprouve                                                          |
-| ------------- | --------------------------------------- | ------------------------------------------------------------------------- |
-| `tos-panel`   | plan brut 02_3a, images 0 à 149         | surface plane (un appareil), perspective, main qui passe devant           |
-| `tos-room`    | plan brut 04_2a, images 0 à 149         | panoramique, fond vert sans texture, acteurs qui entrent                  |
-| `tos-street`  | plan brut 05_1a, images 0 à 149         | travelling dans une rue, parallaxe, poteau au premier plan                |
-| `tos-face`    | plan brut 08_3a, images 0 à 119         | visage, panneau vert presque uni à marqueurs                              |
-| `tos-rail`    | film 1080p, 258,5 s à 264,5 s           | grue derrière une rambarde (premier plan qui cache tout), compression     |
-| `tos-closeup` | film 1080p, 315,5 s à 319,9 s           | gros plan de visage, faible profondeur de champ                           |
-| `tos-dark`    | film 1080p, 158,7 s à 164,7 s           | plan sombre à la main, mouvement rapide, grain                            |
+| Plan          | Source                          | Ce qu'il éprouve                                                      |
+| ------------- | ------------------------------- | --------------------------------------------------------------------- |
+| `tos-panel`   | plan brut 02_3a, images 0 à 149 | surface plane (un appareil), perspective, main qui passe devant       |
+| `tos-room`    | plan brut 04_2a, images 0 à 149 | panoramique, fond vert sans texture, acteurs qui entrent              |
+| `tos-street`  | plan brut 05_1a, images 0 à 149 | travelling dans une rue, parallaxe, poteau au premier plan            |
+| `tos-face`    | plan brut 08_3a, images 0 à 119 | visage, panneau vert presque uni à marqueurs                          |
+| `tos-rail`    | film 1080p, 258,5 s à 264,5 s   | grue derrière une rambarde (premier plan qui cache tout), compression |
+| `tos-closeup` | film 1080p, 315,5 s à 319,9 s   | gros plan de visage, faible profondeur de champ                       |
+| `tos-dark`    | film 1080p, 158,7 s à 164,7 s   | plan sombre à la main, mouvement rapide, grain                        |
 
 Plans bruts : EXR linéaires 1920 × 1012 à 24 im./s, passés en sRGB 8 bits puis en H.264 quasi sans perte. Manquent
 encore : un plan de drone et une vidéo de téléphone (Wikimedia Commons en a sous CC-BY, mais leur serveur refusait

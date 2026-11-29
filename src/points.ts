@@ -34,7 +34,7 @@ export type TrackPoint = {
 export type Prefilter = "none" | "blur" | "sharpen";
 export type Below = "continue" | "stop" | "extrapolate" | "adapt";
 export const PREFILTERS: Prefilter[] = ["none", "blur", "sharpen"];
-export const BELOW: Below[] = ["stop", "continue", "extrapolate", "adapt"];
+export const BELOW: Below[] = ["adapt", "stop", "continue", "extrapolate"];
 
 export type TrackOptions = {
   prefilter: Prefilter;
@@ -50,7 +50,9 @@ export type TrackOptions = {
 
 /**
  * Réglages par défaut : un flou léger avant comparaison mesure mieux qu'aucun traitement sur les
- * plans du banc (`docs/qualite.md`), un arrêt sous 80 % plutôt qu'une position douteuse.
+ * plans du banc (`docs/qualite.md`) ; sous 80 %, le motif est adapté plutôt que le point arrêté
+ * (la confiance est robuste depuis la 2.2 : un arrêt coupait des points encore justes sur les plans
+ * réels, une vis au reflet chromé dès la 2e image).
  */
 export const DEFAULT_OPTIONS: TrackOptions = {
   prefilter: "blur",
@@ -58,7 +60,7 @@ export const DEFAULT_OPTIONS: TrackOptions = {
   subpixel: true,
   adapt: false,
   threshold: 80,
-  below: "stop",
+  below: "adapt",
 };
 
 /** Ce que Trackine garde d'un suivi (programme natif, `track_save`). */

@@ -6,12 +6,11 @@ import { BobineError, bobine, LIMITS, type Vec2 } from "@bobine/plugin-sdk";
 import {
   asCameraData,
   asCameraMessage,
-  CAMERA_BOX,
   type CameraData,
   type CameraMessage,
   type CameraOutput,
-  cameraFps,
   cameraKey,
+  cameraPlan,
   cameraView,
   compactSolve,
   emptyCamera,
@@ -178,7 +177,8 @@ async function cameraSolve(ctx: Context, clipId: string): Promise<void> {
   if ("reason" in found) return bobine.ui.notify("info", say(found.reason));
   const { session, video, media } = found;
   const range = clipRange(video);
-  const fps = cameraFps(fpsOf(media.info.fps) || 30, range.end - range.start);
+  const source = { width: media.info.width, height: media.info.height };
+  const { box, fps } = cameraPlan(source, fpsOf(media.info.fps) || 30, range.end - range.start);
   beginJob({
     clip: clipId,
     name: fileName(media.path) || clipId,
@@ -192,8 +192,8 @@ async function cameraSolve(ctx: Context, clipId: string): Promise<void> {
       media: media.id,
       from: range.start,
       to: range.end,
-      width: CAMERA_BOX,
-      height: CAMERA_BOX,
+      width: box,
+      height: box,
       format: "gray",
       fps,
     });

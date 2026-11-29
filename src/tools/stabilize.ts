@@ -10,7 +10,13 @@ import { asOptions, type Options } from "../options";
 import { trackKey } from "../points";
 import { analysisFps, type StabilizeResult, stabilizeTrajectory } from "../stabilize";
 import { asStabMessage, type StabState, type StabSummary } from "../stabMessages";
-import { analysisSide, maxAnalysisFrames, type StabSettings, stabSettings } from "../stabOptions";
+import {
+  analysisSide,
+  detailedFits,
+  maxAnalysisFrames,
+  type StabSettings,
+  stabSettings,
+} from "../stabOptions";
 import {
   estimatedSeconds,
   frameCount,
@@ -43,10 +49,20 @@ type Video = { video: Found; media: Media };
 /** Pistes retirées, par analyse (la clé change avec le clip, le média et l'analyse détaillée). */
 const removedByKey = new Map<string, number[]>();
 
+/** Analyse détaillée seulement si tout le clip tient dans un lot à 960 px (`detailedFits`). */
+function fitted(t: Video, options: Options, sequence: Sequence): Options {
+  if (!options.detailed) return options;
+  const source = { width: t.media.info.width, height: t.media.info.height };
+  const duration = seconds(t.video.clip.duration);
+  if (detailedFits(source, duration, fpsOf(sequence.fps))) return options;
+  return { ...options, detailed: false };
+}
+
 /** Cadence d'analyse : celle de la séquence, moins pour un long clip. */
 function fpsFor(t: Video, options: Options, sequence: Sequence): number {
   const duration = seconds(t.video.clip.duration);
-  return analysisFps(duration, fpsOf(sequence.fps), maxAnalysisFrames(options));
+  const o = fitted(t, options, sequence);
+  return analysisFps(duration, fpsOf(sequence.fps), maxAnalysisFrames(o));
 }
 
 /** Clé de l'analyse : clip, média, plage lue, taille et cadence d'analyse. */
@@ -60,7 +76,8 @@ function analysisKey(t: Video, options: Options, sequence: Sequence): string {
     duration: t.media.info.duration,
   });
   const fps = fpsFor(t, options, sequence);
-  return `${media}|stab|${analysisSide(options)}|${fps}|${clip.source_in}|${clip.duration}`;
+  const side = analysisSide(fitted(t, options, sequence));
+  return `${media}|stab|${side}|${fps}|${clip.source_in}|${clip.duration}`;
 }
 
 function settingsOf(key: string, options: Options): StabSettings {
@@ -78,7 +95,8 @@ const isMissing = (error: unknown) => error instanceof BobineError && error.code
 
 /** Analyse le clip (images en gris) et la garde sous `key`. */
 async function analyze(t: Video, options: Options, sequence: Sequence, key: string): Promise<void> {
-  const side = analysisSide(options);
+  const { detailed } = fitted(t, options, sequence);
+  const side = analysisSide({ detailed });
   const frames = await bobine.media.frames({
     clip: t.video.clip.id,
     width: side,
@@ -87,7 +105,7 @@ async function analyze(t: Video, options: Options, sequence: Sequence, key: stri
     fps: fpsFor(t, options, sequence),
   });
   computing();
-  await native("stab_analyze", { frames: frames.header, key, detailed: options.detailed });
+  await native("stab_analyze", { frames: frames.header, key, detailed });
   removedByKey.set(key, []);
 }
 

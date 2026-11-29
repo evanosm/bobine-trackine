@@ -186,4 +186,9 @@ describe("points de suivi", () => {
     expect(freePointId([sliding("p1", 1), sliding("p3", 1)])).toBe("p2");
     expect(workerOptions(DEFAULT_OPTIONS)).toMatchObject({ threshold: 0.8, prefilter: "blur" });
   });
+
+  it("adapte le motif sous le seuil par défaut, au lieu d'arrêter le point", () => {
+    expect(DEFAULT_OPTIONS.below).toBe("adapt");
+    expect(workerOptions(DEFAULT_OPTIONS)).toMatchObject({ below: "adapt" });
+  });
 });

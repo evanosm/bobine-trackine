@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { asOptions, optionsFrom } from "../src/options";
-import { analysisSide, maxAnalysisFrames, stabSettings, writesKeyframes } from "../src/stabOptions";
+import {
+  analysisSide,
+  detailedFits,
+  maxAnalysisFrames,
+  stabSettings,
+  writesKeyframes,
+} from "../src/stabOptions";
 
 const BASE = optionsFrom({});
 
@@ -36,9 +42,21 @@ describe("réglages du stabilisateur complet", () => {
   });
 
   it("analyse plus finement et moins d'images quand l'analyse est détaillée", () => {
-    expect(analysisSide(BASE)).toBe(480);
+    expect(analysisSide({ detailed: false })).toBe(480);
     expect(analysisSide({ detailed: true })).toBe(960);
-    expect(maxAnalysisFrames({ detailed: true })).toBeLessThan(maxAnalysisFrames(BASE));
+    expect(maxAnalysisFrames({ detailed: true })).toBeLessThan(
+      maxAnalysisFrames({ detailed: false }),
+    );
+  });
+
+  it("analyse en détail par défaut, sauf un clip trop long pour un lot à 960 px", () => {
+    expect(BASE.detailed).toBe(true);
+    const hd = { width: 1920, height: 1080 };
+    expect(detailedFits(hd, 20, 30)).toBe(true);
+    expect(detailedFits(hd, 60, 30)).toBe(false);
+    expect(detailedFits(hd, 60, 12)).toBe(true);
+    // Un plan carré pèse plus par image : il passe à 480 px plus tôt.
+    expect(detailedFits({ width: 1080, height: 1080 }, 20, 30)).toBe(false);
   });
 
   it("refuse un message du panneau aux réglages hors bornes", () => {
