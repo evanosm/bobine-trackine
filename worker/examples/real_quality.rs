@@ -691,7 +691,19 @@ fn surface_bench(
                 .flatten()
                 .and_then(|q| Homography::fit(&start, &q.map(|c| c.scale(lot.k))));
             match found {
-                Some(h) => row.truth.push(h.apply(origin).distance(truth)),
+                Some(h) => {
+                    let found = h.apply(origin);
+                    if std::env::var("DIAG").is_ok() {
+                        eprintln!(
+                            "vrai {} {} image {f} : écart ({:.2}, {:.2})",
+                            quad.name,
+                            track.id,
+                            found.x - truth.x,
+                            found.y - truth.y
+                        );
+                    }
+                    row.truth.push(found.distance(truth));
+                }
                 None => row.note.push_str(&format!("{} perdu à {f} ; ", track.id)),
             }
         }
