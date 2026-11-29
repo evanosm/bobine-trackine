@@ -517,3 +517,39 @@ Ctrl/Cmd+Z annule, Ctrl/Cmd+Maj+Z et Ctrl+Y refont, dans l'espace même :
   plus. Dans un champ de saisie, Ctrl/Cmd+Z reste au champ.
 - Vu dans Chromium avec le faux Bobine (étapes et messages envoyés, œil annulé, relais puis note unique) ; la
   restauration côté logique est testée en unitaire (`createHistory`), pas encore de bout en bout dans Bobine 0.6.6.
+
+### 15.2 Moteurs refaits, IA locale et données durables (2026-11-29, branche `dev-2.2.0`)
+
+La 2.2 réunit trois chantiers : l'interface ci-dessus, les moteurs refaits sur plans réels (`docs/qualite.md`,
+« Plans réels » ; `docs/rea-mocha-ae.md`) et l'IA locale (`docs/ia.md`). Ce que le plugin en fait :
+
+- **Réglages par défaut d'après les plans réels** : la caméra s'analyse à 960 px quand tout le clip tient dans un lot
+  de Bobine (`cameraPlan`, sinon 480 px ; reprojection divisée par 2 à 3) ; la stabilisation analyse en détail par
+  défaut dans la même limite (`detailedFits` ; `tos-room` 2,35 → 0,86 px) ; sous le seuil, un point adapte son motif
+  au lieu de s'arrêter (« s'arrêter » reste au choix).
+- **Surface** : modèle (position ; position, échelle, rotation ; avec inclinaison ; perspective), recherche (% du
+  plus grand côté) et **zones exclues** (outil « Exclure une zone », C : polygone dans la surface, rangé en
+  coordonnées de la surface pour la suivre, calque enfant sous la surface, hachuré sur l'image, retiré par Suppr ou
+  la croix), passés à `track_surface` (`motion`, `search`, `exclude`), gardés avec le suivi et annulables. Les images
+  **portées par la prédiction** (`doubtful`) sont montrées à part : trait creux sur la ligne du calque, contour en
+  tirets et coins creux sur l'image, « Portée par la prédiction » dans Ajuster, infobulle du calque.
+- **« Retrouver la surface »** (XFeat) quand le suivi s'arrête : la dernière surface sûre est cherchée dans les 4 s
+  suivantes, la première image retrouvée est posée et le suivi classique repart de là. Banc réel : 1 à 2 px médians
+  sur les surfaces texturées, rien d'accepté sur un panneau uni ou une porte derrière une rambarde (seuil de 60
+  correspondances, `docs/ia.md` § 8).
+- **Masque par IA** dans l'outil Masque : « IA (contour de l'objet) » à côté des modèles géométriques, sommets 16,
+  32 ou 64, taille à télécharger annoncée, « Télécharger », « Suivre le contour » avec la carte « En cours » et
+  Annuler, résultat proposé (images clés du tracé). Grisé avec une infobulle sur une Bobine sans l'API des ressources.
+- **Fichiers de l'IA** déclarés dans `resources` du manifeste (liste plate, un id par fichier, ONNX Runtime par
+  plateforme, sommes réelles), téléchargés par Bobine 0.6.6 après l'accord de l'utilisateur ; une seule couche les
+  touche (`src/ml/resources.ts`).
+- **Suivis durables** : le programme natif range suivis et analyses du stabilisateur dans `BOBINE_DATA_DIR`
+  (Bobine 0.6.6), plus dans le dossier de travail vidé à chaque session : un suivi n'est plus perdu au redémarrage.
+  Repli sur le dossier de travail avec une Bobine plus ancienne. Le protocole natif ne change pas.
+
+Vérifié : tests unitaires (disponibilité des fichiers, messages, zones, paramètres de surface, choix de la surface
+retrouvée, réglages par défaut), Chromium avec le faux Bobine (1 280 × 720 et 1 920 × 1 080, sombre et clair : zone
+dessinée en quatre clics, calque enfant, image portée par la prédiction, « Retrouver » activé, masque par IA à
+télécharger, en cours, interrompu, prêt, grisé, puis en cours de suivi). Pas vérifié : le téléchargement réel par
+Bobine 0.6.6 (la release `ia-1` n'est pas encore publiée), un masque par IA et une surface retrouvée de bout en bout
+dans Bobine.

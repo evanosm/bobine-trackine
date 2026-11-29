@@ -4,9 +4,11 @@ Décision de l'utilisateur du 2026-11-29 : Trackine 2.2 ajoute des modèles d'IA
 qui tournent sur la machine et ne coûtent rien à l'usage. L'IA retrouve l'objet ; la méthode classique reste et
 affine au sous-pixel. Ce document est l'étude de faisabilité, puis le mode d'emploi de ce qui est fait.
 
-État : **EdgeTAM (masque par IA) marche dans le programme natif**, identique au modèle d'origine. Ce qui manque
-pour le livrer : une API de Bobine pour télécharger et garder les fichiers (§ 5). Correspondances XFeat (`ml_match`) :
-faites et identiques à l'original. TAPNext : mesuré, trop lourd (388 Mo, ~1,9 s par image), écarté pour l'instant (§ 8).
+État (Trackine 2.2, Bobine 0.6.6) : **masque par IA** (EdgeTAM, identique au modèle d'origine) branché dans l'outil
+Masque de l'espace ; **« Retrouver la surface »** par correspondances XFeat (`ml_match`, identiques à l'original)
+branché dans l'outil Surface et mesuré sur plans réels (§ 8) ; fichiers déclarés dans `resources` du manifeste et
+téléchargés par Bobine (§ 5). Reste avant la publication : la release `ia-1` des fichiers. TAPNext : mesuré, trop
+lourd (388 Mo, ~1,9 s par image), écarté pour l'instant (§ 8).
 
 ## 1. Licences vérifiées (code ET poids, sur les dépôts officiels, le 2026-11-29)
 
@@ -93,79 +95,53 @@ rigide, perd tout de suite. Le tracé de 32 sommets colle à 98 % au masque ; 64
 Le temps (~0,62 s par image sur le processeur) fait de « Masque (IA) » un calcul de fond : 10 s de plan à
 12 images par seconde = ~75 s.
 
-## 5. Téléchargement et conservation des poids : bloquant, API à ajouter à Bobine
+## 5. Téléchargement et conservation des fichiers (Bobine 0.6.6)
 
-Ce que le modèle de sécurité de Bobine permet aujourd'hui (`docs/plugins/plan-v1.md`, `crates/extensions`,
-SDK 0.6.0) :
+Les fichiers de l'IA ne vont pas dans le paquet (ONNX Runtime seul pèserait 39 Mo compressés pour quatre plateformes,
+à chaque mise à jour) : Bobine 0.6.6 les télécharge au premier usage (`crates/extensions/src/resources.rs` de Bobine,
+SDK 0.7.0, commit `61966dc`). Jamais le plugin ni son programme natif.
 
-- le programme natif tourne avec un environnement VIDÉ (sauf `BOBINE_WORK_DIR`), dans
-  `<données>/extensions/.work/<id>/`, vidé au premier usage de chaque session, à l'arrêt et à la mise à jour ;
-- la permission `network:<domaine>` est lue par le manifeste (« Parler à ce domaine, HTTPS seulement, par
-  l'app ») mais rien ne l'utilise : la CSP de l'iframe interdit tout réseau (`connect-src` = ses propres
-  fichiers), aucune méthode du SDK ne télécharge ;
-- aucun dossier durable n'est donné au plugin.
+**Manifeste** (`bobine.json`, champ `resources`) : une liste PLATE, une entrée par fichier, épinglée par sa somme
+(le manifeste est signé avec le paquet, la somme vaut signature). ONNX Runtime a une entrée par plateforme, même
+`id`, avec `platform` :
 
-Donc aucun chemin propre : télécharger depuis le programme natif contournerait « réseau par l'app seulement »,
-et un fichier posé dans le dossier de travail disparaît à la session suivante. **Arrêt sur ce point**, comme
-demandé. En attendant, le programme natif lit les ressources dans `resources/` du dossier de travail
-(développement : y copier les fichiers après le lancement de Bobine, ou lancer les tests et l'exemple).
+| `id`               | `path`                                                                                                                            | Taille                       |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `onnxruntime`      | `onnxruntime/libonnxruntime.dylib` (`darwin-arm64`, `darwin-x64`), `onnxruntime/libonnxruntime.so`, `onnxruntime/onnxruntime.dll` | 35,3 / 30,8 / 34,8 / 22,7 Mo |
+| `edgetam-encoder`  | `edgetam/edgetam_encoder.onnx`                                                                                                    | 10,0 Mo                      |
+| `edgetam-mem-attn` | `edgetam/edgetam_mem_attn.onnx`                                                                                                   | 6,0 Mo                       |
+| `edgetam-decoder`  | `edgetam/edgetam_decoder.onnx`                                                                                                    | 9,1 Mo                       |
+| `edgetam-mem-enc`  | `edgetam/edgetam_mem_enc.onnx`                                                                                                    | 3,5 Mo                       |
+| `edgetam-config`   | `edgetam/edgetam.json`                                                                                                            | 21 Ko                        |
+| `xfeat`            | `xfeat/xfeat.onnx`                                                                                                                | 2,7 Mo                       |
+| `xfeat-sample`     | `xfeat/xfeat_sample.onnx`                                                                                                         | 1 Ko                         |
 
-### API proposée (Bobine + SDK)
+Adresses : `https://github.com/evanosm/bobine-trackine/releases/download/ia-1/<fichier>` (release `ia-1`, publiée à
+la main par `scripts/models/publish-resources.sh` : **à faire avant de publier la 2.2**, sinon le téléchargement
+répond `network`). `scripts/models/prepare-resources.sh` écrit ces entrées (`resources.json`) à partir des fichiers
+convertis. Plafonds de Bobine : 512 Mo par ressource et au total par plateforme, 64 ressources, HTTPS sur
+`github.com`, `objects.githubusercontent.com` ou `release-assets.githubusercontent.com`.
 
-**Manifeste** : des ressources déclarées, épinglées par leur somme (le manifeste est signé avec le paquet, donc la
-somme vaut signature) :
+Ce que Bobine fait : accord de l'utilisateur au premier `fetch` (nom du plugin, fichiers, taille), téléchargement
+dans ses tâches de fond (Annuler), somme vérifiée, fichiers gardés entre les sessions et les mises à jour du plugin,
+supprimés à la désinstallation ; le programme natif les lit dans `BOBINE_RESOURCES_DIR` (`<dossier>/<path>`) et n'y
+écrit jamais. Ses propres données vont dans `BOBINE_DATA_DIR` (les suivis restent d'une session à
+l'autre).
 
-```json
-"resources": {
-  "onnxruntime": {
-    "label": { "fr": "Moteur d'IA", "en": "AI engine" },
-    "platforms": {
-      "darwin-arm64": [{ "path": "onnxruntime/libonnxruntime.dylib", "url": "https://github.com/evanosm/bobine-trackine/releases/download/ia-1/onnxruntime-darwin-arm64-libonnxruntime.dylib", "size": 35272344, "sha256": "fa585fab…aae7" }],
-      "darwin-x64": […], "linux-x64": […], "windows-x64": […]
-    }
-  },
-  "edgetam": {
-    "label": { "fr": "Masque par IA", "en": "AI mask" },
-    "files": [{ "path": "edgetam/edgetam_encoder.onnx", "url": "…", "size": 9991855, "sha256": "…" }, …]
-  }
-}
-```
+**Côté plugin** : une seule couche parle à l'API, `src/ml/resources.ts` :
 
-`scripts/models/prepare-resources.sh` écrit ces entrées (`resources.json`) à partir des fichiers préparés.
-
-**Règles côté Bobine** :
-
-- URL en HTTPS, hôtes permis par une liste fermée (`github.com`, `objects.githubusercontent.com`), pas de
-  redirection ailleurs ; taille annoncée = plafond de lecture ; somme SHA-256 vérifiée avant de rendre le fichier
-  visible ; fichier écrit sous un nom temporaire puis renommé ;
-- rangement par contenu : `<données>/extensions/.resources/<id>/<sha256>`, puis une vue par chemin déclaré
-  (`<données>/extensions/.resources/<id>/view/<path>`, liens ou copies) ; gardé entre les sessions ET les mises à
-  jour du plugin (une ressource dont la somme ne change pas ne se retélécharge pas) ; supprimé à la
-  désinstallation ; place disque vérifiée avant (`disk_full`) ;
-- accord de l'utilisateur à la première demande, avec la taille : « Trackine veut télécharger 38 Mo (Masque par
-  IA). Gardé sur cet ordinateur. » ; refus retenu jusqu'à la prochaine demande explicite ;
-- programme natif : `BOBINE_RESOURCES_DIR` = la vue, en lecture seule, ajoutée à son environnement réduit ;
-  seules les ressources téléchargées et vérifiées y sont ; une bibliothèque native s'y charge par chemin absolu
-  (sa somme est épinglée par le manifeste signé : même confiance que le programme natif lui-même) ;
-- réglages de Bobine (« Mes extensions ») : place prise par plugin, bouton Supprimer.
-
-**SDK** (`bobine.resources`, permission `resources:download`, ou implicite si `resources` est déclaré) :
-
-```ts
-type ResourceState = { name: string; state: "missing" | "downloading" | "ready" | "refused";
-                       size: number; downloaded: number };
-bobine.resources.status(names?: string[]): Promise<ResourceState[]>;
-bobine.resources.fetch(names: string[]): Promise<ResourceState[]>; // accord, puis progression
-bobine.resources.remove(names: string[]): Promise<void>;
-// événement "resources" : { name, state, downloaded } pendant un téléchargement
-```
-
-Erreurs : `refused`, `network`, `checksum`, `disk_full`, `unknown_resource`. Le programme natif n'a rien à
-changer le jour où l'API existe : il lit déjà `BOBINE_RESOURCES_DIR` (`worker/src/ml/runtime.rs`) et répond
-`ml_missing` avec le nom de la ressource absente.
-
-Option écartée : mettre ONNX Runtime dans le paquet (4 bibliothèques = 39 Mo compressés, presque tout le
-plafond de 50 Mo, à chaque mise à jour du plugin) ; les poids resteraient de toute façon à télécharger.
+- `FEATURE_RESOURCES` : les ids par usage (`mask` : ONNX Runtime + les cinq fichiers d'EdgeTAM ; `match` : ONNX
+  Runtime + XFeat) ;
+- `availabilityOf(usage, états, ml_status)` (pure, testée) : `ready`, `missing` (octets restants), `downloading`
+  (part reçue), `failed` (code de la dernière erreur), `unsupported` (Bobine sans `resources.status`, qui répond
+  `unknown_method`, ou aucune ressource déclarée). Des fichiers déjà là pour le programme natif (`ml_status`, par
+  exemple posés à la main dans `resources/` du dossier de travail en développement) comptent comme prêts ;
+- `fetchFeature(usage)` : `bobine.resources.fetch(ids)` des seuls fichiers manquants, appelé seulement après un geste
+  de l'utilisateur (« Télécharger », « Retrouver la surface ») ; rend le code d'erreur de Bobine (`refused`, puis
+  aucune nouvelle demande pendant 10 s ; `cancelled` et `network`, relancer reprend ; `checksum`, `disk_full`,
+  `too_large`, `busy`, `unknown_resource`, `not_allowed`), dit à l'utilisateur par `fetchAi` (`src/ml/run.ts`) ;
+- `onResourceProgress` : l'événement `resources` (`{ resource, downloaded, total, value }`), relayé à l'espace quatre
+  fois par seconde au plus.
 
 ## 6. EdgeTAM dans le programme natif
 
@@ -218,30 +194,36 @@ sur processeur).
 - erreurs : `ml_missing` (message = `onnxruntime`, `edgetam` ou `xfeat`), `ml_runtime`, `ml_model`, `ml_inference`,
   `bad_region` (tracé vide), `bad_format` (images en gris).
 
-## 7. API pour l'interface (`src/ml/`)
+## 7. API pour l'interface (`src/ml/`) et branchement dans l'espace
 
-`registerMaskAi()` (branché dans `src/main.ts`) écoute deux messages du panneau ; tout le calcul est dans la
-logique, l'espace de suivi n'a qu'à envoyer et écouter :
+`registerMaskAi()` (branché dans `src/main.ts`) écoute les messages du panneau ; tout le calcul est dans la logique,
+l'espace n'a qu'à envoyer et écouter :
 
 ```ts
 // panneau → logique
 { type: "mask-ai-check" }
+{ type: "ai-fetch", feature: "mask" | "match" }   // sur un geste de l'utilisateur
 { type: "mask-ai-run", clip, mask, from /* s du média */, to?, points? /* 4..128, 32 */, fps? /* 12 */ }
 // logique → panneau
-{ type: "mask-ai-status", status: { resources, runtime, models: { edgetam } } | null }
+{ type: "mask-ai-status", status: { resources, runtime, models: { edgetam, xfeat? } } | null,
+  availability: { mask: AiAvailability, match: AiAvailability } | null }   // aussi pendant un téléchargement
 { type: "mask-ai-done", clip, mask, frames, lost, applied }
 ```
 
-Pendant le calcul, la carte « En cours » habituelle (`status`, action `mask`) montre la progression et Annuler
-marche comme pour les autres outils. À la fin, la logique propose les images clés (Appliquer / Annuler, une étape
-d'historique) : le tracé du masque est REMPLACÉ en entier par un tracé de `points` sommets (Bobine exige le même
-nombre de sommets à chaque image clé), une image clé linéaire par image analysée. Une sortie « Masque (IA) » de
-l'outil Masque se fait donc d'un bouton qui envoie `mask-ai-run` avec le masque choisi et l'instant de la tête
-de lecture, grisé si `mask-ai-status` dit qu'il manque une ressource.
+Dans l'outil Masque de l'espace (`src/workspace/mask.ts`), « IA (contour de l'objet) » est un choix de plus dans
+« Modèle », gardé par l'espace (le suivi classique garde son propre modèle). Il montre « Sommets » (16, 32 par
+défaut, 64), « Fichiers » (sur cet ordinateur, taille à télécharger, avancement, interruption) et « Télécharger » ;
+grisé, avec une infobulle, quand `availability.mask` vaut `unsupported`. Le bouton principal devient « Suivre le
+contour » ; avec T, il envoie `mask-ai-run` depuis l'image affichée jusqu'à la fin du clip (les autres boutons de
+suivi sont grisés, comme pour la caméra). Pendant le calcul, la carte « En cours » habituelle (`status`, action
+`mask`) montre la progression et Annuler marche comme pour les autres outils. À la fin, la logique propose les
+images clés (Appliquer / Annuler, une étape d'historique) : le tracé du masque est REMPLACÉ en entier par un tracé
+de `points` sommets (Bobine exige le même nombre de sommets à chaque image clé), une image clé linéaire par image
+analysée ; « Dernier suivi » dit les images analysées et perdues.
 
-Fonctions pures réutilisables (`src/ml/maskAi.ts`, testées dans `test/mlMaskAi.test.ts`) : `aiOutline`,
-`aiPathToLayer`, `aiKeys`, `aiMaskCommands`, `mergeAiFrames`, `asMaskAiMessage`, `aiReady`. Textes :
-`src/ml/text.ts` (à part de `i18n.ts`, pour ne pas croiser le chantier de l'interface).
+Fonctions pures réutilisables (`src/ml/maskAi.ts`, `src/ml/resources.ts`, testées dans `test/mlMaskAi.test.ts`) :
+`aiOutline`, `aiPathToLayer`, `aiKeys`, `aiMaskCommands`, `mergeAiFrames`, `asMaskAiMessage`, `aiReady`,
+`availabilityOf`, `missingIds`. Textes des notifications : `src/ml/text.ts` ; ceux de l'espace : `src/i18n.ts`.
 
 ## 8. TAPNext (mesuré, écarté pour l'instant) et correspondances XFeat (fait)
 
@@ -285,10 +267,43 @@ Vérifié contre `XFeat.detectAndCompute` + `XFeat.match` (PyTorch) sur deux ima
 
 Positions au pixel près, repère du moteur classique (centre du pixel 0 en 0). `within` (tracé dans l'image `a`)
 garde les points de la surface et ajoute une homographie a → b par RANSAC (graine fixe) : la surface retrouvée
-dans `b`. Usages prévus pour le chantier des moteurs (`surface.rs`, `camera/`, à brancher par lui) : quand le
-suivi de surface doute ou perd, chercher la surface de la dernière image sûre dans l'image courante et repartir
-de l'homographie trouvée ; amorcer la caméra par des correspondances entre images éloignées. Côté plugin :
-`aiMatch()` dans `src/ml/match.ts`.
+dans `b`. Côté plugin : `aiMatch()` dans `src/ml/match.ts`.
+
+**Branché : « Retrouver la surface »** (outil Surface, onglet Suivi ; `surface-recover`, `src/tools/surface.ts`). Quand
+le suivi d'une surface s'arrête (cachée plus de 2 s, ou méconnaissable), la notification le propose ; le bouton sert
+quand l'image affichée n'a pas de surface mesurée et qu'une surface sûre la précède. La logique prend la dernière
+surface sûre (`recoverAnchor`), lit les 4 s suivantes en gris (64 images au plus, la cadence baisse au besoin), demande
+`ml_match` de cette image vers chacune des suivantes avec `within`, garde la PREMIÈRE où la surface se retrouve
+(`firstRecovery`, `recoveredQuad` : 60 correspondances cohérentes au moins et 30 % de celles de la surface, forme
+convexe, même sens, aire entre le quart et le quadruple), la pose (état fiable, confiance = part cohérente) puis
+relance le suivi classique en avant depuis là. Les fichiers de XFeat se téléchargent au premier clic (même
+couche que le masque). Rien n'est accepté sans assez de correspondances : mieux vaut « introuvable » qu'une surface
+fausse.
+
+Banc sur plans réels (`worker/examples/recover_quality.rs`, lots à 960 px de `real_quality`, 2026-11-29). Sans
+occultation annotée, la perte est simulée : on saute d'un coup de `saut` images (ce qu'aucun suivi image par image ne
+fait) et on compare au suivi classique de tout le plan ; puis le suivi classique repart de la surface retrouvée.
+Pire coin, pixels de la source :
+
+| Plan, surface      | Saut 6 : retrouvée, écart (méd. / max) | Saut 24          | Saut 48          | Après reprise +24 images (saut 24) |
+| ------------------ | -------------------------------------- | ---------------- | ---------------- | ---------------------------------- |
+| panel, plaque      | 10/10, 1,73 / 5,02                     | 9/9, 2,00 / 3,03 | 7/7, 1,41 / 4,31 | 2,14 / 3,31                        |
+| panel, appareil    | 10/10, 1,53 / 2,86                     | 9/9, 1,20 / 4,17 | 7/7, 1,54 / 1,85 | 1,25 / 3,91                        |
+| room, carte murale | 7/8, 0,99 / 7,56                       | 6/7, 1,53 / 8,44 | 4/5, 1,57 / 9,17 | 1,67 / 3,49                        |
+| street, porte      | 1/10, 4,20                             | 0/9              | 0/7              | (rien d'accepté)                   |
+| face, panneau vert | 0/8                                    | 0/7              | 0/5              | (rien d'accepté)                   |
+
+Lecture : sur une surface texturée, XFeat retrouve la surface après n'importe quel saut, à 1 à 2 px médians. Le
+suivi classique qui repart de là garde cet écart (il se compare à sa nouvelle image de départ) : la surface
+retrouvée est juste au pixel, pas au sous-pixel. Sur le panneau vert presque uni et la porte barrée d'une rambarde,
+les correspondances sont trop peu nombreuses (19 à 55) et donnaient souvent des surfaces fausses (jusqu'à 170 px) avec le
+premier seuil essayé (12) : le seuil de 60 les refuse toutes. Temps : ~31 ms par paire à 960 px, donc 2 s au plus
+pour 64 images. Une surface retrouvée en partie hors de l'image n'est pas suivie (`track_surface` demande les quatre
+coins dans l'image, `bad_region`).
+
+Pistes non faites : recaler la surface retrouvée sur l'image de départ par le moteur classique (alignement direct
+depuis l'homographie de XFeat, sous-pixel) demanderait un point de départ à `track_surface` ; amorcer la caméra par
+des correspondances entre images éloignées.
 
 ## 9. Vérifier, reproduire
 
@@ -305,6 +320,8 @@ cargo run --release --example ml_quality -- <res> <cas>
 # XFeat : deux images grises, référence PyTorch, graphes dans <x> (à copier dans <res>/xfeat/)
 python -I scripts/models/xfeat/export.py <dépôt accelerated_features> <x> --pair a.png b.png
 TRACKINE_ML_RESOURCES=<res> TRACKINE_ML_XFEAT_CASE=<x> cargo test --release --test ml_xfeat
+# « Retrouver la surface » sur les plans réels (lots extraits par real_quality dans <réel>/cache)
+BOBINE_RESOURCES_DIR=<res> cargo run --release --example recover_quality -- <réel>
 # TAPNext (étude seulement) : taille et temps d'un pas en ligne
 python -I scripts/models/tapnext/export.py <dépôt tapnet> <bootstapnext_ckpt.npz> <sortie>
 ```

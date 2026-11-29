@@ -161,7 +161,7 @@ sa position X/Y à l'image affichée. Puis les boutons de suivi de la barre d'ou
 | Sous-pixel         | oui     | Position au centième de pixel ; sans lui, au pixel près.                                                             |
 | Adapter le motif   | non     | Le motif mélange celui du départ et le dernier retrouvé, aux images sûres (90 % et plus) : suit un objet qui change. |
 | Seuil de confiance | 80 %    | En dessous, la règle suivante s'applique.                                                                            |
-| Sous le seuil      | arrêter | S'arrêter (rien d'inventé), continuer, prolonger le mouvement, ou adapter le motif à ce qui est trouvé.              |
+| Sous le seuil      | adapter | Adapter le motif à ce qui est trouvé, s'arrêter (rien d'inventé), continuer, ou prolonger le mouvement.              |
 
 Masque, dans l'espace : un calque par masque du clip, et le modèle de mouvement (onglet Suivi), gardé avec le suivi
 (défaut : position, échelle et rotation). Le tracé est dessiné sur l'image à la tête de lecture : plein une fois
@@ -170,12 +170,29 @@ de suivi partent de l'image affichée ; la courbe de confiance montre la ressemb
 (un trait sous la courbe marque une image douteuse). Glisser le tracé entier le corrige à cette image : s'il avait été
 analysé après, l'analyse repart de là. « Appliquer » propose les images clés du tracé.
 
+Masque par IA (Bobine 0.6.6 ou plus) : le modèle « IA (contour de l'objet) », à côté des modèles géométriques,
+redessine le contour de l'objet à chaque image (EdgeTAM, sur la machine, rien n'est envoyé). Le masque dessiné à
+l'image affichée dit quel objet suivre ; « Sommets » règle le tracé redessiné (16, 32 par défaut, 64). Avant le
+premier usage, l'espace dit la taille à télécharger (64 Mo sur un Mac Apple : le modèle et le moteur ONNX Runtime) ;
+« Télécharger » laisse Bobine demander l'accord, télécharger, vérifier et garder les fichiers. « Suivre le contour »
+(ou T) analyse de l'image affichée à la fin du clip, avec la carte « En cours » et Annuler habituelles, puis propose
+les images clés du masque (le tracé est remplacé en entier). Avec une Bobine plus ancienne, le choix est grisé.
+
 Surface, dans l'espace : « Poser la surface ici » place un rectangle au milieu de l'image affichée ;
 glisser un coin le déplace seul, glisser l'intérieur déplace toute la surface. Les diagonales en pointillés se
 croisent au centre (là où se pose le nul). Mêmes quatre boutons d'analyse et courbe de confiance (ressemblance
-de la surface trouvée à celle posée) que pour les points. Une surface est perdue quand elle ne ressemble plus à
-celle du départ : le suivi s'arrête là et le dit. Sorties, d'après ce que Bobine sait faire : les coins d'un clip
-qui chevauche (effet `corner_pin`), un nul au centre (Bobine 0.5), un masque fixe du clip suivi.
+de la surface trouvée à celle posée) que pour les points. Réglages (onglet Suivi) : le **modèle** (position ;
+position, échelle, rotation ; avec inclinaison ; perspective par défaut), la **recherche** d'un grand mouvement (6 %
+du plus grand côté de l'image par défaut) et les **zones exclues** : l'outil « Exclure une zone » (C) pose les
+sommets d'un polygone dans la surface (clic sur le premier ou double clic pour fermer, Suppr retire le dernier) ; la
+zone est attachée à la surface et la suit (l'image d'un écran qui change, un reflet), elle apparaît en calque
+enfant sous la surface, hachurée sur l'image, et se retire de là. Une surface cachée est portée par la prédiction
+2 s au plus puis recalée quand elle revient : ces images sont dites à part (trait creux sur la barre de temps,
+contour en tirets sur l'image, « Portée par la prédiction » dans Ajuster). Jamais revue, le suivi s'arrête à la
+dernière image sûre et le dit ; « Retrouver la surface » la cherche alors dans les 4 secondes suivantes
+(correspondances XFeat, téléchargées comme le masque par IA) et reprend le suivi classique de l'image où elle est
+retrouvée. Sorties, d'après ce que Bobine sait faire : les coins d'un clip qui chevauche (effet `corner_pin`), un
+nul au centre (Bobine 0.5), un masque fixe du clip suivi.
 
 Caméra, dans l'espace :
 
@@ -229,8 +246,9 @@ Limites connues :
   cisaillement par image, pas par bandes (brevet, `docs/plan-suivi-complet.md` § 13.1). Les points retirés sont
   gardés le temps d'une session. Une coupe dans le clip est traitée comme une image immobile.
 - Images analysées à la cadence de la séquence, 30 par seconde au plus (moins au-delà de 100 s pour stabiliser, de
-  66 s pour accrocher un texte), réduites à 480 px pour la stabilisation et 640 px pour un texte. Le suivi d'un
-  texte accepte un saut de 15 % de l'image entre deux images analysées.
+  66 s pour accrocher un texte). La stabilisation analyse en détail (960 px) par défaut quand tout le clip tient dans
+  un lot de Bobine (environ 30 s en 16:9 à 30 im./s), sinon à 480 px ; un texte à 640 px. Le suivi d'un texte
+  accepte un saut de 15 % de l'image entre deux images analysées.
 - Pendant une occultation, la zone suit la caméra : juste pour un élément du décor, approché pour un objet qui bouge
   seul.
 - La taille du texte est estimée d'après sa police et son nombre de lettres (Bobine ne la donne pas aux plugins) :
@@ -242,10 +260,12 @@ Limites connues :
   souvent. Un point est un motif qui glisse : ni sa rotation ni son changement de taille ne sont suivis (deux points
   donnent rotation et échelle). Il ne traverse pas une occultation : il s'arrête, ou prolonge son mouvement si on le
   demande.
-- Le suivi de points est gardé par Trackine dans le dossier de travail de son programme natif (clé : le clip et
-  l'empreinte du média) pour le reprendre ou le corriger plus tard. Bobine vide ce dossier à chaque session (et
-  quand le plugin est désactivé ou mis à jour) : le suivi tient le temps d'une session de Bobine, pas d'une
-  réouverture du projet. Les images clés appliquées, elles, restent dans le projet.
+- Les suivis (points, surface, masques, caméra) et l'analyse du stabilisateur sont gardés par le programme natif
+  (clé : le clip et l'empreinte du média) pour les reprendre ou les corriger plus tard. Avec Bobine 0.6.6, ils vont
+  dans le dossier de données du plugin (`BOBINE_DATA_DIR`) : ils restent d'une session à l'autre et après une mise
+  à jour du plugin (avant, ils étaient perdus au redémarrage de Bobine). Bobine plafonne ce dossier à 1 Go et retire
+  les plus anciens au-delà. Avec une Bobine plus ancienne, ils tiennent le temps d'une session. Les images clés
+  appliquées, elles, restent dans le projet.
 - Un clip à vitesse variable ou inversé : le suivi de points suppose une vitesse constante.
 - « Un nul par point » demande une confirmation par nul (une proposition chacun).
 - Suivi de masque : la zone suivie est une seule surface (un objet qui se plie ou se déforme n'est suivi qu'en
@@ -255,15 +275,22 @@ Limites connues :
   30 im./s), une image sur deux (ou plus) reçoit une image clé, et Trackine le dit. Un tracé dont le nombre de
   points change après l'analyse remet le suivi à zéro. Le visage (contour, repères) n'est pas encore suivi.
 - Suivre une surface : une surface plane seulement (une affiche pliée ou un visage ne se suivent pas en
-  perspective), luminance seule, analysée comme le suivi de points (960 px, 30 images par seconde au plus). Elle ne
-  traverse pas une occultation : elle s'arrête, on la corrige à l'image où elle revient puis on relance. Un reflet
-  qui bouge sur un écran compte moins (pondération des écarts) mais peut la faire perdre. La surface est gardée
-  comme le suivi de points (même clé, marquée `|surface`), le temps d'une session de Bobine.
+  perspective), luminance seule, analysée comme le suivi de points (960 px, 30 images par seconde au plus). Cachée
+  plus de 2 s, elle s'arrête : « Retrouver la surface », ou la corriger à l'image où elle revient. Retrouver demande
+  une surface texturée (60 correspondances cohérentes au moins) : un panneau presque uni ou une porte barrée par une
+  rambarde n'est pas retrouvé plutôt que mal placé ; une fois retrouvée, la surface est au pixel près (1 à 2 px
+  médians sur le banc, `docs/ia.md` § 8), et le suivi classique garde cet écart. Une surface retrouvée en partie hors
+  de l'image ne se suit pas (le moteur demande les quatre coins dans l'image). La surface est gardée comme le suivi
+  de points (même clé, marquée `|surface`).
 - Masque suivi : seulement un masque fixe (non animé) déjà dessiné sur le clip suivi, à sa place à l'image affichée
   au moment d'appliquer ; ses poignées suivent la surface en perspective approchée. Un masque déjà animé, ou un
   masque qui doit suivre autre chose qu'une surface plane, relève de l'outil « Suivre le masque ». 490 images clés
   au plus (une commande chacune) : au-delà, une sur deux, puis une sur trois.
-- Suivre la caméra : images de 480 px, 3 000 au plus (cadence réduite au-delà de 100 s à 30 images par seconde).
+- Masque par IA : un objet par masque, contour redessiné à chaque image analysée (12 par seconde par défaut, images
+  clés linéaires entre elles), environ 0,6 s par image sur le processeur d'un Mac M1 Pro. Le tracé remplace celui du
+  masque (même nombre de sommets à chaque image clé, comme Bobine l'exige).
+- Suivre la caméra : images de 960 px quand tout le clip tient dans un lot de Bobine (environ 30 s en 16:9 à
+  30 im./s), sinon 480 px et 3 000 images au plus (cadence réduite au-delà de 100 s à 30 images par seconde).
   Pas de distorsion d'objectif, centre optique au milieu de l'image, focale variable fragile (un travelling avant
   ressemble à un zoom). Les nuls portent la position, la taille apparente et le roulis, pas la profondeur (Bobine
   reste en 2D). La résolution est gardée comme le suivi de points (clé marquée `|camera`).
@@ -367,9 +394,9 @@ Protocole du programme natif (`trackine-worker --bobine-worker 1`, une ligne JSO
 | `track_region`  | `frames` (champ `header` renvoyé par `media.frames`), `rect: {x, y, w, h}` en pixels de ces images, `scale` (booléen)                                                                                                                                                                                                                                                                                                            | `poses` : une pose par image suivie (`t`, `x`, `y` du centre, `scale`, `rotation` en radians, `confidence` : `reliable`, `doubtful` ou `hidden`), `gaps` (`{from, to}` cachés), `lost`, `total`                                                |
 | `stabilize`     | `frames`, `smoothing` (0 à 1), `max_zoom` (1 à 1,5), `locked` (booléen)                                                                                                                                                                                                                                                                                                                                                          | `corrections` : par image, `p' = scale · R(rotation) · p + (dx, dy)`, origine au centre de l'image ; `zoom`, `needed_zoom`, `zoom_capped`, `unreliable`                                                                                        |
 | `track_points`  | `frames`, `direction` (`forward` depuis la première image du lot, `backward` depuis la dernière), `steps` (facultatif), `points` (`id`, `x`, `y` du centre du motif, demi-côtés `feature_w`, `feature_h`, `search_w`, `search_h`, en pixels de ces images), `options` (`prefilter` : `none`, `blur` avec `blur` en px, `sharpen` ; `subpixel`, `adapt`, `threshold` 0 à 1, `below` : `stop`, `continue`, `extrapolate`, `adapt`) | `start` (instant de l'image de départ), `frames` : par image analysée, `t` et les points encore suivis (`id`, `x`, `y`, `confidence` 0 à 1, `sharpness`, `state` : `tracked`, `low`, `extrapolated`, `adapted`) ; un point arrêté n'y est plus |
-| `track_save`    | `key`, `data` (objet JSON avec un champ `version` entier, 8 Mo au plus)                                                                                                                                                                                                                                                                                                                                                          | `true` ; écrit `tracks/<empreinte de la clé>.json` dans le dossier de travail                                                                                                                                                                  |
+| `track_save`    | `key`, `data` (objet JSON avec un champ `version` entier, 8 Mo au plus)                                                                                                                                                                                                                                                                                                                                                          | `true` ; écrit `tracks/<empreinte de la clé>.json` dans le dossier de données (`BOBINE_DATA_DIR`, sinon de travail)                                                                                                                            |
 | `track_load`    | `key`                                                                                                                                                                                                                                                                                                                                                                                                                            | le `data` gardé sous cette clé, ou `null`                                                                                                                                                                                                      |
-| `track_surface` | `frames`, `direction` (comme `track_points`), `steps` (facultatif), `corners` : les quatre coins `[x, y]` à l'image de départ (haut gauche, haut droite, bas droite, bas gauche), en pixels de ces images                                                                                                                                                                                                                        | `start`, `frames` : par image suivie, `t`, `corners`, `confidence` (0 à 1, ressemblance à la surface de départ), `state` (`reliable` ou `doubtful`) ; `lost` si le suivi s'arrête avant la fin                                                 |
+| `track_surface` | `frames`, `direction` (comme `track_points`), `steps` (facultatif), `corners` : les quatre coins `[x, y]` à l'image de départ (haut gauche, haut droite, bas droite, bas gauche), en pixels de ces images ; facultatifs : `motion` (`translation`, `similarity`, `affine`, `perspective` par défaut), `exclude` (polygones dans la surface, même image), `search` (rayon en pixels du lot)                                       | `start`, `frames` : par image suivie, `t`, `corners`, `confidence` (0 à 1, ressemblance à la surface de départ), `state` (`reliable` ou `doubtful`) ; `lost` si le suivi s'arrête avant la fin                                                 |
 | `track_mask`    | `frames`, `direction`, `steps` (comme `track_points`), `outline` (tracé aplati, `[{x, y}]` en pixels de ces images, à l'image de départ), `method` (`position`, `rotation`, `similarity`, `affine`, `perspective`)                                                                                                                                                                                                               | `start`, `points` (points suivis), `lost`, `frames` : par image suivie, `t`, `m` (modèle départ → image, homographie 3 × 3 rangée par lignes), `confidence` (0 à 1), `state` (`reliable`, `doubtful`)                                          |
 
 Suivre une surface (`worker/src/surface.rs`, méthode `track_surface`) : le suivi de zone en mode `Planar`

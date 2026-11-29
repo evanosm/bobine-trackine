@@ -554,7 +554,7 @@ Temps (M1 Pro) : la surface coûte 3 à 4 s pour 150 images à 960 px (1,1 s ava
   taille (rail : 1 944 px à 1920, 4 396 px à 480). Non comparée à la vérité (inconnue).
 - La précision au vrai est bornée par l'annotation (±1 px) : sous 1 px, seul l'aller-retour départage.
 
-### Ce que le plugin doit changer pour en profiter
+### Ce que le plugin doit changer pour en profiter (fait en 2.2, `docs/plan-suivi-complet.md` § 15.2)
 
 - **Caméra 3D à 960 px** au lieu de 480 (`CAMERA_BOX`) : reprojection divisée par 2 à 3 sur les trois plans.
 - **Stabilisation « détaillée » (960 px) par défaut** quand le lot tient dans le budget : `tos-room` 2,35 → 0,86 px.
