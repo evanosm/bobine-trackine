@@ -84,7 +84,29 @@
       "license": "CC-BY 3.0, Blender Foundation (Tears of Steel, mango.blender.org), plan brut 04_2a",
       "tests": "panoramique dans un décor, acteurs qui entrent, fond vert à marqueurs",
       "camera": true,
-      "surfaces": [],
+      "surfaces": [
+        {
+          "name": "carte murale",
+          "corners": [
+            [
+              1110,
+              60
+            ],
+            [
+              1680,
+              60
+            ],
+            [
+              1680,
+              600
+            ],
+            [
+              1110,
+              600
+            ]
+          ]
+        }
+      ],
       "masks": []
     },
     {
@@ -92,15 +114,90 @@
       "license": "CC-BY 3.0, Blender Foundation (Tears of Steel, mango.blender.org), plan brut 05_1a",
       "tests": "travelling dans une rue, parallaxe, poteau au premier plan",
       "camera": true,
-      "surfaces": [],
+      "surfaces": [
+        {
+          "name": "porte",
+          "corners": [
+            [
+              1434,
+              144
+            ],
+            [
+              1716,
+              144
+            ],
+            [
+              1716,
+              615
+            ],
+            [
+              1434,
+              615
+            ]
+          ]
+        }
+      ],
       "masks": []
     },
     {
       "name": "tos-face",
       "license": "CC-BY 3.0, Blender Foundation (Tears of Steel, mango.blender.org), plan brut 08_3a",
       "tests": "visage, fond vert à marqueurs, panneau à marqueurs",
-      "surfaces": [],
-      "masks": []
+      "surfaces": [
+        {
+          "name": "panneau vert",
+          "corners": [
+            [
+              1530,
+              555
+            ],
+            [
+              1905,
+              420
+            ],
+            [
+              1905,
+              990
+            ],
+            [
+              1545,
+              990
+            ]
+          ]
+        }
+      ],
+      "masks": [
+        {
+          "name": "tête",
+          "method": "similarity",
+          "outline": [
+            [
+              480,
+              150
+            ],
+            [
+              780,
+              120
+            ],
+            [
+              800,
+              400
+            ],
+            [
+              720,
+              560
+            ],
+            [
+              560,
+              560
+            ],
+            [
+              470,
+              380
+            ]
+          ]
+        }
+      ]
     },
     {
       "name": "tos-rail",
@@ -111,7 +208,39 @@
     {
       "name": "tos-closeup",
       "license": "CC-BY 3.0, Blender Foundation (Tears of Steel, film 1080p, 315,5 s à 319,9 s)",
-      "tests": "gros plan de visage, faible profondeur de champ"
+      "tests": "gros plan de visage, faible profondeur de champ",
+      "masks": [
+        {
+          "name": "visage",
+          "method": "perspective",
+          "outline": [
+            [
+              300,
+              120
+            ],
+            [
+              900,
+              60
+            ],
+            [
+              1000,
+              500
+            ],
+            [
+              820,
+              780
+            ],
+            [
+              420,
+              780
+            ],
+            [
+              300,
+              500
+            ]
+          ]
+        }
+      ]
     },
     {
       "name": "tos-dark",

@@ -901,6 +901,14 @@ fn stab_bench(engine: &mut dyn Engine, lot: &Lot, shot: &Shot) -> Row {
             ]
         })
         .collect();
+    if std::env::var("DIAG").is_ok() {
+        for (j, c) in corrections.iter().enumerate() {
+            eprintln!(
+                "stab {j} dx {:.2} dy {:.2} rot {:.4} s {:.4}",
+                c[0], c[1], c[2], c[3]
+            );
+        }
+    }
     if corrections.len() < lot.count {
         row.note = format!(
             "{} corrections pour {} images",
@@ -1034,7 +1042,15 @@ fn main() {
             // Tailles du plugin : 960 px pour suivre (`trackPlan`), 480 pour stabiliser
             // (`analysisSide`) et pour la caméra (`CAMERA_BOX`).
             let track = lot_of(&root, shot, &source, if full { 1920 } else { 960 }, size);
-            let light = lot_of(&root, shot, &source, if full { 1920 } else { 480 }, size);
+            // `mid` : 960 px pour tout (stabilisation « détaillée », caméra à 960 px).
+            let light_side = if full {
+                1920
+            } else if size == "mid" {
+                960
+            } else {
+                480
+            };
+            let light = lot_of(&root, shot, &source, light_side, size);
             let _ = source.count;
             for tool in &tools {
                 let mut add = |row: Row| {

@@ -9,14 +9,23 @@
 //!    trois meilleurs pics sont affinés étage par étage jusqu'à la pleine résolution ;
 //! 3. affinage sous-pixel : parabole sur le pic, puis quelques itérations Lucas-Kanade
 //!    (`lk::refine_translation`) ;
-//! 4. confiance = corrélation au point trouvé (0 à 1) ; netteté = écart au second pic.
+//! 4. recalage direct du motif DE DÉPART (`align.rs`, similitude : position, échelle et rotation, gain et décalage, poids de
+//!    Tukey) à partir de cette place et de la forme de l'image précédente : le motif suit sa
+//!    rotation et son échelle sans dériver (l'affine, essayée, suit moins bien la rue du banc réel), et un reflet ou un bout d'objet qui
+//!    passe ne pèse plus rien. Le motif cherché à l'étape 2 est redessiné à cette forme ;
+//! 5. confiance = ressemblance du motif recalé (corrélation sur les pixels qui suivent le
+//!    modèle, réduite quand moins des trois quarts le suivent : une main qui cache la moitié du
+//!    motif fait tomber la confiance) ; sans recalage, corrélation au point trouvé ; netteté =
+//!    écart au second pic.
 //!
 //! Sous le seuil de confiance, la politique choisie s'applique : continuer, s'arrêter,
 //! extrapoler le mouvement ou adapter le motif. Les images sont en niveaux de gris (luminance) :
 //! c'est ce que Bobine donne aux plugins.
 
+use crate::align::{Aligned, Motion, Reference};
+use crate::geometry::Homography;
 use crate::image::{GrayFrame, Plane, Point};
-use crate::lk::refine_translation;
+use crate::lk::{Pyramid, refine_translation};
 
 /// Traitement de l'image avant comparaison.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -139,6 +148,58 @@ pub struct PointTracker {
     /// Dernier mouvement mesuré (pixels par image), pour prédire et extrapoler.
     velocity: Point,
     stopped: bool,
+    /// Recalage direct du motif de départ ; `None` si le motif est trop petit pour lui.
+    reference: Option<Reference>,
+    /// Motif de départ → image courante (similitude).
+    shape: Homography,
+    /// Centre du motif dans l'image de départ (ou de la dernière adaptation).
+    anchor: Point,
+    /// Découpe de l'image de départ autour du motif : sert à redessiner le motif déformé.
+    origin: Crop,
+}
+
+/// Image partagée par tous les points d'une image : le plan de calcul et sa pyramide (calculés
+/// une fois, pas une fois par point).
+pub struct SharedFrame {
+    plane: Plane,
+    pyramid: Pyramid,
+}
+
+impl SharedFrame {
+    pub fn new(frame: &GrayFrame) -> SharedFrame {
+        SharedFrame {
+            plane: Plane::from_frame(frame),
+            pyramid: Pyramid::new(frame, PYRAMID_LEVELS),
+        }
+    }
+}
+
+/// Étages de la pyramide du recalage direct (motif de 12 à 400 px).
+const PYRAMID_LEVELS: usize = 3;
+/// Part des pixels du motif qui suivent le modèle sous laquelle la confiance baisse.
+const FULL_INLIERS: f64 = 0.75;
+
+/// Confiance d'un recalage : ressemblance des pixels qui suivent le modèle, réduite quand ils
+/// sont trop peu nombreux.
+fn aligned_confidence(a: &Aligned) -> f64 {
+    (a.correlation * (a.inliers / FULL_INLIERS).min(1.0)).clamp(0.0, 1.0)
+}
+
+/// Rectangle du motif autour de `c`.
+fn feature_rect(c: Point, (fw, fh): (f64, f64)) -> [Point; 4] {
+    [
+        Point::new(c.x - fw, c.y - fh),
+        Point::new(c.x + fw, c.y - fh),
+        Point::new(c.x + fw, c.y + fh),
+        Point::new(c.x - fw, c.y + fh),
+    ]
+}
+
+/// Homographie de translation.
+fn translation(d: Point) -> Homography {
+    Homography {
+        m: [1.0, 0.0, d.x, 0.0, 1.0, d.y, 0.0, 0.0, 1.0],
+    }
 }
 
 impl PointTracker {
@@ -148,15 +209,16 @@ impl PointTracker {
         setup: PointSetup,
         options: PointOptions,
     ) -> Result<Self, PointError> {
-        let plane = Plane::from_frame(frame);
-        Self::on_plane(&plane, setup, options)
+        Self::on_frame(&SharedFrame::new(frame), setup, options)
     }
 
-    pub(crate) fn on_plane(
-        plane: &Plane,
+    /// Pose le point sur une image déjà préparée.
+    pub fn on_frame(
+        frame: &SharedFrame,
         setup: PointSetup,
         options: PointOptions,
     ) -> Result<Self, PointError> {
+        let plane = &frame.plane;
         let (fw, fh) = setup.feature;
         let c = setup.center;
         if !(fw >= 2.0 && fh >= 2.0)
@@ -179,7 +241,87 @@ impl PointTracker {
             center: c,
             velocity: Point::default(),
             stopped: false,
+            reference: Reference::new(
+                &frame.pyramid,
+                &feature_rect(c, setup.feature),
+                &[],
+                Motion::Similarity,
+            ),
+            shape: Homography::IDENTITY,
+            anchor: c,
+            origin: Crop::around(plane, c, (2.0 * fw + 8.0, 2.0 * fh + 8.0), Prefilter::None),
         })
+    }
+
+    /// Recommence le motif à `center` dans `frame` (politique « adapter »).
+    fn adapt_at(&mut self, frame: &SharedFrame, center: Point) {
+        let (fw, fh) = self.setup.feature;
+        self.reference = Reference::new(
+            &frame.pyramid,
+            &feature_rect(center, self.setup.feature),
+            &[],
+            Motion::Similarity,
+        );
+        self.shape = Homography::IDENTITY;
+        self.anchor = center;
+        self.origin = Crop::around(
+            &frame.plane,
+            center,
+            (2.0 * fw + 8.0, 2.0 * fh + 8.0),
+            Prefilter::None,
+        );
+    }
+
+    /// Le motif cherché par corrélation, redessiné à la forme courante (rotation, échelle) :
+    /// sans lui, un motif qui a tourné de 20° ne ressemble plus à son départ.
+    fn redraw_template(&mut self) {
+        let m = self.shape.m;
+        let still = (m[0] - 1.0).abs() < 0.01
+            && m[1].abs() < 0.01
+            && m[3].abs() < 0.01
+            && (m[4] - 1.0).abs() < 0.01;
+        if still || self.options.adapt {
+            if !self.options.adapt {
+                self.template = self.original.clone();
+            }
+            return;
+        }
+        let Some(back) = self.shape.inverse() else {
+            return;
+        };
+        let size = template_size(self.setup.feature);
+        let pad = filter_pad(self.options.prefilter) + 1.0;
+        let (w, h) = (size.0 + 2 * pad as usize, size.1 + 2 * pad as usize);
+        let (cx, cy) = ((w as f64 - 1.0) / 2.0, (h as f64 - 1.0) / 2.0);
+        // Centre du motif dans l'image courante, à la forme courante.
+        let here = self.shape.apply(self.anchor);
+        let mut data = Vec::with_capacity(w * h);
+        for j in 0..h {
+            for i in 0..w {
+                let p = Point::new(here.x + i as f64 - cx, here.y + j as f64 - cy);
+                let s = self.origin.to_local(back.apply(p));
+                data.push(self.origin.plane.sample(s.x, s.y));
+            }
+        }
+        let wide = apply_filter(
+            &Plane {
+                width: w,
+                height: h,
+                data,
+            },
+            self.options.prefilter,
+        );
+        let p = pad as usize;
+        let mut cut = Vec::with_capacity(size.0 * size.1);
+        for j in 0..size.1 {
+            let row = (j + p) * w + p;
+            cut.extend_from_slice(&wide.data[row..row + size.0]);
+        }
+        self.template = Plane {
+            width: size.0,
+            height: size.1,
+            data: cut,
+        };
     }
 
     pub fn is_stopped(&self) -> bool {
@@ -188,11 +330,12 @@ impl PointTracker {
 
     /// Cherche le point dans l'image suivante (dans l'ordre de l'analyse, avant ou arrière).
     pub fn step(&mut self, frame: &GrayFrame) -> PointStep {
-        let plane = Plane::from_frame(frame);
-        self.step_plane(&plane)
+        self.step_on(&SharedFrame::new(frame))
     }
 
-    pub(crate) fn step_plane(&mut self, plane: &Plane) -> PointStep {
+    /// Comme `step`, sur une image déjà préparée (partagée par tous les points).
+    pub fn step_on(&mut self, frame: &SharedFrame) -> PointStep {
+        let plane = &frame.plane;
         let stopped = |center| PointStep {
             center,
             confidence: 0.0,
@@ -203,10 +346,37 @@ impl PointTracker {
             return stopped(self.center);
         }
         let predicted = self.center.plus(self.velocity);
-        let Some(found) = self.search(plane, predicted) else {
+        self.redraw_template();
+        let Some(mut found) = self.search(plane, predicted) else {
             self.stopped = true;
             return stopped(self.center);
         };
+        // Recalage direct du motif de départ, à partir de la place trouvée et de la forme de
+        // l'image précédente. Gardé s'il reste près de la place trouvée (sinon la corrélation
+        // avait raison et le recalage a glissé ailleurs).
+        let mut aligned_shape = None;
+        if self.options.subpixel
+            && let Some(reference) = &self.reference
+        {
+            let moved = found.center.minus(self.shape.apply(self.anchor));
+            let reach = self.setup.feature.0.max(self.setup.feature.1) / 2.0;
+            let aligned = self
+                .shape
+                .then(&translation(moved))
+                .and_then(|guess| reference.align(&frame.pyramid, &guess, 1, 0.0))
+                .filter(|a| {
+                    // D'une image à la suivante, la forme change peu (8 % au plus par coefficient) :
+                    // un recalage qui tord le motif s'est ajusté sur autre chose.
+                    let (m, s) = (a.model.m, self.shape.m);
+                    let steady = [0, 1, 3, 4].iter().all(|&i| (m[i] - s[i]).abs() < 0.08);
+                    steady && a.model.apply(self.anchor).distance(found.center) < reach
+                });
+            if let Some(a) = aligned {
+                found.center = a.model.apply(self.anchor);
+                found.confidence = aligned_confidence(&a);
+                aligned_shape = Some(a.model);
+            }
+        }
         let high = found.confidence >= self.options.threshold;
         let state = if high {
             PointState::Tracked
@@ -240,9 +410,20 @@ impl PointTracker {
             self.velocity = center.minus(self.center);
         }
         self.center = center;
+        if state != PointState::Extrapolated
+            && let Some(shape) = aligned_shape
+        {
+            self.shape = shape;
+        } else {
+            // Sans recalage : la forme garde sa déformation et suit la position.
+            let moved = center.minus(self.shape.apply(self.anchor));
+            self.shape = self.shape.then(&translation(moved)).unwrap_or(self.shape);
+        }
         let size = template_size(self.setup.feature);
         if state == PointState::Adapted {
             self.template = sample_patch(plane, center, size, self.options.prefilter);
+            self.original = self.template.clone();
+            self.adapt_at(frame, center);
         } else if self.options.adapt && high && found.confidence >= ADAPT_CONFIDENCE {
             let last = sample_patch(plane, center, size, self.options.prefilter);
             self.template = blend(&self.original, &last, ADAPT_ORIGINAL_SHARE);

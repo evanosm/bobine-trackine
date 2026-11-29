@@ -24,6 +24,7 @@ use crate::geometry::Similarity;
 use crate::image::{GrayFrame, Point, Rect};
 use crate::points::{
     BelowPolicy, PointError, PointOptions, PointSetup, PointState, PointTracker, Prefilter,
+    SharedFrame,
 };
 use crate::region::{Confidence, RegionError, RegionParams, RegionTracker, TrackMode, TrackStep};
 use crate::stabilize::{MotionEstimator, MotionParams, Smoothing, StabilizeParams, stabilize};
@@ -440,6 +441,8 @@ fn track_points(
     let first = set
         .frame_at(order[0])?
         .ok_or_else(|| Failure::new("bad_header", "no frames"))?;
+    // Plan de calcul et pyramide une fois par image, pour tous les points.
+    let shared_first = SharedFrame::new(&first);
     let mut trackers = Vec::with_capacity(p.points.len());
     for point in &p.points {
         let all = [
@@ -466,14 +469,15 @@ fn track_points(
                 point.search_h.clamp(feature.1 + 2.0, 400.0),
             ),
         };
-        let tracker = PointTracker::new(&first, setup, options).map_err(|e| match e {
-            PointError::Outside => {
-                Failure::new("bad_region", format!("point {} is outside", point.id))
-            }
-            PointError::TooUniform => {
-                Failure::new("too_uniform", format!("point {} is too uniform", point.id))
-            }
-        })?;
+        let tracker =
+            PointTracker::on_frame(&shared_first, setup, options).map_err(|e| match e {
+                PointError::Outside => {
+                    Failure::new("bad_region", format!("point {} is outside", point.id))
+                }
+                PointError::TooUniform => {
+                    Failure::new("too_uniform", format!("point {} is too uniform", point.id))
+                }
+            })?;
         trackers.push(tracker);
     }
     progress(1.0 / wanted as f64);
@@ -486,12 +490,13 @@ fn track_points(
             set.next_frame()?
         };
         let Some(frame) = frame else { break };
+        let shared = SharedFrame::new(&frame);
         let mut points = Vec::new();
         for (tracker, point) in trackers.iter_mut().zip(&p.points) {
             if tracker.is_stopped() {
                 continue;
             }
-            let step = tracker.step(&frame);
+            let step = tracker.step_on(&shared);
             if step.state == PointState::Stopped {
                 continue;
             }
