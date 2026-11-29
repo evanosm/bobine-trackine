@@ -451,3 +451,48 @@ Limites et points ouverts :
   amène l'espace, pas l'inverse.
 - Vu dans Chromium avec un faux Bobine (espace à 1 280 × 720 et 1 920 × 1 080, lanceur à 360 et 375 px, thèmes
   clair et sombre, états vide, en cours et perdu), pas encore dans Bobine 0.6.5.
+
+## 15. État de la 2.2 (2026-11-29, branche `feat/2.2-ui`) : une seule entrée, une interface d'outil pro
+
+Retour de l'utilisateur sur la 2.1 : l'interface « fait IA », et la bibliothèque montrait deux entrées (Trackine et
+Espace de suivi). Références voulues : les logiciels de suivi professionnels (un suivi = un calque, des onglets de
+paramètres) et le panneau Suivi d'After Effects, sans leurs icônes, noms ni visuels. Fait :
+
+- **Une seule entrée** : le panneau `trackine` de la bibliothèque est retiré, le panneau `workspace` (sur la scène)
+  s'appelle « Trackine ». Ce que faisait le lanceur y vit : le clip choisi (en tête des calques), les suivis déjà
+  faits (les calques, tirés de `summary`), le calcul en cours (dans la barre d'outils, avec Annuler, même sans
+  clip). Les commandes ouvrent l'espace comme en 2.1 ; un calcul lancé reste visible quand on y revient.
+- **Calques de suivi** (`src/layers.ts`, pur et testé) : Points, Surface, Caméra, Stabilisation, un par masque du
+  clip ; nom modifiable, couleur (celles des étiquettes de Bobine), œil, cadenas, plage suivie en numéros d'image ;
+  « + » en ajoute un, « − » supprime le calque et son suivi (message `layer-clear`, la logique remet le suivi à vide ;
+  second clic pour confirmer). Le calque choisi porte les réglages ; l'affichage est gardé par clip dans le
+  navigateur de l'iframe.
+- **Barre d'outils fine** : Choisir, Ajouter un point, Dessiner une surface (un glissé tire un rectangle), Déplacer
+  l'image, Zoom (clic, Alt+clic) ; suivi en arrière, une image en arrière, une image en avant, en avant, arrêter ;
+  zoom et « Ajuster ». Icônes dessinées pour le plugin, une seule famille (traits de 1,25 px).
+- **Image** bord à bord, sur fond sombre dans les deux thèmes, tracés de 1 px à la couleur du calque, poignées
+  carrées.
+- **Barre de temps** dense : numéros d'image, une ligne par calque visible (le calque choisi en plein, images posées
+  en losanges), courbe de confiance du calque choisi, seuil, images douteuses.
+- **Onglets Suivi, Ajuster, Sortie** et « Appliquer » au bout des onglets. Tous les réglages de la 2.1 y sont
+  rangés ; nouveaux : taille du motif et de la zone de recherche du point choisi (Suivi), position X/Y du point à
+  l'image affichée (Ajuster). Les phrases d'aide sont passées en infobulles.
+- **Clavier** : V, A, S, H, Z (outils), T et Maj+T (suivre en avant, en arrière), G et Maj+G (une image), en plus de
+  ←/→, Maj, Suppr, 0, Espace et Échap (abandonne, puis ferme par `ui.closePanel`). Lettres libres dans Bobine.
+- Densité d'outil pro : 11 et 12 px, chiffres tabulaires, filets de 1 px, aucune carte, ombre ni dégradé ;
+  l'accent ne marque que l'état actif (outil, onglet) et « Appliquer » ; transitions de couleur de 120 ms en sortie
+  douce, rien d'autre, coupées en mouvement réduit.
+
+Aucun calcul n'a changé (`worker/` intact, protocole natif identique) ; la logique gagne seulement l'oubli d'un
+suivi (`pointsClear`, `surfaceClear`, `maskClear`, `cameraClear`).
+
+Limites et points ouverts :
+
+- Seul le calque choisi est tracé sur l'image (les modules d'outil ne tiennent que le suivi de leur calque) ; les
+  autres montrent leur plage dans la barre de temps.
+- Pas de choix de canal (le suivi compare la luminance) ; un seul calque Points, une surface et une caméra par clip,
+  comme la logique les garde.
+- Les réglages d'affichage des calques sont dans le navigateur, pas dans le projet.
+- Vu dans Chromium avec un faux Bobine (1 280 × 720 et 1 920 × 1 080, thèmes clair et sombre, états vide, calques,
+  calcul en cours, suivi perdu ; renommer, cacher, verrouiller, ajouter, supprimer, dessiner une surface, raccourcis,
+  Échap), pas encore dans Bobine 0.6.5.
