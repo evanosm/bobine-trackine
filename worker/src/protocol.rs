@@ -16,7 +16,8 @@
 //! - `camera_solve`, `camera_project`, `camera_plane` : caméra 3D (voir `camera/protocol.rs`) ;
 //! - `stab_analyze`, `stab_points`, `stab_solve`, `stab_estimate`, `stab_render` : stabilisateur
 //!   complet (voir `stab/protocol.rs`).
-//! - `ml_status`, `ml_mask_track` : IA locale, masque suivi par EdgeTAM (voir `ml/protocol.rs`,
+//! - `ml_status`, `ml_mask_track`, `ml_match` : IA locale, masque suivi par EdgeTAM et
+//!   correspondances XFeat (voir `ml/protocol.rs`, `ml/matching.rs`,
 //!   docs/ia.md).
 //!
 //! `frames` est le chemin relatif de l'en-tête renvoyé par `media.frames` (champ `header`).
@@ -76,6 +77,7 @@ pub fn handle_line(work_dir: &Path, line: &str, emit: &mut dyn FnMut(Value)) {
         // IA locale (docs/ia.md).
         "ml_status" => crate::ml::protocol::ml_status(work_dir),
         "ml_mask_track" => crate::ml::protocol::ml_mask_track(work_dir, params, &mut progress),
+        "ml_match" => crate::ml::matching::ml_match(work_dir, params, &mut progress),
         other => Err(Failure::new(
             "unknown_method",
             other.chars().take(64).collect::<String>(),

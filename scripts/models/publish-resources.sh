@@ -12,5 +12,5 @@ TAG="${2:-ia-1}"
 cd "$DIR"
 shasum -a 256 -c SHA256SUMS
 gh release create "$TAG" --repo evanosm/bobine-trackine --title "Ressources IA ($TAG)" \
-  --notes "ONNX Runtime (MIT) et poids EdgeTAM (Apache-2.0) pour Trackine. Sommes : SHA256SUMS." \
+  --notes "ONNX Runtime (MIT), poids EdgeTAM et XFeat (Apache-2.0) pour Trackine. Sommes : SHA256SUMS." \
   ./*.onnx ./*.json ./onnxruntime-* SHA256SUMS

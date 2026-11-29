@@ -4,7 +4,7 @@
 # resources.json (chemin, taille, somme, adresse) à recopier dans le manifeste. Rien n'est publié :
 # scripts/models/publish-resources.sh le fait (à lancer à la main).
 #
-#   bash scripts/models/prepare-resources.sh <dossier des modèles convertis> <sortie>
+#   bash scripts/models/prepare-resources.sh <EdgeTAM converti> <sortie> [<XFeat converti>]
 #
 # ONNX Runtime (MIT, Microsoft) vient des roues officielles de PyPI, sommes épinglées ci-dessous :
 # 1.32.0 partout, sauf macOS Intel (1.23.2, dernière version publiée pour x86_64).
@@ -55,6 +55,12 @@ done
 for f in edgetam_encoder.onnx edgetam_mem_attn.onnx edgetam_decoder.onnx edgetam_mem_enc.onnx edgetam.json; do
   cp "$MODELS/$f" "$OUT/$f"
   add_entry edgetam "" "$OUT/$f" "edgetam/$f"
+done
+
+for f in xfeat.onnx xfeat_sample.onnx; do
+  [[ -n "${3:-}" ]] || break
+  cp "$3/$f" "$OUT/$f"
+  add_entry xfeat "" "$OUT/$f" "xfeat/$f"
 done
 
 {

@@ -51,7 +51,7 @@ export type AiMaskResult = {
 export type AiStatus = {
   resources: "bobine" | "work";
   runtime: boolean;
-  models: { edgetam: boolean };
+  models: { edgetam: boolean; xfeat?: boolean };
 };
 
 /** Sommets du tracé par défaut : 32 suivent un corps (IoU ~0,98 avec le masque), 64 les détails. */

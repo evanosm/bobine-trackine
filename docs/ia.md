@@ -5,8 +5,8 @@ qui tournent sur la machine et ne coûtent rien à l'usage. L'IA retrouve l'obje
 affine au sous-pixel. Ce document est l'étude de faisabilité, puis le mode d'emploi de ce qui est fait.
 
 État : **EdgeTAM (masque par IA) marche dans le programme natif**, identique au modèle d'origine. Ce qui manque
-pour le livrer : une API de Bobine pour télécharger et garder les fichiers (§ 5). TAPNext et ALIKED/XFeat +
-LightGlue : étudiés, pas commencés (§ 8).
+pour le livrer : une API de Bobine pour télécharger et garder les fichiers (§ 5). Correspondances XFeat (`ml_match`) :
+faites et identiques à l'original. TAPNext : mesuré, trop lourd (388 Mo, ~1,9 s par image), écarté pour l'instant (§ 8).
 
 ## 1. Licences vérifiées (code ET poids, sur les dépôts officiels, le 2026-11-29)
 
@@ -62,20 +62,20 @@ image de 60.
 
 ## 3. Tailles
 
-| Fichier                                                      | Taille         | Compressé |
-| ------------------------------------------------------------ | -------------- | --------- |
-| EdgeTAM : 4 graphes ONNX + `edgetam.json` (f16)              | 28,5 Mo        | 25,9 Mo   |
-| ONNX Runtime macOS arm64 (1.32.0)                            | 35,3 Mo        | 9,8 Mo    |
-| ONNX Runtime macOS x64 (1.23.2, dernière version pour Intel) | 30,8 Mo        | 8,4 Mo    |
-| ONNX Runtime Linux x64 (1.32.0)                              | 34,8 Mo        | 13,1 Mo   |
-| ONNX Runtime Windows x64 (1.32.0)                            | 22,7 Mo        | 7,6 Mo    |
-| TAPNext / TAPNext++ (TrecViT-B, estimé)                      | ~180 Mo en f16 |           |
-| XFeat + LighterGlue (poids du dépôt, f32)                    | 6,2 + 10,8 Mo  |           |
-| ALIKED-n16 + LightGlue (f32)                                 | 2,7 + ~45 Mo   |           |
+| Fichier                                                      | Taille           | Compressé |
+| ------------------------------------------------------------ | ---------------- | --------- |
+| EdgeTAM : 4 graphes ONNX + `edgetam.json` (f16)              | 28,5 Mo          | 25,9 Mo   |
+| ONNX Runtime macOS arm64 (1.32.0)                            | 35,3 Mo          | 9,8 Mo    |
+| ONNX Runtime macOS x64 (1.23.2, dernière version pour Intel) | 30,8 Mo          | 8,4 Mo    |
+| ONNX Runtime Linux x64 (1.32.0)                              | 34,8 Mo          | 13,1 Mo   |
+| ONNX Runtime Windows x64 (1.32.0)                            | 22,7 Mo          | 7,6 Mo    |
+| BootsTAPNext (TrecViT-B, 194 M paramètres, mesuré)           | 388 Mo en f16    |           |
+| XFeat (2 graphes ONNX, f32) ; LighterGlue (non utilisé)      | 2,7 Mo ; 10,8 Mo | 2,5 Mo    |
+| ALIKED-n16 + LightGlue (f32)                                 | 2,7 + ~45 Mo     |           |
 
 Paquet (`pnpm build`, dossier `package/`, macOS arm64 seul) : 1,9 Mo avant ce lot (programme natif de 1,5 Mo,
 zip de 0,78 Mo), 2,5 Mo après (programme natif de 2,1 Mo : le code de l'IA et `ort`, sans ONNX Runtime ; zip de
-0,89 Mo). Pour quatre plateformes, environ +2,4 Mo en tout. Rien de lourd n'entre dans le paquet.
+0,92 Mo, avis de tiers compris). Pour quatre plateformes, environ +2,4 Mo en tout. Rien de lourd n'entre dans le paquet.
 
 ## 4. Vitesse et qualité d'EdgeTAM (mesures)
 
@@ -191,7 +191,7 @@ sur processeur).
 
 ### Méthodes du protocole
 
-`ml_status` `{}` → `{ resources: "bobine" | "work", runtime: bool, models: { edgetam: bool } }`.
+`ml_status` `{}` → `{ resources: "bobine" | "work", runtime: bool, models: { edgetam: bool, xfeat: bool } }`.
 
 `ml_mask_track` :
 
@@ -215,7 +215,7 @@ sur processeur).
   départ (pas de rotation entre images clés), poignées ajustées aux moindres carrés (un coin reste un coin) ;
 - `lost` : objet caché ou sorti (score d'objet négatif) ; le suivi continue et le retrouve quand il revient ;
   `doubtful` : IoU estimée < 0,5 ou aire qui double d'une image à l'autre ;
-- erreurs : `ml_missing` (message = `onnxruntime` ou `edgetam`), `ml_runtime`, `ml_model`, `ml_inference`,
+- erreurs : `ml_missing` (message = `onnxruntime`, `edgetam` ou `xfeat`), `ml_runtime`, `ml_model`, `ml_inference`,
   `bad_region` (tracé vide), `bad_format` (images en gris).
 
 ## 7. API pour l'interface (`src/ml/`)
@@ -243,16 +243,52 @@ Fonctions pures réutilisables (`src/ml/maskAi.ts`, testées dans `test/mlMaskAi
 `aiPathToLayer`, `aiKeys`, `aiMaskCommands`, `mergeAiFrames`, `asMaskAiMessage`, `aiReady`. Textes :
 `src/ml/text.ts` (à part de `i18n.ts`, pour ne pas croiser le chantier de l'interface).
 
-## 8. Suite : TAPNext, puis correspondances
+## 8. TAPNext (mesuré, écarté pour l'instant) et correspondances XFeat (fait)
 
-- **TAPNext** (`ml_track_points`, même réponse que `track_points` : `frames`, points, `confidence`, `state`) :
-  TrecViT-B en 256 × 256, une image après l'autre (version en ligne, récurrence LRU pas à pas). ~180 Mo en f16 :
-  téléchargement obligatoire. Export ONNX à faire du pas de récurrence (`tapnext_torch.py`, mode en ligne),
-  puis affinage sous-pixel par le Lucas-Kanade existant (`lk.rs`) autour de la position trouvée.
-- **Correspondances** : XFeat + LighterGlue d'abord (Apache-2.0, convolutions simples, 17 Mo, pensé pour le
-  processeur) ; ALIKED demande `deform_conv2d` (opérateur `DeformConv` d'ONNX, à vérifier). Usage : réinitialiser
-  le suivi de surface quand le classique doute, et donner à la caméra des correspondances sur les grands
-  mouvements.
+### TAPNext : trop lourd pour un modèle « léger »
+
+Mesuré avec `scripts/models/tapnext/export.py` (BootsTAPNext, poids Jax officiels convertis par
+`restore_model_from_jax_checkpoint`, un pas de suivi en ligne exporté en ONNX avec l'état de la récurrence en
+entrée et en sortie) :
+
+|                                    | BootsTAPNext (TrecViT-B, 256 × 256)                                                               |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Paramètres                         | 194 M : **388 Mo en f16** à télécharger (777 Mo en f32 ; TAPNext++ : point de contrôle de 2,5 Go) |
+| Temps par image, 16 points, ce Mac | PyTorch processeur 877 ms ; ONNX Runtime processeur **1 931 ms**                                  |
+| État gardé d'une image à l'autre   | 12 blocs × (1 024 + points) jetons × 768 × 4 valeurs : ~150 Mo                                    |
+
+Pour suivre quelques points, c'est 13 fois le poids d'EdgeTAM et trois fois son temps par image, sur une image
+réduite à 256 × 256 (précision au pixel de 256, donc ±4 pixels sur un plan 1080p avant affinage). Décision
+proposée : pas de TAPNext dans la 2.2 ; le revoir quand l'inférence passera sur le GPU (WGSL ou ONNX Runtime
+avec DirectML / CoreML). En attendant, la robustesse aux occultations des points vient de XFeat (ci-dessous) :
+un point perdu se retrouve par correspondance de descripteurs autour de sa dernière position, puis le
+Lucas-Kanade affine. `ml_track_points` n'est donc pas écrit.
+
+### XFeat : correspondances pour la surface et la caméra
+
+XFeat (2,7 Mo en ONNX, f32) plutôt qu'ALIKED + LightGlue : convolutions simples pensées pour le processeur,
+13,5 ms par image de 640 × 352 et 31 ms en 960 × 544 (ONNX Runtime, ce Mac), aucun opérateur exotique
+(ALIKED demande `deform_conv2d`), 17 fois plus léger que LightGlue. Appariement par plus proches voisins
+mutuels (comme `XFeat.match`), sans LighterGlue (qui passe par kornia) : à ajouter si les correspondances
+manquent sur les cas difficiles.
+
+Vérifié contre `XFeat.detectAndCompute` + `XFeat.match` (PyTorch) sur deux images d'un plan en voiture
+(640 × 360, 20 images d'écart) : 100 % des 2 048 points identiques sur chaque image, 906 correspondances contre
+905, toutes communes (`worker/tests/ml_xfeat.rs`).
+
+`ml_match` (images en GRIS, le lot du moteur classique) :
+
+```
+{ frames, pairs: [[a, b], …] (64 au plus), top_k?: 2048, min_cossim?: 0.82, within?: [{x, y}, …] }
+→ { pairs: [{ a, b, ta, tb, matches: [[xa, ya, xb, yb, similarité], …], homography?: [9], inliers?: n }] }
+```
+
+Positions au pixel près, repère du moteur classique (centre du pixel 0 en 0). `within` (tracé dans l'image `a`)
+garde les points de la surface et ajoute une homographie a → b par RANSAC (graine fixe) : la surface retrouvée
+dans `b`. Usages prévus pour le chantier des moteurs (`surface.rs`, `camera/`, à brancher par lui) : quand le
+suivi de surface doute ou perd, chercher la surface de la dernière image sûre dans l'image courante et repartir
+de l'homographie trouvée ; amorcer la caméra par des correspondances entre images éloignées. Côté plugin :
+`aiMatch()` dans `src/ml/match.ts`.
 
 ## 9. Vérifier, reproduire
 
@@ -261,11 +297,16 @@ Fonctions pures réutilisables (`src/ml/maskAi.ts`, testées dans `test/mlMaskAi
 python -I scripts/models/edgetam/export.py <dépôt EdgeTAM> <edgetam.pt> <sortie> --f16
 python -I scripts/models/edgetam/reference.py <dépôt EdgeTAM> <edgetam.pt> <sortie> <vidéo> <cas> \
   --frames 60 --box x0,y0,x1,y1            # images, masque de départ, référence PyTorch, miroir ONNX
-bash scripts/models/prepare-resources.sh <sortie> <release>   # ONNX Runtime + poids, SHA256SUMS, resources.json
+bash scripts/models/prepare-resources.sh <sortie> <release> <x>   # ONNX Runtime + poids, SHA256SUMS, resources.json
 # Ressources pour les tests : <res>/onnxruntime/libonnxruntime.dylib et <res>/edgetam/*
 cd worker
 TRACKINE_ML_RESOURCES=<res> TRACKINE_ML_CASE=<cas> cargo test --release --test ml_edgetam
 cargo run --release --example ml_quality -- <res> <cas>
+# XFeat : deux images grises, référence PyTorch, graphes dans <x> (à copier dans <res>/xfeat/)
+python -I scripts/models/xfeat/export.py <dépôt accelerated_features> <x> --pair a.png b.png
+TRACKINE_ML_RESOURCES=<res> TRACKINE_ML_XFEAT_CASE=<x> cargo test --release --test ml_xfeat
+# TAPNext (étude seulement) : taille et temps d'un pas en ligne
+python -I scripts/models/tapnext/export.py <dépôt tapnet> <bootstapnext_ckpt.npz> <sortie>
 ```
 
 Sans ces variables, les tests d'EdgeTAM ne vérifient rien et le disent ; les tests unitaires (`ml::`) tournent

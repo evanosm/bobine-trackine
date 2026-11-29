@@ -52,7 +52,10 @@ pub fn ml_status(work_dir: &Path) -> Result<Value, Failure> {
     Ok(json!({
         "resources": if std::env::var_os(RESOURCES_ENV).is_some() { "bobine" } else { "work" },
         "runtime": runtime_path(&resources).is_file(),
-        "models": { "edgetam": edgetam::available(&resources) },
+        "models": {
+            "edgetam": edgetam::available(&resources),
+            "xfeat": super::xfeat::available(&resources),
+        },
     }))
 }
 
