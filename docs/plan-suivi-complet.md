@@ -553,3 +553,39 @@ dessinée en quatre clics, calque enfant, image portée par la prédiction, « R
 télécharger, en cours, interrompu, prêt, grisé, puis en cours de suivi). Pas vérifié : le téléchargement réel par
 Bobine 0.6.6 (la release `ia-1` n'est pas encore publiée), un masque par IA et une surface retrouvée de bout en bout
 dans Bobine.
+
+## 16. État de la 2.3 (2026-11-29, branche `feat/2.3-onboarding`) : accueil et aide
+
+Demande de l'utilisateur : un accueil pour une interface dense à la première ouverture, et une aide à portée d'un
+bouton. Bobine a quitté les visites en bulles (0.4.3) ; ici l'accueil reste celui d'un outil pro : cinq étapes au
+plus, une phrase ou deux, passé en un geste. Fait :
+
+- **Accueil** (`src/guide.ts`, pur et testé ; affichage `src/workspace/guide.ts`) : posé sur la vraie interface,
+  une étape par zone (calques, image, barre d'outils, barre de temps, onglets et « Appliquer »). Un voile tiré du fond
+  de l'image couvre tout sauf la zone (`clip-path` pair-impair : la zone reste cliquable pour essayer), un filet de
+  1 px la borde, le texte se place du côté qui a la place, sinon dans la zone, toujours dans la vue. La méthode en
+  trois temps (poser, suivre, vérifier et appliquer) se lit en tête du texte, le temps de l'étape marqué. Une zone
+  cachée ou trop petite est passée (barre de temps d'un texte). Montré seul la première fois qu'un clip vidéo
+  s'affiche ; vu (passé, fini ou Échap) = noté dans le navigateur de l'iframe avec sa version (`GUIDE_VERSION` :
+  la monter le remontre une fois), une fois par session si le stockage manque.
+- **Clavier** : le clavier va où est le focus. Dans l'accueil, → et Entrée avancent, ← recule, Tab reste dedans ;
+  dans la zone essayée, les touches de l'espace marchent, Échap ferme l'accueil et jamais l'espace
+  (`overlayKeydown`, appelé avant le clavier de l'espace). Texte de l'étape en `aria-live`.
+- **Aide** : bouton « ? » au bout de la barre d'outils (ou ?, F1), volet à droite, l'espace inerte dessous ; Tab y
+  reste, Échap ou un clic à côté la ferment et rendent le focus. « Revoir l'accueil », la méthode, une fiche par
+  outil (points, surface, masque, masque par IA, caméra, stabiliser : quand, comment, attention), les raccourcis et
+  l'adresse du README en texte (le SDK n'a pas de méthode pour ouvrir un lien).
+- **Une seule table des raccourcis** : `KEY_BINDINGS` (`src/stageGeometry.ts`) ; `keyAction` la lit, la fiche de l'aide,
+  les infobulles des boutons de suivi et les textes (« {track} suit… ») en tirent les touches (`src/help.ts`). Maj
+  s'écrit « Shift » en anglais, Cmd sur Mac et Ctrl ailleurs (les infobulles disaient « Maj+T » en anglais).
+- **État vide** : un clip où rien n'est posé ni suivi dit en une ligne, sous ses calques, par où commencer (touches
+  de la table). Pas d'autre texte permanent.
+- Animation : fondu de 160 ms, découpe et texte qui glissent en 200 ms d'une zone à l'autre, sortie douce sans
+  dépassement ; rien au premier placement ; coupé en mouvement réduit (vérifié : durées à 0).
+
+Vérifié : tests unitaires (une seule fois, version, sans stockage, clavier, zones cachées, placement à 1 280 × 720 et
+1 920 × 1 080, fiche = table) et tests dans un DOM (happy-dom, ajouté en dépendance de développement : relance depuis
+l'aide, Échap sans fermer l'espace, même focus dans la zone essayée, navigation, Tab piégé). Chromium avec le faux
+Bobine : chaque étape à 1 280 × 720 et 1 920 × 1 080 en sombre et en clair, l'aide, l'état vide, mouvement réduit,
+anglais. Pas vérifié : dans Bobine 0.6.6 (focus de l'iframe à l'ouverture du panneau, F1 si Bobine le prend avant),
+avec un lecteur d'écran.

@@ -128,9 +128,23 @@ Clavier, quand l'espace a le focus :
 | Échap                  | Abandonner ce qui est en cours, puis revenir au montage                 |
 | Ctrl/Cmd+Z             | Annuler la dernière étape de l'espace, sinon celle du montage           |
 | Ctrl/Cmd+Maj+Z, Ctrl+Y | Refaire                                                                 |
+| ?, F1                  | Ouvrir ou fermer l'aide                                                 |
 
 Ces lettres sont libres dans Bobine (V y choisit aussi l'outil de sélection) ; Ctrl/Cmd avec une autre touche n'est jamais
 retenu. La caméra et le stabilisateur s'analysent d'un coup sur tout le clip : seul « Suivre en avant » (T) sert.
+La table qui fait foi est `KEY_BINDINGS` (`src/stageGeometry.ts`) : le clavier la lit, la fiche de l'aide l'affiche.
+
+**Accueil et aide** (2.3). À la première ouverture de l'espace sur un clip vidéo, un accueil en cinq étapes se pose
+sur la vraie interface : calques, image, barre d'outils, barre de temps, onglets et « Appliquer ». Chaque étape
+assombrit le reste et laisse la zone cliquable pour essayer tout de suite ; le texte suit la méthode (poser, suivre,
+vérifier et appliquer) et cite les touches lues dans la table. → et Entrée avancent, ← recule, Échap ou « Passer »
+ferment l'accueil pour de bon (sans fermer l'espace) ; une zone cachée (barre de temps d'un texte) est passée.
+L'accueil vu est noté dans le navigateur de l'iframe (`trackine.guide`, numéro de version : le monter le remontre
+une fois après un gros changement) ; sans stockage, il se montre une fois par session. Le bouton « ? » au bout de la
+barre d'outils (ou ?, F1) ouvre l'aide, un volet à droite : « Revoir l'accueil », la méthode, une fiche par outil
+(quand s'en servir, comment, pièges : surface plane seulement, 64 Mo à télécharger et environ 0,6 s par image pour
+le masque par IA…), les raccourcis et l'adresse de ce README (en texte : le bac à sable n'ouvre pas de lien). Un
+clip sans rien de posé dit en une ligne, sous ses calques, par où commencer.
 
 Annuler, refaire : l'espace a sa propre pile d'étapes (100 au plus, par clip). Une étape : un geste sur l'image
 (poser, glisser ou supprimer un point, un coin de surface, un tracé de masque corrigé ; un glissé compte pour une
