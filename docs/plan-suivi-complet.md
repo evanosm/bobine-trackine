@@ -445,7 +445,7 @@ Limites et points ouverts :
 - `media.thumbnail` de Bobine 0.6.4 borne la hauteur à 256 px et arrondit l'instant au dixième de seconde
   (`get_thumbnail`, `THUMBNAIL_MAX_HEIGHT`) : l'espace demande déjà la taille affichée et l'image exacte. Relever ces
   bornes côté Bobine (jusqu'à 2160 px, instant à l'image) suffit pour la précision au pixel, sans rien changer ici.
-- Une touche frappée dans l'iframe ne remonte pas à Bobine : Ctrl/Cmd+Z n'annule rien depuis l'espace. À ajouter
+- Une touche frappée dans l'iframe ne remonte pas à Bobine : Ctrl/Cmd+Z n'annule rien depuis l'espace (réglé en 2.2, §15). À ajouter
   côté Bobine et SDK (relais des raccourcis de l'historique, ou méthode `history.undo`).
 - La barre de temps ne déplace pas la tête de lecture de Bobine (pas de méthode dans le SDK) ; la tête de lecture
   amène l'espace, pas l'inverse.
@@ -496,3 +496,24 @@ Limites et points ouverts :
 - Vu dans Chromium avec un faux Bobine (1 280 × 720 et 1 920 × 1 080, thèmes clair et sombre, états vide, calques,
   calcul en cours, suivi perdu ; renommer, cacher, verrouiller, ajouter, supprimer, dessiner une surface, raccourcis,
   Échap), pas encore dans Bobine 0.6.5.
+
+### 15.1 Annuler dans l'espace (2026-11-29, demande de l'utilisateur)
+
+Ctrl/Cmd+Z annule, Ctrl/Cmd+Maj+Z et Ctrl+Y refont, dans l'espace même :
+
+- **Pile locale** (`src/undo.ts`, pur et testé) : un geste sur l'image (un glissé = une étape), un calque ajouté,
+  supprimé, renommé, recoloré, caché, verrouillé, un réglage (une saisie d'un même champ = une étape), une analyse
+  (son résultat d'un bloc). 100 étapes par clip.
+- **Suivis gardés par la logique** : les vues envoyées à l'espace sont allégées (une position sur `n`, arrondies),
+  on ne restaure donc jamais depuis elles. L'espace marque l'étape (`history-step`) avant d'envoyer ses changements ;
+  la logique (`src/tools/history.ts`) garde les données complètes d'un suivi à sa première modification dans
+  l'étape, puis, sur `history`, les remet, les réécrit chez le programme natif et renvoie la vue. Une correction de
+  point annulée efface donc aussi la réanalyse qu'elle avait relancée ; la liste des points retirés du
+  stabilisateur suit le même chemin. Rien n'est réécrit côté calcul.
+- **Sans étape** : l'analyse de toute la caméra, celle du stabilisateur (cache du programme natif) et « Appliquer »
+  (la proposition est dans l'historique de Bobine) ; les choix de sortie des points, de la surface et de la caméra.
+- **Pile vide** : relais à Bobine par `bobine.history.undo()` / `redo()` (SDK 0.7.0, Bobine 0.6.6, d'où
+  `engines.bobine >=0.6.6`) ; une Bobine plus ancienne répond `unknown_method`, l'espace le dit une fois et n'essaie
+  plus. Dans un champ de saisie, Ctrl/Cmd+Z reste au champ.
+- Vu dans Chromium avec le faux Bobine (étapes et messages envoyés, œil annulé, relais puis note unique) ; la
+  restauration côté logique est testée en unitaire (`createHistory`), pas encore de bout en bout dans Bobine 0.6.6.
