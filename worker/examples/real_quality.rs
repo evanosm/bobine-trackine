@@ -33,6 +33,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Instant;
+use trackine_worker::geometry::Homography;
 use trackine_worker::image::{GrayFrame, Point};
 use trackine_worker::lk::{LkParams, PointStatus, Pyramid, track_points};
 use trackine_worker::protocol::handle_line;
@@ -168,6 +169,9 @@ struct Annotations {
 #[derive(Deserialize)]
 struct AnnotatedTrack {
     id: String,
+    /// Surface (nom du plan) sur laquelle le point est posé : sert à juger le suivi de surface.
+    #[serde(default)]
+    plane: Option<String>,
     frames: std::collections::BTreeMap<String, [f64; 2]>,
 }
 
@@ -459,8 +463,8 @@ fn run_points(
             let id: usize = p["id"].as_str().unwrap_or("p0")[1..].parse().unwrap_or(0);
             if std::env::var("DIAG").is_ok() {
                 eprintln!(
-                    "point p{id} image {index} confiance {} {}",
-                    p["confidence"], p["state"]
+                    "point p{id} image {index} confiance {} {} x {} y {}",
+                    p["confidence"], p["state"], p["x"], p["y"]
                 );
             }
             if index < count && id < starts.len() {
@@ -661,6 +665,34 @@ fn surface_bench(
                     .truth
                     .push(worst_corner(&q.map(|c| c.scale(lot.k)), &truth)),
                 None => row.note.push_str(&format!("perdu avant {f} ; ")),
+            }
+        }
+    }
+    // Points annotés posés sur cette surface : portés par l'homographie suivie (coins de
+    // l'image 0 → coins de l'image f), comparés à leur place annotée.
+    let on_plane = notes
+        .into_iter()
+        .flat_map(|n| &n.points)
+        .filter(|t| t.plane.as_deref() == Some(quad.name.as_str()));
+    let start = corners.map(|c| c.scale(lot.k));
+    for track in on_plane {
+        let Some(origin) = track.frames.get("0").map(|v| Point::new(v[0], v[1])) else {
+            continue;
+        };
+        for (k, v) in &track.frames {
+            let Ok(f) = k.parse::<usize>() else { continue };
+            if f == 0 || f >= lot.count {
+                continue;
+            }
+            let truth = Point::new(v[0], v[1]);
+            let found = forward
+                .get(f)
+                .copied()
+                .flatten()
+                .and_then(|q| Homography::fit(&start, &q.map(|c| c.scale(lot.k))));
+            match found {
+                Some(h) => row.truth.push(h.apply(origin).distance(truth)),
+                None => row.note.push_str(&format!("{} perdu à {f} ; ", track.id)),
             }
         }
     }

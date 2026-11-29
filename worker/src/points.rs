@@ -420,12 +420,14 @@ struct Crop {
 impl Crop {
     /// Découpe de demi-côtés `half` autour de `center`, ramenée dans l'image, puis traitée.
     fn around(plane: &Plane, center: Point, half: (f64, f64), filter: Prefilter) -> Crop {
+        // Au plus à l'avant-dernier pixel : la découpe garde au moins deux pixels de côté, même
+        // pour un centre prédit hors de l'image (sinon `clamp` paniquait, min > max).
         let x0 = (center.x - half.0)
             .floor()
-            .clamp(0.0, plane.width as f64 - 1.0);
+            .clamp(0.0, plane.width as f64 - 2.0);
         let y0 = (center.y - half.1)
             .floor()
-            .clamp(0.0, plane.height as f64 - 1.0);
+            .clamp(0.0, plane.height as f64 - 2.0);
         let x1 = (center.x + half.0)
             .ceil()
             .clamp(x0 + 1.0, plane.width as f64 - 1.0);

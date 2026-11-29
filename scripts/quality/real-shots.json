@@ -4,8 +4,80 @@
       "name": "tos-panel",
       "license": "CC-BY 3.0, Blender Foundation (Tears of Steel, mango.blender.org), plan brut 02_3a",
       "tests": "surface plane (appareil), perspective, main qui passe devant",
-      "surfaces": [],
-      "masks": []
+      "surfaces": [
+        {
+          "name": "plaque",
+          "corners": [
+            [
+              270,
+              124
+            ],
+            [
+              1544,
+              76
+            ],
+            [
+              1600,
+              376
+            ],
+            [
+              280,
+              456
+            ]
+          ]
+        },
+        {
+          "name": "appareil",
+          "corners": [
+            [
+              270,
+              124
+            ],
+            [
+              1544,
+              76
+            ],
+            [
+              1610,
+              640
+            ],
+            [
+              420,
+              720
+            ]
+          ]
+        }
+      ],
+      "masks": [
+        {
+          "name": "plaque",
+          "method": "perspective",
+          "outline": [
+            [
+              270,
+              124
+            ],
+            [
+              1544,
+              76
+            ],
+            [
+              1600,
+              376
+            ],
+            [
+              280,
+              456
+            ]
+          ]
+        }
+      ],
+      "points_in": [
+        250,
+        60,
+        1400,
+        680
+      ]
     },
     {
       "name": "tos-room",
