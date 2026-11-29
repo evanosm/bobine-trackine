@@ -375,7 +375,7 @@ async function onSurfaceMessage(message: SurfaceMessage): Promise<void> {
   if (after && !isBusy()) await surfaceRun(ctx, message.clip, "forward", null, t);
 }
 
-/** La surface du clip, résumée pour le lanceur (rien tant qu'elle n'est pas posée). */
+/** La surface du clip, résumée en calque de l'espace (rien tant qu'elle n'est pas posée). */
 export async function surfaceSummary(ctx: Context, clipId: string): Promise<SummaryItem[]> {
   const found = await sessionFor(ctx, clipId);
   if ("reason" in found) return [];
@@ -390,4 +390,12 @@ export function registerSurface(): void {
     const message = asSurfaceMessage(data);
     if (message) void onSurfaceMessage(message).catch((error: unknown) => console.error(error));
   });
+}
+
+/** Calque « Surface » supprimé dans l'espace : la surface du clip repart de rien. */
+export async function surfaceClear(ctx: Context, clipId: string): Promise<void> {
+  const found = await sessionFor(ctx, clipId);
+  if ("reason" in found) return;
+  const { data } = found.session;
+  change(found.session, emptySurface(data.clip, data.media, data.source));
 }

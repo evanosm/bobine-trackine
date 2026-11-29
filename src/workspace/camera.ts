@@ -253,14 +253,16 @@ function drawTools(): void {
   $("c-status").textContent = statusText();
   $("c-status").dataset.status = view?.status ?? "none";
   const ready = solved();
-  $("c-hint").hidden = !ready;
-  $("c-hint").textContent = say(
+  // Comment choisir des points : en infobulle sur la ligne « Choix ».
+  $("c-selection-label").title = say(
     view?.status === "rotation_only" || !canCornerPin ? "cameraHintNulls" : "cameraHint",
   );
-  $("c-selection-bar").hidden = !ready;
-  $("c-selection").textContent =
-    selected.length === 0 ? say("noPointChosen") : say("pointsChosen", { count: selected.length });
-  $<HTMLButtonElement>("c-clear").hidden = selected.length === 0;
+  $("c-selection").textContent = !ready
+    ? say("cameraNotSolved")
+    : selected.length === 0
+      ? say("noPointChosen")
+      : say("pointsChosen", { count: selected.length });
+  $<HTMLButtonElement>("c-clear").disabled = selected.length === 0;
   $<HTMLButtonElement>("c-solve").hidden = !view?.status;
   $<HTMLButtonElement>("c-solve").disabled = state.busy;
   // Sorties : un plan demande une vraie profondeur (pas une rotation seule) et l'effet de coins.
@@ -352,9 +354,6 @@ function onRect(at: Vec2): boolean {
 
 export const cameraTool: PanelTool = {
   id: "camera",
-  short: "shortCamera",
-  line: "lineCamera",
-  choice: true,
 
   setup() {
     labels([
@@ -362,7 +361,9 @@ export const cameraTool: PanelTool = {
       ["c-length-label", "fieldFocalLength"],
       ["c-sensor-label", "fieldSensor"],
       ["c-detail-label", "fieldDetail"],
-      ["c-apply-label", "fieldApplyTo"],
+      ["c-apply-label", "fieldType"],
+      ["c-status-label", "fieldState"],
+      ["c-selection-label", "fieldChoice"],
       ["c-target-label", "fieldTarget"],
       ["c-size-label", "fieldSize"],
       ["c-angle-label", "fieldAngle"],
@@ -495,6 +496,12 @@ export const cameraTool: PanelTool = {
   },
 
   draw: drawTools,
+  wholeClip: true,
+  // « Suivre en avant » (T) analyse la caméra de tout le clip.
+  analyze() {
+    const clip = cameraClip();
+    if (clip && !state.busy) post({ type: "camera-solve", clip: clip.id });
+  },
   cancel() {
     if (!gesture && selected.length === 0) return false;
     gesture = null;

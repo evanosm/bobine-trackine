@@ -1,18 +1,37 @@
-// Coquille de l'espace de suivi (panneau `workspace`, posé sur toute la scène de Bobine) : la liste
-// des outils à gauche, l'image du clip au centre (zoom, déplacement, loupe), les réglages et
-// « Appliquer » à droite, la barre de temps dessous (image par image, analyse, confiance), le
-// clavier et les événements de Bobine. Ce que chaque outil montre et fait est dans son module
-// (`PanelTool`, `tool.ts`) : la coquille ne connaît que cette interface.
+// Coquille de Trackine (panneau `workspace`, posé sur toute la scène de Bobine) : la barre d'outils
+// en haut (outils d'édition, suivi comme une barre de lecture, zoom, calcul en cours), les calques
+// à gauche, l'image du clip au centre (zoom, déplacement, loupe), la barre de temps dessous
+// (numéros d'image, plages des calques, images posées, confiance) et les onglets de paramètres
+// en bas (Suivi, Ajuster, Sortie, puis « Appliquer »), le clavier et les événements de Bobine.
+// Ce que chaque outil montre et fait est dans son module (`PanelTool`, `tool.ts`) : la coquille ne
+// connaît que cette interface. Un calque = le suivi d'un outil sur le clip (`layers.ts`).
 import {
   activeSequence,
   applyTheme,
   bobine,
   type Project,
   type Selection,
+  type Theme,
   type Vec2,
 } from "@bobine/plugin-sdk";
 import { formatNumber, LANG, say, type TextKey } from "../i18n";
 import { jobCard } from "../jobCard";
+import {
+  addableLayers,
+  addLayer,
+  asSavedLayers,
+  LAYER_COLORS,
+  type Layer,
+  type LayerKind,
+  layerId,
+  listLayers,
+  NO_LAYERS,
+  neighbourOf,
+  parseLayerId,
+  removeLayer,
+  type SavedLayers,
+  setLayerPrefs,
+} from "../layers";
 import { fileName, fpsOf, mediaTimeAt, seconds, speedRate } from "../model";
 import { canCreateNull } from "../nullObject";
 import {
@@ -29,13 +48,18 @@ import { toSource, type View } from "../panelGeometry";
 import {
   type Camera,
   clampTime,
+  clickZoom,
+  EDIT_MODES,
+  type EditMode,
   fitCamera,
   keyAction,
   LOUPE,
   lastFrame,
   loupeCenter,
   loupeView,
+  MODE_KEYS,
   panBy,
+  rulerStep,
   type Span,
   stepTime,
   thumbHeight,
@@ -48,13 +72,13 @@ import {
 } from "../stageGeometry";
 import { panelTarget, type Target } from "../target";
 import type { Direction } from "../trackMessages";
-import { asWorkspaceMessage, WORKSPACE } from "../workspaceMessages";
+import { asWorkspaceMessage, type SummaryItem, WORKSPACE } from "../workspaceMessages";
 import type { PanelTool } from "./tool";
 
 // ── Outils ───────────────────────────────────────────────────────────────────────────────────
 let tools: PanelTool[] = [];
 
-/** L'outil du clip montré : le choix de l'utilisateur pour une vidéo, « Accrocher » pour un texte. */
+/** L'outil du clip montré : celui du calque choisi pour une vidéo, « Accrocher » pour un texte. */
 export function activeTool(): PanelTool | undefined {
   const t = state.target;
   if (!t) return undefined;
@@ -120,9 +144,15 @@ export function tips(items: [string, TextKey][]): void {
   for (const [id, key] of items) $(id).title = say(key);
 }
 
-/** Couleur d'une variable du thème de Bobine (la valeur de repli ne sert qu'hors de Bobine). */
+/** Élément témoin : une variable qui en mélange d'autres n'est résolue que posée sur une couleur. */
+const probe = document.createElement("i");
+probe.hidden = true;
+document.body.append(probe);
+
+/** Couleur d'une variable du thème, résolue pour le canvas (le repli ne sert qu'hors de Bobine). */
 export function cssColor(name: string, fallback: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+  probe.style.color = `var(${name}, ${fallback})`;
+  return getComputedStyle(probe).color || fallback;
 }
 
 /** Canvas à la taille où il est affiché (pixels de l'écran) ; `null` s'il est caché. */
@@ -139,6 +169,13 @@ export function sized(c: HTMLCanvasElement): CanvasRenderingContext2D | null {
   return c.getContext("2d");
 }
 
+/** Bouton d'icône : son nom en infobulle et pour les lecteurs d'écran, avec son raccourci. */
+function name(el: HTMLElement, text: string, key?: string): void {
+  const full = key ? `${text} (${key})` : text;
+  el.title = full;
+  el.setAttribute("aria-label", text);
+}
+
 // ── État ─────────────────────────────────────────────────────────────────────────────────────
 /** Ce que les outils lisent (et, pour `options` et `tool`, changent par `change` et les champs). */
 export const state: {
@@ -148,8 +185,10 @@ export const state: {
   target: Target | null;
   /** Réglages des réglages communs (stabiliser, accrocher). */
   options: Options;
-  /** Outil choisi pour un clip vidéo. */
+  /** Outil du calque choisi, pour un clip vidéo. */
   tool: Action;
+  /** Outil d'édition de la barre du haut : ce que fait un clic sur l'image. */
+  mode: EditMode;
   /** Un calcul est en cours (la logique le dit). */
   busy: boolean;
   job: Job | null;
@@ -165,6 +204,7 @@ export const state: {
   target: null,
   options: optionsFrom({}),
   tool: "track",
+  mode: "select",
   busy: false,
   job: null,
   canNull: false,
@@ -202,6 +242,11 @@ function spanOf(t: Target | null): Span | null {
   return { start, end, fps: fpsOf(t.media.info.fps) || 30 };
 }
 
+/** Numéro d'image (à partir de 1) d'un instant du média dans la plage du clip. */
+function frameNumber(span: Span, t: number): number {
+  return Math.round((t - span.start) * span.fps) + 1;
+}
+
 /** Instant de départ : début du texte, sinon sous la tête de lecture si elle est sur le clip. */
 function startTime(t: Target, span: Span): number {
   if (t.action === "follow") {
@@ -219,8 +264,14 @@ export const runEl = $<HTMLButtonElement>("run");
 export const canvas = $<HTMLCanvasElement>("frame");
 const stage = $<HTMLElement>("stage");
 const timebar = $<HTMLCanvasElement>("timebar");
-const toolList = $<HTMLElement>("tool-list");
-const presetEl = $<HTMLSelectElement>("preset");
+const layerList = $<HTMLElement>("layer-list");
+const addEl = $<HTMLSelectElement>("add-layer");
+const removeEl = $<HTMLButtonElement>("remove-layer");
+/** Préréglages : celui du stabilisateur et celui du texte accroché (un par onglet d'outil). */
+const PRESET_FIELDS: Partial<Record<Action, HTMLSelectElement>> = {
+  stabilize: $<HTMLSelectElement>("preset"),
+  follow: $<HTMLSelectElement>("follow-preset"),
+};
 const drawJob = jobCard($<HTMLElement>("ws-job"));
 
 const PRESET_TEXT: Record<PresetId | "custom", TextKey> = {
@@ -232,49 +283,72 @@ const PRESET_TEXT: Record<PresetId | "custom", TextKey> = {
   full: "presetFull",
   custom: "presetCustom",
 };
-let presetsOf: Action | null = null;
 
-/** Boutons d'analyse, rangés comme une barre de lecture ; leur texte est en infobulle. */
-const ANALYZE: [string, TextKey, Direction, number | null][] = [
-  ["back", "analyzeBack", "backward", null],
-  ["back-one", "analyzeBackOne", "backward", 1],
-  ["forward-one", "analyzeForwardOne", "forward", 1],
-  ["forward", "analyzeForward", "forward", null],
+/** Boutons de suivi, rangés comme une barre de lecture ; leur nom est en infobulle. */
+const ANALYZE: [string, TextKey, Direction, number | null, string][] = [
+  ["back", "analyzeBack", "backward", null, "Maj+T"],
+  ["back-one", "analyzeBackOne", "backward", 1, "Maj+G"],
+  ["forward-one", "analyzeForwardOne", "forward", 1, "G"],
+  ["forward", "analyzeForward", "forward", null, "T"],
 ];
+
+const MODE_TEXT: Record<EditMode, TextKey> = {
+  select: "modeSelect",
+  point: "modePoint",
+  surface: "modeSurface",
+  hand: "modeHand",
+  zoom: "modeZoom",
+};
+
+type Tab = "track" | "adjust" | "output";
+const TABS: Tab[] = ["track", "adjust", "output"];
+let tab: Tab = "track";
 
 function setupCommon(): void {
   document.documentElement.lang = LANG;
   labels([
-    ["tools-title", "toolsTitle"],
-    ["preset-label", "fieldPreset"],
     ["fit", "zoomFit"],
-    ["analyze-label", "analyzeGroup"],
-    ["note-hint", "emptyHint"],
+    ["layers-title", "layersTitle"],
+    ["add-label", "layerAdd"],
+    ["tab-track", "tabTrack"],
+    ["tab-adjust", "tabAdjust"],
+    ["tab-output", "tabOutput"],
+    ["preset-label", "fieldPreset"],
+    ["follow-preset-label", "fieldPreset"],
   ]);
-  tips([
-    ["zoom-out", "zoomOut"],
-    ["zoom-in", "zoomIn"],
-    ["fit", "tipFit"],
-    ["time-prev", "framePrev"],
-    ["time-next", "frameNext"],
-  ]);
-  for (const id of ["zoom-out", "zoom-in", "time-prev", "time-next"]) {
-    $(id).setAttribute("aria-label", $(id).title);
+  $("bar").setAttribute("aria-label", say("toolbar"));
+  for (const button of root.querySelectorAll<HTMLButtonElement>("#modes [data-mode]")) {
+    const mode = EDIT_MODES.find((m) => m === button.dataset.mode);
+    if (!mode) continue;
+    name(button, say(MODE_TEXT[mode]), MODE_KEYS[mode].toUpperCase());
+    button.addEventListener("click", () => setMode(mode));
   }
-  for (const [id, key, direction, steps] of ANALYZE) {
-    $(id).title = say(key);
-    $(id).setAttribute("aria-label", say(key));
-    $(id).addEventListener("click", () => {
-      if (!state.busy) activeTool()?.analyze?.(direction, steps);
+  name($("zoom-out"), say("zoomOut"));
+  name($("zoom-in"), say("zoomIn"));
+  $("fit").title = say("tipFit");
+  name($("time-prev"), say("framePrev"), "←");
+  name($("time-next"), say("frameNext"), "→");
+  name(removeEl, say("layerRemove"));
+  name($("stop"), say("analyzeStop"));
+  for (const [id, key, direction, steps, shortcut] of ANALYZE) {
+    name($(id), say(key), shortcut);
+    $(id).addEventListener("click", () => analyze(direction, steps));
+  }
+  $("stop").addEventListener("click", () => {
+    if (state.busy) void bobine.post({ type: "cancel" }).catch(() => undefined);
+  });
+  for (const [action, select] of Object.entries(PRESET_FIELDS)) {
+    select?.addEventListener("change", () => {
+      const preset = PRESETS[action as Action].find((p) => p.id === select.value);
+      if (preset) change(preset.apply(state.options));
     });
   }
-  $("analyze").setAttribute("aria-label", say("analyzeGroup"));
-  presetEl.addEventListener("change", () => {
-    const preset = state.target
-      ? PRESETS[actionOf(state.target)].find((p) => p.id === presetEl.value)
-      : undefined;
-    if (preset) change(preset.apply(state.options));
-  });
+  for (const button of root.querySelectorAll<HTMLButtonElement>(".tab")) {
+    button.addEventListener("click", () => {
+      const next = TABS.find((t) => t === button.dataset.tab);
+      if (next) setTab(next);
+    });
+  }
   $("form").addEventListener("submit", (e) => e.preventDefault());
   runEl.addEventListener("click", () => {
     if (!state.target || state.busy) return;
@@ -285,6 +359,12 @@ function setupCommon(): void {
   $("fit").addEventListener("click", () => setCamera(null));
   $("zoom-in").addEventListener("click", () => zoomCenter(1.5));
   $("zoom-out").addEventListener("click", () => zoomCenter(1 / 1.5));
+  addEl.addEventListener("change", () => {
+    const id = addEl.value;
+    addEl.value = "";
+    if (id) chooseLayer(id);
+  });
+  removeEl.addEventListener("click", removeLayerAsked);
   // La taille affichée change (scène redimensionnée) : on redessine à la bonne résolution.
   const resize = new ResizeObserver(() => drawFrame());
   resize.observe(stage);
@@ -294,47 +374,423 @@ function setupCommon(): void {
   setupKeys();
 }
 
-/** Liste des outils : ceux d'un clip vidéo, ou « Accrocher le texte » seul pour un texte. */
-function drawTools(): void {
+function analyze(direction: Direction, steps: number | null): void {
+  const tool = activeTool();
+  if (!tool?.analyze || state.busy || layerLocked()) return;
+  if (tool.wholeClip && (direction !== "forward" || steps !== null)) return;
+  if (tool.canAnalyze && !tool.canAnalyze()) return;
+  tool.analyze(direction, steps);
+}
+
+// ── Outils d'édition ─────────────────────────────────────────────────────────────────────────
+/** Outil d'édition : poser un point ou dessiner une surface amène sur le calque qui va avec. */
+function setMode(mode: EditMode): void {
   const t = state.target;
-  const listed =
-    t?.action === "follow" ? tools.filter((x) => x.id === "follow") : tools.filter((x) => x.choice);
-  const active = activeTool()?.id;
-  const key = listed.map((x) => x.id).join(",");
-  if (toolList.dataset.tools !== key) {
-    toolList.dataset.tools = key;
-    toolList.replaceChildren(
-      ...listed.map((tool) => {
-        const item = document.createElement("li");
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "tool";
-        button.dataset.tool = tool.id;
-        const name = document.createElement("span");
-        name.className = "tool-name";
-        name.textContent = say(tool.short);
-        const line = document.createElement("span");
-        line.className = "tool-line";
-        line.textContent = say(tool.line);
-        button.append(name, line);
-        button.addEventListener("click", () => chooseTool(tool));
-        item.append(button);
-        return item;
-      }),
-    );
-  }
-  for (const button of toolList.querySelectorAll<HTMLButtonElement>(".tool")) {
-    button.setAttribute("aria-pressed", String(button.dataset.tool === active));
-    button.disabled = !t;
+  if ((mode === "point" || mode === "surface") && t?.action !== "stabilize") return;
+  if (mode === "point" && state.tool !== "track") chooseLayer(layerId("track"));
+  if (mode === "surface" && state.tool !== "surface") chooseLayer(layerId("surface"));
+  state.mode = mode;
+  draw();
+}
+
+function drawModes(): void {
+  root.dataset.mode = state.mode;
+  const video = state.target?.action === "stabilize";
+  for (const button of root.querySelectorAll<HTMLButtonElement>("#modes [data-mode]")) {
+    const mode = button.dataset.mode;
+    button.setAttribute("aria-pressed", String(mode === state.mode));
+    button.disabled = !state.target || ((mode === "point" || mode === "surface") && !video);
   }
 }
 
-function chooseTool(tool: PanelTool): void {
-  if (!tool.choice || state.tool === tool.id) return;
+// ── Onglets ──────────────────────────────────────────────────────────────────────────────────
+/** Un onglet sert à l'outil s'il y range des champs (« Sortie » sert toujours : « Appliquer »). */
+function tabUsable(which: Tab, tool: PanelTool | undefined): boolean {
+  if (which === "output" || !tool) return true;
+  return root.querySelector(`#pane-${which} .fields[data-action="${tool.id}"]`) !== null;
+}
+
+function setTab(next: Tab): void {
+  tab = next;
+  drawTabs();
+}
+
+function drawTabs(): void {
+  const tool = activeTool();
+  if (!tabUsable(tab, tool)) tab = "track";
+  for (const which of TABS) {
+    const button = $<HTMLButtonElement>(`tab-${which}`);
+    button.setAttribute("aria-selected", String(which === tab));
+    button.tabIndex = which === tab ? 0 : -1;
+    button.disabled = !tabUsable(which, tool);
+    $(`pane-${which}`).hidden = which !== tab;
+  }
+}
+
+// ── Calques ──────────────────────────────────────────────────────────────────────────────────
+/** Suivis du clip tels que la logique les a résumés (`null` : pas encore reçus). */
+let summary: SummaryItem[] | null = null;
+let saved: SavedLayers = NO_LAYERS;
+let layers: Layer[] = [];
+/** Calque dont on édite le nom. */
+let renaming: string | null = null;
+let summaryTimer: ReturnType<typeof setTimeout> | undefined;
+
+const KIND_TOOL: Record<LayerKind, Action> = {
+  track: "track",
+  surface: "surface",
+  mask: "mask",
+  camera: "camera",
+  stabilize: "stabilize",
+};
+
+const storeKey = (clip: string) => `trackine.layers.${state.project?.id ?? ""}.${clip}`;
+
+/** Réglages d'affichage des calques du clip, gardés dans le navigateur (vide s'il refuse). */
+function loadSaved(clip: string): SavedLayers {
+  try {
+    const raw = localStorage.getItem(storeKey(clip));
+    return raw ? asSavedLayers(JSON.parse(raw)) : NO_LAYERS;
+  } catch {
+    return NO_LAYERS;
+  }
+}
+
+function storeSaved(next: SavedLayers): void {
+  saved = next;
+  const t = state.target;
+  if (t?.action !== "stabilize") return;
+  try {
+    localStorage.setItem(storeKey(t.video.clip.id), JSON.stringify(next));
+  } catch {
+    // Stockage refusé (navigation privée) : les réglages valent pour la séance.
+  }
+}
+
+/** Masques du clip vidéo montré, dans leur ordre. */
+function clipMasks(): string[] {
+  const t = state.target;
+  return t?.action === "stabilize" ? (t.video.clip.props.masks ?? []).map((m) => m.id) : [];
+}
+
+/** Calque de l'outil choisi (le masque précis pour l'outil « Masque »). */
+function activeLayerId(): string | null {
+  const t = state.target;
+  if (t?.action !== "stabilize") return null;
+  const tool = activeTool();
+  if (!tool) return null;
+  return tool.layer ? tool.layer() : layerId(state.tool as LayerKind);
+}
+
+function activeLayer(): Layer | null {
+  const id = activeLayerId();
+  return layers.find((l) => l.id === id) ?? null;
+}
+
+function layerLocked(): boolean {
+  return activeLayer()?.locked === true;
+}
+
+/** Couleur d'un calque sur l'image (toujours la variante claire : le lecteur est sombre). */
+function viewerColor(color: number): string {
+  const name = LAYER_COLORS[color] ?? "blue";
+  return cssColor(`--on-viewer-${name}`, "#6ea8fe");
+}
+
+/** Couleur d'un calque sur le fond du thème (barre de temps, pastille). */
+function themeColor(color: number): string {
+  return cssColor(`--layer-${LAYER_COLORS[color] ?? "blue"}`, "#6ea8fe");
+}
+
+function layerName(layer: Layer): string {
+  if (layer.name) return layer.name;
+  if (layer.kind === "mask") return say("maskName", { n: layer.maskIndex });
+  return say(LAYER_TEXT[layer.kind]);
+}
+
+const LAYER_TEXT: Record<Exclude<LayerKind, "mask">, TextKey> = {
+  track: "shortTrack",
+  surface: "shortSurface",
+  camera: "shortCamera",
+  stabilize: "layerStabilize",
+};
+
+/** Recalcule la liste (le calque choisi y est toujours, même avant tout suivi). */
+function refreshLayers(): void {
+  const masks = clipMasks();
+  const current = activeLayerId();
+  let list = listLayers(saved, summary ?? [], masks);
+  if (current && !list.some((l) => l.id === current)) {
+    storeSaved(addLayer(saved, current, list));
+    list = listLayers(saved, summary ?? [], masks);
+  }
+  layers = list;
+}
+
+/** Demande les suivis du clip à la logique (elle répond par `summary`). */
+function askSummary(delay = 0): void {
+  clearTimeout(summaryTimer);
+  summaryTimer = setTimeout(() => {
+    const t = state.target;
+    if (t?.action !== "stabilize") return;
+    void bobine.post({ type: "summary-get", clip: t.video.clip.id }).catch(() => undefined);
+  }, delay);
+}
+
+/** Choisit un calque : son outil, et son masque pour un calque de masque. */
+function chooseLayer(id: string): void {
+  const parsed = parseLayerId(id);
+  const t = state.target;
+  if (!parsed || t?.action !== "stabilize") return;
+  const tool = tools.find((x) => x.id === KIND_TOOL[parsed.kind]);
+  if (!tool) return;
+  if (parsed.mask) {
+    tool.focus?.({ seq: 0, clip: t.video.clip.id, tool: "mask", time: null, mask: parsed.mask });
+  }
+  storeSaved(addLayer(saved, id, layers));
+  const changed = state.tool !== tool.id || parsed.mask !== null;
   state.tool = tool.id;
-  tool.chosen?.();
+  // Poser un point ou dessiner une surface n'a de sens que sur leur calque.
+  if (
+    (state.mode === "point" && tool.id !== "track") ||
+    (state.mode === "surface" && tool.id !== "surface")
+  ) {
+    state.mode = "select";
+  }
+  if (changed) tool.chosen?.();
   draw();
   drawFrame();
+}
+
+function setPrefs(id: string, patch: Parameters<typeof setLayerPrefs>[2]): void {
+  storeSaved(setLayerPrefs(saved, id, patch));
+  draw();
+  drawFrame();
+}
+
+let confirmTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** « − » : un premier appui demande confirmation, le second supprime le calque et son suivi. */
+function removeLayerAsked(): void {
+  const layer = activeLayer();
+  const t = state.target;
+  if (!layer || t?.action !== "stabilize" || state.busy) return;
+  if (!removeEl.hasAttribute("data-confirm")) {
+    removeEl.setAttribute("data-confirm", "");
+    name(removeEl, say("layerRemoveConfirm", { name: layerName(layer) }));
+    clearTimeout(confirmTimer);
+    confirmTimer = setTimeout(resetRemove, 2500);
+    return;
+  }
+  resetRemove();
+  if (layer.kind !== "stabilize") {
+    void bobine
+      .post({ type: "layer-clear", clip: t.video.clip.id, tool: layer.kind, mask: layer.mask })
+      .catch(() => undefined);
+  }
+  const next = neighbourOf(layers, layer.id);
+  storeSaved(removeLayer(saved, layer.id));
+  summary = (summary ?? []).filter((i) => layerId(i.tool, i.mask) !== layer.id);
+  if (next) chooseLayer(next.id);
+  else draw();
+}
+
+function resetRemove(): void {
+  clearTimeout(confirmTimer);
+  removeEl.removeAttribute("data-confirm");
+  name(removeEl, say("layerRemove"));
+}
+
+/** Plage d'un calque en numéros d'image du clip (« 1–75 »). */
+function rangeText(layer: Layer, span: Span): string {
+  if (layer.kind === "camera" && layer.status && layer.status !== "solved") {
+    return say(layer.status === "failed" ? "stateFailed" : "stateRotation");
+  }
+  if (!layer.range) return "";
+  const from = frameNumber(span, layer.range.from);
+  const to = frameNumber(span, layer.range.to);
+  return from === to ? String(from) : `${from}–${to}`;
+}
+
+function iconButton(paths: string, label: string, pressed: boolean): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "tb lb";
+  button.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true">${paths}</svg>`;
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  button.setAttribute("aria-pressed", String(pressed));
+  button.tabIndex = -1;
+  return button;
+}
+
+const EYE =
+  '<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><path d="M8 6.2a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6z"/>';
+const EYE_OFF =
+  '<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8zM2.5 13.5l11-11"/>';
+const LOCK = '<path d="M4 7.5h8v6H4zM5.75 7.5V5.25a2.25 2.25 0 0 1 4.5 0V7.5"/>';
+const UNLOCK = '<path d="M4 7.5h8v6H4zM5.75 7.5V5.25a2.25 2.25 0 0 1 4.4-.7"/>';
+
+/** Champ du nom en cours d'édition : gardé d'un dessin à l'autre (la saisie ne se perd pas). */
+let renameInput: HTMLInputElement | null = null;
+
+function renameField(layer: Layer, label: string): HTMLInputElement {
+  if (renameInput?.dataset.layer === layer.id) return renameInput;
+  const input = document.createElement("input");
+  input.className = "layer-name-input";
+  input.dataset.layer = layer.id;
+  input.value = label;
+  input.setAttribute("aria-label", say("layerRename"));
+  const commit = (keep: boolean) => {
+    if (renameInput !== input) return;
+    renameInput = null;
+    renaming = null;
+    const fallback = layerName({ ...layer, name: null });
+    if (keep) setPrefs(layer.id, { name: input.value === fallback ? "" : input.value });
+    else draw();
+  };
+  input.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== "Escape") return;
+    // La ligne du calque ne doit pas voir cette touche (Entrée y rouvrirait le champ).
+    e.preventDefault();
+    e.stopPropagation();
+    commit(e.key === "Enter");
+  });
+  input.addEventListener("blur", () => {
+    // Retiré du document par un nouveau dessin : ce n'est pas une fin de saisie.
+    if (input.isConnected) commit(true);
+  });
+  input.dataset.fresh = "1";
+  renameInput = input;
+  return input;
+}
+
+function layerRow(layer: Layer, active: boolean, span: Span): HTMLDivElement {
+  const li = document.createElement("div");
+  li.className = "layer";
+  li.role = "option";
+  li.tabIndex = active ? 0 : -1;
+  li.setAttribute("aria-selected", String(active));
+  li.style.setProperty("--swatch", `var(--layer-${LAYER_COLORS[layer.color] ?? "blue"})`);
+  if (!layer.visible) li.dataset.hidden = "";
+  const swatch = document.createElement("button");
+  swatch.type = "button";
+  swatch.className = "swatch";
+  swatch.tabIndex = -1;
+  name(swatch, say("layerColor"));
+  swatch.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setPrefs(layer.id, { color: (layer.color + 1) % LAYER_COLORS.length });
+  });
+  const label = layerName(layer);
+  let nameEl: HTMLElement;
+  if (renaming === layer.id) {
+    nameEl = renameField(layer, label);
+  } else {
+    nameEl = document.createElement("span");
+    nameEl.className = "layer-name";
+    nameEl.textContent = label;
+    nameEl.title = say("layerRenameTip");
+    nameEl.addEventListener("dblclick", () => {
+      renaming = layer.id;
+      draw();
+    });
+  }
+  const range = document.createElement("span");
+  range.className = "layer-range";
+  range.textContent = rangeText(layer, span);
+  if (layer.doubtful > 0 || layer.status === "failed" || layer.status === "rotation_only") {
+    range.dataset.tone = "warn";
+    if (layer.doubtful > 0) range.title = say("stateDoubtful", { count: layer.doubtful });
+  }
+  const eye = iconButton(
+    layer.visible ? EYE : EYE_OFF,
+    say(layer.visible ? "layerHide" : "layerShow"),
+    layer.visible,
+  );
+  eye.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setPrefs(layer.id, { hidden: layer.visible });
+  });
+  const lock = iconButton(
+    layer.locked ? LOCK : UNLOCK,
+    say(layer.locked ? "layerUnlock" : "layerLock"),
+    layer.locked,
+  );
+  lock.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setPrefs(layer.id, { locked: !layer.locked });
+  });
+  li.append(swatch, nameEl, range, eye, lock);
+  li.addEventListener("click", () => {
+    if (!active) chooseLayer(layer.id);
+  });
+  li.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !renaming) {
+      e.preventDefault();
+      renaming = layer.id;
+      draw();
+    }
+  });
+  return li;
+}
+
+/** Ligne unique d'un texte posé sur la vidéo : « Accrocher le texte ». */
+function textRow(): HTMLDivElement {
+  const li = document.createElement("div");
+  li.className = "layer";
+  li.role = "option";
+  li.setAttribute("aria-selected", "true");
+  li.style.setProperty("--swatch", "var(--layer-blue)");
+  const swatch = document.createElement("span");
+  swatch.className = "swatch";
+  const label = document.createElement("span");
+  label.className = "layer-name";
+  label.textContent = say("shortFollow");
+  li.append(swatch, label);
+  return li;
+}
+
+function drawLayers(): void {
+  const t = state.target;
+  const span = spanOf(t);
+  const video = t?.action === "stabilize";
+  refreshLayers();
+  const current = activeLayerId();
+  if (!t || !span) layerList.replaceChildren();
+  else if (!video) layerList.replaceChildren(textRow());
+  else layerList.replaceChildren(...layers.map((l) => layerRow(l, l.id === current, span)));
+  const addable = video ? addableLayers(layers, clipMasks()) : [];
+  const masks = clipMasks();
+  fillSelect(addEl, [
+    ["", say("layerAdd")],
+    ...addable.map((id): [string, string] => {
+      const parsed = parseLayerId(id);
+      if (parsed?.kind === "mask") {
+        return [id, say("maskName", { n: masks.indexOf(parsed.mask ?? "") + 1 })];
+      }
+      return [id, say(LAYER_TEXT[(parsed?.kind ?? "track") as Exclude<LayerKind, "mask">])];
+    }),
+  ]);
+  const first = addEl.options[0];
+  if (first) {
+    first.disabled = true;
+    first.hidden = true;
+  }
+  addEl.value = "";
+  addEl.disabled = addable.length === 0 || state.busy;
+  addEl.closest(".add")?.toggleAttribute("hidden", !video);
+  removeEl.hidden = !video;
+  removeEl.disabled = !activeLayer() || state.busy;
+  // Un nouveau dessin a déplacé le champ du nom : il garde le clavier.
+  if (renameInput?.isConnected && document.activeElement !== renameInput) {
+    renameInput.focus();
+    // Tout juste ouvert : le nom est sélectionné, prêt à être remplacé.
+    if (renameInput.dataset.fresh) renameInput.select();
+    delete renameInput.dataset.fresh;
+  }
+  if (current && layerLocked()) root.dataset.locked = "";
+  else delete root.dataset.locked;
 }
 
 // ── Clip montré ──────────────────────────────────────────────────────────────────────────────
@@ -388,8 +844,16 @@ function update(): void {
     if (changed) {
       shown = null;
       camera = null;
+      renaming = null;
+      renameInput = null;
+      summary = null;
+      saved = found.action === "stabilize" ? loadSaved(found.video.clip.id) : NO_LAYERS;
       state.time = startTime(found, span);
+      if (found.action !== "stabilize" && state.mode !== "hand" && state.mode !== "zoom") {
+        state.mode = "select";
+      }
       for (const t of tools) t.clipChanged?.();
+      askSummary();
     } else {
       // Le clip a pu être rogné : l'instant reste dans sa plage.
       state.time = clampTime(span, state.time);
@@ -401,29 +865,32 @@ function update(): void {
 
 export function draw(): void {
   drawJob(state.job);
-  drawTools();
+  drawModes();
+  drawLayers();
+  drawTabs();
   const t = state.target;
   const tool = activeTool();
+  const can =
+    Boolean(t && tool?.analyze) && !state.busy && !layerLocked() && (tool?.canAnalyze?.() ?? true);
+  for (const [id, , direction, steps] of ANALYZE) {
+    const whole = direction === "forward" && steps === null;
+    $<HTMLButtonElement>(id).disabled = !can || (Boolean(tool?.wholeClip) && !whole);
+  }
+  $<HTMLButtonElement>("stop").disabled = !state.busy;
+  for (const id of ["zoom-out", "zoom-in", "fit"]) $<HTMLButtonElement>(id).disabled = !t;
+  $("zoom-level").hidden = !t;
   if (!t || !tool) return;
   root.dataset.action = tool.id;
-  $("preset-row").hidden = !tool.presets;
-  if (tool.presets) {
-    const action = tool.id;
-    if (presetsOf !== action) {
-      presetsOf = action;
-      fillSelect(presetEl, [
-        ["custom", say("presetCustom")],
-        ...PRESETS[action].map((p): [string, string] => [p.id, say(PRESET_TEXT[p.id])]),
-      ]);
-    }
-    presetEl.value = presetOf(action, state.options);
+  const presets = PRESET_FIELDS[tool.id];
+  if (tool.presets && presets) {
+    fillSelect(presets, [
+      ["custom", say("presetCustom")],
+      ...PRESETS[tool.id].map((p): [string, string] => [p.id, say(PRESET_TEXT[p.id])]),
+    ]);
+    presets.value = presetOf(tool.id, state.options);
   }
-  // Barre de temps : un texte reste à son début ; analyser n'existe que pour les outils qui suivent.
+  // Barre de temps : un texte reste à son début.
   $("time").hidden = t.action === "follow";
-  const analyzing = Boolean(tool.analyze);
-  $("analyze").hidden = !analyzing;
-  const can = analyzing && !state.busy && (tool.canAnalyze?.() ?? true);
-  for (const [id] of ANALYZE) $<HTMLButtonElement>(id).disabled = !can;
   tool.draw();
   drawReadout();
 }
@@ -452,9 +919,10 @@ function drawReadout(): void {
     now.textContent = "";
     return;
   }
-  const n = Math.round((state.time - span.start) * span.fps) + 1;
-  const total = Math.round((lastFrame(span) - span.start) * span.fps) + 1;
-  now.textContent = say("frameOf", { n, total });
+  const n = frameNumber(span, state.time);
+  const total = frameNumber(span, lastFrame(span));
+  now.textContent = String(n);
+  now.title = say("frameOf", { n, total });
 }
 
 // ── Image du clip : zoom, déplacement, vignettes ─────────────────────────────────────────────
@@ -585,12 +1053,14 @@ function renderFrame(): void {
   state.frameView = view;
   $("zoom-level").textContent = `${Math.round((view.k / ratio) * 100)} %`;
   want(view);
-  canvas.classList.toggle("shown", shown !== null);
   if (shown) drawPicture(ctx, shown, view, source);
-  const accent = cssColor("--color-accent-solid", "#e5484d");
+  // Ce que montre le calque choisi, à sa couleur ; rien s'il est caché.
+  const layer = activeLayer();
+  if (layer && !layer.visible) return;
+  const color = viewerColor(layer?.color ?? 0);
   const tool = activeTool();
-  tool?.drawFrame?.(ctx, view, accent, ratio);
-  if (shown && pointer && tool?.dragging?.()) drawLoupe(ctx, view, source, pointer, accent, ratio);
+  tool?.drawFrame?.(ctx, view, color, ratio);
+  if (shown && pointer && tool?.dragging?.()) drawLoupe(ctx, view, source, pointer, color, ratio);
 }
 
 /** L'image du clip ; grossie au point de voir ses pixels, elle n'est plus lissée (précision). */
@@ -662,7 +1132,7 @@ export function pointerSource(e: PointerEvent): Vec2 | null {
   return toSource(state.frameView, canvasPoint(e));
 }
 
-// ── Pointeur sur l'image : déplacer (Espace ou bouton du milieu), zoomer (molette, pincement) ──
+// ── Pointeur sur l'image : déplacer (main, Espace ou bouton du milieu), zoomer (outil, molette) ──
 let spaceDown = false;
 let pan: { id: number; last: Vec2 } | null = null;
 let gesture: { scale: number } | null = null;
@@ -677,7 +1147,28 @@ function setupStage(): void {
     "pointerdown",
     (e) => {
       pointer = canvasPoint(e);
-      if (!state.target || (e.button !== 1 && !(spaceDown && e.button === 0))) return;
+      if (!state.target) return;
+      const left = e.button === 0;
+      if (left && state.mode === "zoom") {
+        e.preventDefault();
+        e.stopPropagation();
+        const source = sourceSize();
+        if (!source) return;
+        const size = { width: canvas.width, height: canvas.height };
+        const factor = clickZoom(e.altKey);
+        setCamera(zoomAt(camera ?? fitCamera(source), size, source, canvasPoint(e), factor));
+        return;
+      }
+      const panning = e.button === 1 || (left && (spaceDown || state.mode === "hand"));
+      if (!panning) {
+        // Calque verrouillé ou caché : l'image ne se modifie pas.
+        const layer = activeLayer();
+        if (left && layer && (layer.locked || !layer.visible)) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
       pan = { id: e.pointerId, last: canvasPoint(e) };
@@ -756,13 +1247,20 @@ function setupStage(): void {
 }
 
 // ── Barre de temps ───────────────────────────────────────────────────────────────────────────
+/** Mesures de la barre de temps (pixels CSS) : numéros, une ligne par calque, confiance. */
+const RULER = 18;
+const LANE = 10;
+const CURVE = 40;
+/** Marge de chaque côté : la première et la dernière image restent saisissables et visibles. */
+const PAD = 8;
+
 function setupTimebar(): void {
   let scrubbing = false;
   const at = (e: PointerEvent) => {
     const span = spanOf(state.target);
     if (!span) return;
     const rect = timebar.getBoundingClientRect();
-    setTime(xToTime(span, e.clientX - rect.left, rect.width));
+    setTime(xToTime(span, e.clientX - rect.left - PAD, rect.width - 2 * PAD));
   };
   timebar.addEventListener("pointerdown", (e) => {
     if (!state.target || e.button !== 0) return;
@@ -781,49 +1279,108 @@ function setupTimebar(): void {
 }
 
 function renderTimebar(): void {
+  const span = spanOf(state.target);
+  const lanes = state.target?.action === "stabilize" ? layers.filter((l) => l.visible) : [];
+  // Hauteur d'après le nombre de calques : la barre grandit d'une ligne par calque visible.
+  const height = RULER + Math.max(1, lanes.length) * LANE + 6 + CURVE + 4;
+  if (timebar.style.height !== `${height}px`) timebar.style.height = `${height}px`;
   const ctx = sized(timebar);
   if (!ctx) return;
   const W = timebar.width;
   const H = timebar.height;
   ctx.clearRect(0, 0, W, H);
-  const span = spanOf(state.target);
   if (!span) return;
-  const ratio = window.devicePixelRatio || 1;
-  const accent = cssColor("--color-accent-solid", "#e5484d");
-  const muted = cssColor("--color-fg-muted", "#999");
+  const r = window.devicePixelRatio || 1;
   const fg = cssColor("--color-fg", "#eee");
-  const x = (t: number) => timeToX(span, t, W);
-  const top = 8 * ratio;
-  const bottom = H - 8 * ratio;
-  const y = (c: number) => top + (1 - c) * (bottom - top);
-  const line = activeTool()?.timeline?.() ?? null;
-  if (line) {
-    // Plages déjà suivies : la piste teintée d'accent, un trait plein en bas.
-    const ranges = trackedRanges(line.tracked, span.fps);
-    const frame = timeToX(span, span.start + 1 / span.fps, W);
-    ctx.fillStyle = accent;
-    for (const r of ranges) {
-      const w = Math.max(frame, x(r.to) - x(r.from) + frame);
-      ctx.globalAlpha = 0.14;
-      ctx.fillRect(x(r.from), 0, w, H);
-      ctx.globalAlpha = 1;
-      ctx.fillRect(x(r.from), H - 3 * ratio, w, 3 * ratio);
+  const muted = cssColor("--color-fg-muted", "#999");
+  const line = cssColor("--line", "#333");
+  const pad = PAD * r;
+  const x = (t: number) => pad + timeToX(span, t, W - 2 * pad);
+  const frames = frameNumber(span, lastFrame(span));
+  const frameW = timeToX(span, span.start + 1 / span.fps, W - 2 * pad);
+
+  // Numéros d'image : un trait par image quand elles sont assez larges, un numéro tous les `step`.
+  const stepN = rulerStep(frames, W / r, 44);
+  ctx.fillStyle = line;
+  ctx.fillRect(0, RULER * r - r, W, r);
+  ctx.font = `${10 * r}px "Bobine UI", sans-serif`;
+  ctx.textBaseline = "top";
+  for (let n = 1; n <= frames; n++) {
+    const t = span.start + (n - 1) / span.fps;
+    const px = Math.round(x(t));
+    const major = n === 1 || n % stepN === 0;
+    if (!major && frameW < 4 * r) continue;
+    ctx.fillStyle = major ? muted : line;
+    ctx.fillRect(px, (major ? RULER - 7 : RULER - 4) * r, r, (major ? 6 : 3) * r);
+    const label = String(n);
+    if (major && px + 3 * r + ctx.measureText(label).width < W)
+      ctx.fillText(label, px + 3 * r, 2 * r);
+  }
+
+  // Une ligne par calque visible : sa plage suivie, à sa couleur ; le calque choisi en plein.
+  const current = activeLayerId();
+  const tool = activeTool();
+  const timeline = tool?.timeline?.() ?? null;
+  lanes.forEach((layer, i) => {
+    const top = (RULER + 3 + i * LANE) * r;
+    const color = themeColor(layer.color);
+    const active = layer.id === current;
+    const ranges =
+      active && timeline
+        ? trackedRanges(timeline.tracked, span.fps)
+        : layer.range
+          ? [layer.range]
+          : [];
+    // Calque choisi : un trait plein de 4 px ; les autres, 2 px.
+    const thick = (active ? 4 : 2) * r;
+    ctx.fillStyle = color;
+    for (const range of ranges) {
+      const w = Math.max(frameW, x(range.to) - x(range.from) + frameW);
+      ctx.fillRect(x(range.from), top + 4 * r - thick / 2, w, thick);
     }
-    if (line.threshold !== undefined) {
+    ctx.globalAlpha = 1;
+    if (active && timeline) {
+      // Images posées ou corrigées à la main : un losange sur la ligne du calque.
+      ctx.fillStyle = fg;
+      for (const t of timeline.keys) {
+        const cx = x(t);
+        const s = 3.5 * r;
+        const cy = top + 4 * r;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - s);
+        ctx.lineTo(cx + s, cy);
+        ctx.lineTo(cx, cy + s);
+        ctx.lineTo(cx - s, cy);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  });
+
+  // Confiance du calque choisi : sa courbe à sa couleur, les autres points en discret, le seuil.
+  const curveTop = (RULER + Math.max(1, lanes.length) * LANE + 6) * r;
+  const curveBottom = curveTop + CURVE * r;
+  ctx.fillStyle = line;
+  ctx.fillRect(0, curveTop - 3 * r, W, r);
+  const layer = activeLayer();
+  if (timeline && layer?.visible !== false) {
+    const color = layer ? themeColor(layer.color) : fg;
+    const y = (c: number) => curveTop + 2 * r + (1 - c) * (CURVE - 4) * r;
+    if (timeline.threshold !== undefined) {
       ctx.strokeStyle = muted;
-      ctx.lineWidth = ratio;
-      ctx.setLineDash([3 * ratio, 3 * ratio]);
+      ctx.lineWidth = r;
+      ctx.setLineDash([3 * r, 3 * r]);
       ctx.beginPath();
-      ctx.moveTo(0, y(line.threshold));
-      ctx.lineTo(W, y(line.threshold));
+      ctx.moveTo(0, Math.round(y(timeline.threshold)) + 0.5 * r);
+      ctx.lineTo(W, Math.round(y(timeline.threshold)) + 0.5 * r);
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    // Courbes de confiance : les autres d'abord, celle du point choisi par-dessus.
-    const curves = [...line.curves].sort((a, b) => Number(a.strong) - Number(b.strong));
+    const curves = [...timeline.curves].sort((a, b) => Number(a.strong) - Number(b.strong));
     for (const curve of curves) {
-      ctx.strokeStyle = curve.strong ? accent : muted;
-      ctx.lineWidth = (curve.strong ? 1.75 : 1) * ratio;
+      ctx.strokeStyle = curve.strong ? color : muted;
+      ctx.globalAlpha = curve.strong ? 1 : 0.6;
+      ctx.lineWidth = r;
       ctx.beginPath();
       let last = Number.NEGATIVE_INFINITY;
       for (const s of curve.samples) {
@@ -834,25 +1391,23 @@ function renderTimebar(): void {
       }
       ctx.stroke();
     }
-    ctx.fillStyle = cssColor("--color-warning", "#ffc53d");
-    for (const t of line.doubtful) ctx.fillRect(x(t) - ratio, H - 7 * ratio, 2 * ratio, 4 * ratio);
-    // Images posées ou corrigées à la main : un losange en haut.
-    ctx.fillStyle = fg;
-    for (const t of line.keys) {
-      const cx = x(t);
-      const s = 3.5 * ratio;
-      ctx.beginPath();
-      ctx.moveTo(cx, 0);
-      ctx.lineTo(cx + s, s);
-      ctx.lineTo(cx, 2 * s);
-      ctx.lineTo(cx - s, s);
-      ctx.closePath();
-      ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = cssColor("--warn", "#e5b53d");
+    for (const t of timeline.doubtful) {
+      ctx.fillRect(x(t), curveBottom - 3 * r, Math.max(r, frameW), 3 * r);
     }
   }
-  // Image affichée : un trait plein sur toute la hauteur.
+
+  // Image affichée : un trait sur toute la hauteur, une tête sur les numéros.
+  const px = Math.round(x(state.time));
   ctx.fillStyle = fg;
-  ctx.fillRect(Math.round(x(state.time) - ratio), 0, 2 * ratio, H);
+  ctx.fillRect(px, 0, r, H);
+  ctx.beginPath();
+  ctx.moveTo(px - 4 * r, 0);
+  ctx.lineTo(px + 5 * r, 0);
+  ctx.lineTo(px + 0.5 * r, 5 * r);
+  ctx.closePath();
+  ctx.fill();
 }
 
 // ── Clavier ──────────────────────────────────────────────────────────────────────────────────
@@ -867,9 +1422,10 @@ function editing(target: EventTarget | null): boolean {
 }
 
 /**
- * ←/→ une image, Maj+←/→ dix, Suppr retire ce qui est choisi, 0 ajuste l'image, Échap ferme
- * l'espace, Espace tenu déplace l'image. Ctrl/Cmd+Z et les autres raccourcis ne sont jamais
- * retenus ici (pas de `preventDefault`) : voir le README pour ce que l'iframe laisse passer.
+ * ←/→ une image, Maj+←/→ dix, Suppr retire ce qui est choisi, 0 ajuste l'image, Échap abandonne
+ * puis ferme l'espace, Espace tenu déplace l'image, V A S H Z choisissent l'outil d'édition,
+ * T et G suivent (voir `keyAction`). Ctrl/Cmd+Z et les autres raccourcis ne sont jamais retenus
+ * ici (pas de `preventDefault`) : voir le README pour ce que l'iframe laisse passer.
  */
 function setupKeys(): void {
   window.addEventListener("keydown", (e) => {
@@ -887,16 +1443,21 @@ function setupKeys(): void {
       ctrlKey: e.ctrlKey,
       metaKey: e.metaKey,
       altKey: e.altKey,
-      editing: editing(e.target),
+      editing: editing(e.target) || renaming !== null,
     });
     if (!action) return;
     e.preventDefault();
     if (action.type === "step") step(action.frames);
-    else if (action.type === "remove") activeTool()?.removeSelected?.();
-    else if (action.type === "fit") setCamera(null);
+    else if (action.type === "mode") setMode(action.mode);
+    else if (action.type === "track") analyze(action.direction, action.steps);
+    else if (action.type === "remove") {
+      if (!layerLocked()) activeTool()?.removeSelected?.();
+    } else if (action.type === "fit") setCamera(null);
     else if (pan) {
       pan = null;
       stage.dataset.pan = spaceDown ? "ready" : "";
+    } else if (removeEl.hasAttribute("data-confirm")) {
+      resetRemove();
     } else if (activeTool()?.cancel?.()) {
       draw();
       drawFrame();
@@ -931,6 +1492,12 @@ function followPlayhead(): void {
   if (at >= from && at < from + seconds(clip.duration)) setTime(mediaTimeAt(clip, at));
 }
 
+function setTheme(theme: Theme): void {
+  applyTheme(theme);
+  document.documentElement.dataset.mode = theme.mode;
+  drawFrame();
+}
+
 /** Branche l'espace sur ces outils (dans l'ordre) et sur Bobine. */
 export async function start(list: PanelTool[]): Promise<void> {
   tools = list;
@@ -938,10 +1505,7 @@ export async function start(list: PanelTool[]): Promise<void> {
   setupCommon();
   for (const t of tools) t.setup();
 
-  bobine.on("theme", (theme) => {
-    applyTheme(theme);
-    drawFrame();
-  });
+  bobine.on("theme", setTheme);
   bobine.on("selection", (next) => {
     const moved = next.playhead !== state.selection.playhead;
     const picked = next.clips.join("|") !== state.selection.clips.join("|");
@@ -956,6 +1520,7 @@ export async function start(list: PanelTool[]): Promise<void> {
     void bobine.project.get().then(async (p) => {
       await loadProject(p);
       update();
+      askSummary(200);
     });
   });
   bobine.on("message", (data) => {
@@ -974,15 +1539,30 @@ export async function start(list: PanelTool[]): Promise<void> {
       draw();
       return;
     }
-    if (tools.some((t) => t.onMessage?.(data))) return;
+    if (message?.type === "summary") {
+      const t = state.target;
+      if (t?.action === "stabilize" && message.clip === t.video.clip.id) {
+        summary = message.items;
+        draw();
+        drawFrame();
+      }
+      return;
+    }
+    // Un suivi a changé (vue renvoyée par la logique) : les plages des calques suivent.
+    if (tools.some((t) => t.onMessage?.(data))) {
+      askSummary(500);
+      return;
+    }
     const status = asPanelMessage(data);
     if (status?.type !== "status") return;
+    const ended = state.busy && !status.busy;
     state.busy = status.busy;
     state.job = status.job;
+    if (ended) askSummary();
     draw();
   });
 
-  applyTheme(await bobine.theme.get());
+  setTheme(await bobine.theme.get());
   state.options = optionsFrom(await bobine.settings.get());
   state.canNull = await canCreateNull(bobine);
   for (const t of tools) t.ready?.();

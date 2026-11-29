@@ -25,16 +25,13 @@ function setOutputs(next: Output[]): void {
 
 export const followTool: PanelTool = {
   id: "follow",
-  short: "shortFollow",
-  line: "lineFollow",
   presets: true,
 
   setup() {
     labels([
-      ["follow-label", "fieldFollow"],
-      ["scale-label", "followScale"],
+      ["scale-label", "fieldScale"],
       ["rotation-label", "followRotation"],
-      ["output-label", "fieldOutput"],
+      ["output-label", "fieldType"],
     ]);
     setOutputs(outputs);
     outputEl.addEventListener("change", () => {
@@ -64,7 +61,7 @@ export const followTool: PanelTool = {
     runEl.disabled = state.busy;
   },
 
-  drawFrame(ctx, view, accent, ratio) {
+  drawFrame(ctx, view, color, ratio) {
     const t = state.target;
     if (t?.action !== "follow" || t.text.clip.source.type !== "text") return;
     // Texte : la zone qu'il recouvre, celle qui sera suivie.
@@ -81,8 +78,8 @@ export const followTool: PanelTool = {
       source,
     );
     const a = toCanvas(view, { x: r.x, y: r.y });
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 2 * ratio;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = ratio;
     ctx.strokeRect(a.x, a.y, r.w * view.k, r.h * view.k);
   },
 

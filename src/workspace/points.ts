@@ -1,4 +1,4 @@
-// Outil « Points » de l'espace de suivi : 1 à 4 points posés d'un clic sur l'image et glissés, les
+// Outil « Points » de Trackine : 1 à 4 points posés d'un clic sur l'image et glissés, les
 // quatre boutons d'analyse et la courbe de confiance de la barre de temps, réglages du suivi et
 // sorties (stabiliser, transformer, un nul par point, coins). Le suivi lui-même vit dans la logique
 // (`tools/points.ts`) : l'espace en montre la vue (message `track`) et lui envoie ses changements.
@@ -40,7 +40,6 @@ import { snapTime } from "../trackPlan";
 import {
   $,
   canvas,
-  cssColor,
   draw,
   drawFrame,
   fillSelect,
@@ -76,6 +75,10 @@ const targetEl = $<HTMLSelectElement>("target");
 const axesEl = $<HTMLSelectElement>("axes");
 const tScaleEl = $<HTMLInputElement>("t-scale");
 const tRotationEl = $<HTMLInputElement>("t-rotation");
+const featureEl = $<HTMLInputElement>("p-feature");
+const searchEl = $<HTMLInputElement>("p-search");
+const xEl = $<HTMLInputElement>("p-x");
+const yEl = $<HTMLInputElement>("p-y");
 
 const PREFILTER_TEXT: Record<Prefilter, TextKey> = {
   none: "prefilterNone",
@@ -169,36 +172,33 @@ function drawnPoints(): { point: DrawnPoint; exact: boolean }[] {
 
 const number = (id: string) => id.replace(/^p/, "");
 
-function drawPoints(
-  ctx: CanvasRenderingContext2D,
-  view: View,
-  accent: string,
-  ratio: number,
-): void {
-  const fg = cssColor("--color-fg", "#eee");
+function drawPoints(ctx: CanvasRenderingContext2D, view: View, color: string, ratio: number): void {
   // Un halo du fond sous chaque trait : lisible sur une image claire comme sur une sombre.
   ctx.save();
-  ctx.shadowColor = cssColor("--color-bg", "#141414");
-  ctx.shadowBlur = 3 * ratio;
+  ctx.shadowColor = "rgb(0 0 0 / 0.6)";
+  ctx.shadowBlur = ratio;
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = ratio;
   for (const { point, exact } of drawnPoints()) {
     const selected = point.id === selectedPoint;
-    const color = selected ? accent : fg;
     ctx.globalAlpha = exact ? 1 : 0.45;
-    ctx.strokeStyle = color;
-    ctx.fillStyle = color;
     const rect = (h: { w: number; h: number }) => {
       const a = toCanvas(view, { x: point.center.x - h.w, y: point.center.y - h.h });
-      ctx.strokeRect(a.x, a.y, 2 * h.w * view.k, 2 * h.h * view.k);
+      ctx.strokeRect(
+        Math.round(a.x) + 0.5 * ratio,
+        Math.round(a.y) + 0.5 * ratio,
+        Math.round(2 * h.w * view.k),
+        Math.round(2 * h.h * view.k),
+      );
     };
-    // Zone de recherche en pointillés, motif en trait plein, coins en petits carrés.
-    ctx.lineWidth = ratio;
-    ctx.setLineDash([4 * ratio, 3 * ratio]);
+    // Zone de recherche en pointillés, motif en trait plein, poignées carrées au point choisi.
+    ctx.setLineDash([3 * ratio, 3 * ratio]);
     rect(point.search);
     ctx.setLineDash([]);
-    ctx.lineWidth = (selected ? 2 : 1.5) * ratio;
     rect(point.feature);
     if (selected) {
-      const s = 4 * ratio;
+      const s = 3 * ratio;
       for (const h of [point.feature, point.search]) {
         for (const [dx, dy] of [
           [-1, -1],
@@ -207,7 +207,7 @@ function drawPoints(
           [-1, 1],
         ] as const) {
           const c = toCanvas(view, { x: point.center.x + dx * h.w, y: point.center.y + dy * h.h });
-          ctx.fillRect(c.x - s, c.y - s, 2 * s, 2 * s);
+          ctx.fillRect(Math.round(c.x - s), Math.round(c.y - s), 2 * s, 2 * s);
         }
       }
     }
@@ -217,8 +217,7 @@ function drawPoints(
       x: point.center.x + point.attach.x,
       y: point.center.y + point.attach.y,
     });
-    const arm = 6 * ratio;
-    ctx.lineWidth = 1.5 * ratio;
+    const arm = 5 * ratio;
     ctx.beginPath();
     ctx.moveTo(attach.x - arm, attach.y);
     ctx.lineTo(attach.x + arm, attach.y);
@@ -229,7 +228,7 @@ function drawPoints(
       ctx.lineTo(attach.x, attach.y);
     }
     ctx.stroke();
-    ctx.font = `600 ${12 * ratio}px "Bobine UI", sans-serif`;
+    ctx.font = `600 ${11 * ratio}px "Bobine UI", sans-serif`;
     const corner = toCanvas(view, {
       x: point.center.x - point.feature.w,
       y: point.center.y - point.feature.h,
@@ -268,11 +267,29 @@ function drawTrack(): void {
   belowEl.value = o.below;
   const points = track?.points ?? [];
   const selected = points.find((p) => p.id === selectedPoint);
-  $("point-name").textContent = selected ? say("pointLabel", { point: number(selected.id) }) : "";
+  $("point-name").textContent = selected
+    ? say("pointLabel", { point: number(selected.id) })
+    : say("noPoint");
   const remove = $<HTMLButtonElement>("remove-point");
   remove.hidden = !selected;
   remove.textContent = selected ? say("removePoint", { point: number(selected.id) }) : "";
   $<HTMLButtonElement>("add-point").disabled = !clip || points.length >= MAX_POINTS;
+  // Le point choisi : taille du motif et de la zone de recherche, position à l'image montrée.
+  const shown = shownTime();
+  const at = selected && shown !== null ? nearestSample(selected, shown) : null;
+  for (const el of [featureEl, searchEl, xEl, yEl]) el.disabled = !selected;
+  if (selected) {
+    setValue(featureEl, Math.round(2 * Math.max(selected.feature.w, selected.feature.h)));
+    setValue(searchEl, Math.round(2 * Math.max(selected.search.w, selected.search.h)));
+  } else {
+    for (const el of [featureEl, searchEl]) if (document.activeElement !== el) el.value = "";
+  }
+  if (at) {
+    setValue(xEl, Math.round(at.x * 10) / 10);
+    setValue(yEl, Math.round(at.y * 10) / 10);
+  } else {
+    for (const el of [xEl, yEl]) if (document.activeElement !== el) el.value = "";
+  }
   // Sorties : d'après les points analysés et ce que Bobine sait faire.
   const analysed = points.filter((p) => p.samples.length > 1).length;
   const kinds = outputKinds(analysed, { nulls: state.canNull, cornerPin: canCornerPin });
@@ -300,7 +317,8 @@ function drawTrack(): void {
   targetEl.disabled = targets.length === 0;
   $("target-row").hidden = !needsTarget || kinds.length === 0;
   $("axes-row").hidden = applyTo !== "transform";
-  $("transform-row").hidden = applyTo !== "transform" || analysed < 2;
+  $("t-rotation-row").hidden = applyTo !== "transform" || analysed < 2;
+  $("t-scale-row").hidden = applyTo !== "transform" || analysed < 2;
   runEl.textContent = say("runApply");
   runEl.disabled = state.busy || kinds.length === 0 || (needsTarget && !chosenTarget);
 }
@@ -338,6 +356,52 @@ function analyze(direction: "forward" | "backward", steps: number | null): void 
     .catch(() => undefined);
 }
 
+/** Pose le point `id` en `center` à l'image montrée (la logique relance l'analyse si besoin). */
+function placeAt(id: string, center: Vec2): void {
+  const t = shownTime();
+  if (!track || t === null) return;
+  track = {
+    ...track,
+    points: track.points.map((p) =>
+      p.id === id
+        ? {
+            ...p,
+            samples: [
+              ...p.samples.filter((s) => Math.abs(s.t - t) > 0.5 / (trackClip()?.fps ?? 30)),
+              { t, x: center.x, y: center.y, c: 1, state: "set" as const },
+            ].sort((a, b) => a.t - b.t),
+          }
+        : p,
+    ),
+  };
+  void bobine
+    .post({ type: "track-set", clip: track.clip, point: id, t, x: center.x, y: center.y })
+    .catch(() => undefined);
+}
+
+/** Change la taille du motif ou de la zone de recherche du point choisi (côté en pixels). */
+function resize(which: "feature" | "search", side: number): void {
+  if (!track || !selectedPoint) return;
+  track = {
+    ...track,
+    points: track.points.map((p) => {
+      if (p.id !== selectedPoint) return p;
+      const half = side / 2;
+      // La zone de recherche reste plus grande que le motif.
+      if (which === "feature") {
+        const search = Math.max(half + 2, p.search.w, p.search.h);
+        return { ...p, feature: { w: half, h: half }, search: { w: search, h: search } };
+      }
+      const feature = Math.max(p.feature.w, p.feature.h);
+      const search = Math.max(half, feature + 2);
+      return { ...p, search: { w: search, h: search } };
+    }),
+  };
+  sendShapes();
+  draw();
+  drawFrame();
+}
+
 function endDrag(): void {
   const d = drag;
   drag = null;
@@ -345,30 +409,7 @@ function endDrag(): void {
   if (!d || !track || t === null) return;
   const { point } = d;
   if (d.handle.kind === "move") {
-    track = {
-      ...track,
-      points: track.points.map((p) =>
-        p.id === point.id
-          ? {
-              ...p,
-              samples: [
-                ...p.samples.filter((s) => Math.abs(s.t - t) > 0.5 / (trackClip()?.fps ?? 30)),
-                { t, x: point.center.x, y: point.center.y, c: 1, state: "set" as const },
-              ].sort((a, b) => a.t - b.t),
-            }
-          : p,
-      ),
-    };
-    void bobine
-      .post({
-        type: "track-set",
-        clip: track.clip,
-        point: point.id,
-        t,
-        x: point.center.x,
-        y: point.center.y,
-      })
-      .catch(() => undefined);
+    placeAt(point.id, point.center);
   } else {
     track = {
       ...track,
@@ -423,13 +464,9 @@ function removeSelected(): void {
 
 export const pointsTool: PanelTool = {
   id: "track",
-  short: "shortTrack",
-  line: "lineTrack",
-  choice: true,
 
   setup() {
     labels([
-      ["track-hint", "trackHint"],
       ["add-point", "addPoint"],
       ["prefilter-label", "fieldPrefilter"],
       ["blur-label", "fieldBlur"],
@@ -437,17 +474,42 @@ export const pointsTool: PanelTool = {
       ["adapt-label", "fieldAdapt"],
       ["threshold-label", "fieldThreshold"],
       ["below-label", "fieldBelow"],
-      ["apply-label", "fieldApplyTo"],
+      ["p-feature-label", "fieldPattern"],
+      ["p-search-label", "fieldSearch"],
+      ["point-label", "fieldPoint"],
+      ["apply-label", "fieldType"],
       ["target-label", "fieldTarget"],
       ["axes-label", "fieldAxes"],
-      ["transform-label", "fieldFollow"],
-      ["t-scale-label", "followScale"],
+      ["t-scale-label", "fieldScale"],
       ["t-rotation-label", "followRotation"],
     ]);
     tips([
       ["prefilter-label", "tipPrefilter"],
       ["adapt-label", "tipAdapt"],
+      ["p-feature-label", "tipPattern"],
+      ["p-search-label", "tipSearch"],
+      ["add-point", "trackHint"],
     ]);
+    numeric(featureEl, 8, 400, (v) => resize("feature", v), 2);
+    numeric(searchEl, 12, 1200, (v) => resize("search", v), 2);
+    const move = (axis: "x" | "y", v: number) => {
+      const p = track?.points.find((x) => x.id === selectedPoint);
+      const t = shownTime();
+      const s = p && t !== null ? nearestSample(p, t) : null;
+      if (p && s) placeAt(p.id, axis === "x" ? { x: v, y: s.y } : { x: s.x, y: v });
+      drawFrame();
+    };
+    for (const [el, axis] of [
+      [xEl, "x"],
+      [yEl, "y"],
+    ] as const) {
+      // Une position se pose à la sortie du champ (Entrée), pas à chaque chiffre tapé.
+      el.addEventListener("change", () => {
+        if (Number.isFinite(el.valueAsNumber)) move(axis, el.valueAsNumber);
+        el.blur();
+        draw();
+      });
+    }
     fillSelect(
       prefilterEl,
       PREFILTERS.map((p) => [p, say(PREFILTER_TEXT[p])]),
@@ -497,10 +559,12 @@ export const pointsTool: PanelTool = {
     });
     $("remove-point").addEventListener("click", removeSelected);
 
-    // Sur l'image : saisir une poignée ; ailleurs, un clic pose un nouveau point, aussitôt glissable.
+    // Sur l'image : saisir une poignée ; ailleurs, avec l'outil « Ajouter un point », un clic pose
+    // un nouveau point, aussitôt glissable.
     canvas.addEventListener("pointerdown", (e) => {
       const at = pointerSource(e);
       if (e.button !== 0 || !at || !state.frameView || !trackClip() || state.busy) return;
+      if (state.mode !== "select" && state.mode !== "point") return;
       const radius = hitRadius(state.frameView, window.devicePixelRatio || 1);
       const shown = drawnPoints().map((d) => d.point);
       const handle = hitTest(shown, at, radius, selectedPoint, e.altKey);
@@ -511,7 +575,7 @@ export const pointsTool: PanelTool = {
           drag = { handle, from: at, point };
           canvas.setPointerCapture(e.pointerId);
         }
-      } else {
+      } else if (state.mode === "point") {
         const point = addPoint(at);
         if (point) {
           drag = { handle: { point: point.id, kind: "move" }, from: at, point };
@@ -584,8 +648,11 @@ export const pointsTool: PanelTool = {
     const clip = trackClip();
     if (!clip || message.view.clip !== clip.id || drag) return true;
     const points = pointsOfView(message.view);
+    const first = track === null;
     track = { clip: clip.id, points, options: message.view.options };
     if (!points.some((p) => p.id === selectedPoint)) selectedPoint = points[0]?.id ?? null;
+    // Calque sans point à l'ouverture : l'outil « Ajouter un point » est prêt.
+    if (first && points.length === 0 && state.mode === "select") state.mode = "point";
     draw();
     drawFrame();
     return true;

@@ -6,8 +6,9 @@ Identifiant : `genez.trackine`. Demande Bobine 0.6.5 ou plus récente (panneau s
 
 ## Ce qu'il fait
 
-Cinq commandes, dans le menu Plugins, la palette (Ctrl+K) et le clic droit sur un clip ; **l'espace de suivi**, qui
-prend la place de l'image de la Scène, et un lanceur dans la bibliothèque. Tout suivi se règle dans l'espace :
+Cinq commandes, dans le menu Plugins, la palette (Ctrl+K) et le clic droit sur un clip, et **une seule entrée
+Trackine** dans la bibliothèque : elle ouvre l'espace de suivi, qui prend la place de l'image de la Scène. Tout
+suivi se règle dans l'espace :
 « Suivre », « Suivre le masque » et « Suivre la caméra » l'ouvrent sur le clip ; « Stabiliser le plan » et
 « Accrocher le texte » calculent tout de suite avec les réglages de « Mes extensions », et leur notification de fin
 rappelle que l'espace va plus loin.
@@ -80,38 +81,66 @@ appliquée, c'est une étape de l'historique (« Trackine : Stabiliser le plan �
 ordinaires : visibles et modifiables comme les autres. L'animation existante de la position, de la rotation et de
 l'échelle du clip est remplacée.
 
-**Espace de suivi** (panneau `workspace`, posé sur la Scène, bord à bord ; la timeline de Bobine reste visible
-dessous, Bobine ajoute un en-tête avec « Revenir au montage »). C'est le seul endroit où l'on suit :
+**Espace de suivi** (panneau `workspace`, nommé « Trackine », posé sur la Scène, bord à bord ; la timeline de
+Bobine reste visible dessous, Bobine ajoute un en-tête avec « Revenir au montage »). C'est le seul endroit où l'on
+suit. Il s'inspire des logiciels de suivi professionnels (un suivi = un calque, des onglets de paramètres) :
 
-- à gauche, les outils : Points, Masque, Surface, Caméra, Stabiliser (Accrocher le texte, seul, quand le clip est un
-  texte) ; l'outil choisi dit en une ligne ce qu'il fait ;
-- au centre, l'image du clip, en grand : ajustée à la zone, zoom à la molette et au pincement centré sous le
-  pointeur, déplacement en glissant avec Espace tenue ou le bouton du milieu, « Ajuster » (ou 0) pour revenir.
-  Pendant qu'on glisse un point, un coin ou un tracé, une loupe (quatre fois l'image affichée, pixels non lissés,
-  croix sur le pixel visé) suit le pointeur sans le cacher. Les cibles font 24 px à l'écran à tout zoom ;
-- à droite, le clip, les réglages de l'outil, ses sorties et « Appliquer » en bas, la carte « En cours » au-dessus ;
-- sous l'image, la barre de temps de l'espace : on y glisse image par image (← et → une image, Maj pour dix), les
-  quatre boutons d'analyse sont au milieu comme une barre de lecture (en arrière, une image en arrière, une image en
-  avant, en avant), et la barre dessine les plages déjà suivies, la courbe de confiance (celle du point choisi en
-  accent), le seuil, les images douteuses (traits sous la barre) et celles posées à la main (losanges).
+- **en haut, une barre d'outils fine** : les outils d'édition (Choisir, Ajouter un point, Dessiner une surface,
+  Déplacer l'image, Zoom), le suivi groupé comme une barre de lecture (en arrière, une image en arrière, une image en
+  avant, en avant, arrêter), le zoom et « Ajuster », puis, à droite, le calcul en cours (outil et clip, progression,
+  temps restant, Annuler), visible même sans clip choisi ;
+- **à gauche, les calques** du clip, sous son nom : un calque par suivi (Points, Surface, Caméra, Stabilisation, un
+  par masque du clip ; Accrocher le texte, seul, pour un texte). Chacun a sa couleur (clic sur la pastille pour en
+  changer), un nom modifiable (double-clic, ou Entrée sur la ligne), un œil (montrer ou cacher sur l'image et dans
+  la barre de temps), un cadenas (l'image ne le modifie plus, Suppr non plus) et sa plage suivie en numéros d'image
+  (en ambre s'il a des images douteuses). « + » ajoute un calque (un de chaque type, un par masque), « − »
+  supprime le calque choisi et son suivi (un second clic confirme, Échap renonce). Le calque choisi porte les
+  réglages ;
+- **au centre, l'image du clip**, bord à bord sur fond sombre (dans les deux thèmes) : ajustée à la zone, zoom à la
+  molette et au pincement centré sous le pointeur, à l'outil Zoom (clic, Alt+clic pour reculer), déplacement à
+  l'outil Déplacer, avec Espace tenue ou le bouton du milieu, « Ajuster » (ou 0) pour revenir. Ce que suit le calque
+  choisi est tracé en traits de 1 px à sa couleur, poignées carrées. Pendant qu'on glisse un point, un coin ou un
+  tracé, une loupe (quatre fois l'image affichée, pixels non lissés, croix sur le pixel visé) suit le pointeur sans
+  le cacher. Les cibles font 24 px à l'écran à tout zoom ;
+- **dessous, la barre de temps** : l'image affichée (← et → une image, Maj pour dix), les numéros d'image, une ligne
+  par calque visible avec sa plage suivie (celle du calque choisi en plein, ses images posées à la main en losanges),
+  puis la courbe de confiance du calque choisi, le seuil en pointillés et les images douteuses ;
+- **en bas, trois onglets de paramètres** et « Appliquer » au bout, toujours à portée : **Suivi** (comment on
+  suit : avant comparaison, flou, sous-pixel, adapter le motif, seuil et ce qu'on fait dessous, taille du motif et
+  de la zone de recherche du point choisi ; modèle de mouvement d'un masque ; focale et détail de la caméra ;
+  préréglage, méthode et caméra du stabilisateur), **Ajuster** (corriger une image : point choisi et sa position
+  X/Y à l'image affichée, ajouter ou retirer un point ; reposer la surface ; points de la caméra choisis ; points du
+  stabilisateur retirés) et **Sortie** (type, cible, X/Y, rotation, échelle pour les points ; type, cible, masque
+  pour la surface ; cadrage du stabilisateur…). Aucune phrase d'aide permanente : l'aide est dans les infobulles.
+
+Clavier, quand l'espace a le focus :
+
+| Touche             | Effet                                                                   |
+| ------------------ | ----------------------------------------------------------------------- |
+| V, A, S, H, Z      | Choisir, Ajouter un point, Dessiner une surface, Déplacer l'image, Zoom |
+| T, Maj+T           | Suivre en avant, en arrière, jusqu'au bout du clip                      |
+| G, Maj+G           | Suivre une seule image en avant, en arrière                             |
+| ←, →, Maj+←, Maj+→ | Image précédente, suivante ; dix images                                 |
+| 0                  | Ajuster l'image à la vue                                                |
+| Espace tenue       | Déplacer l'image                                                        |
+| Suppr              | Retirer le point choisi (ou les points pris au lasso)                   |
+| Échap              | Abandonner ce qui est en cours, puis revenir au montage                 |
+
+Ces lettres sont libres dans Bobine (V y choisit aussi l'outil de sélection) ; Ctrl/Cmd avec une touche n'est jamais
+retenu. La caméra et le stabilisateur s'analysent d'un coup sur tout le clip : seul « Suivre en avant » (T) sert.
 
 L'espace part de la tête de lecture si elle est sur le clip (du début sinon) et la suit quand elle bouge sur ce
-clip ; choisir un autre clip dans la timeline le montre, désélectionner ne change rien. Suppr retire le point
-choisi (ou les points pris au lasso), Échap abandonne ce qui est en cours puis ferme l'espace. Préréglages (Léger,
-Moyen, Fort, Trépied ; Position, Complet), puis tous les réglages ; un réglage sans effet disparaît (le lissage
-d'une caméra fixe). Le calcul est mené par la logique du plugin : il continue espace fermé.
+clip ; choisir un autre clip dans la timeline le montre, désélectionner ne change rien. Un réglage sans effet
+disparaît (le lissage d'une caméra fixe). Le calcul est mené par la logique du plugin : il continue espace fermé et
+reste visible quand on y revient.
 
-**Lanceur Trackine** (onglet de la bibliothèque) : il ne suit rien lui-même. Il montre le clip sélectionné, dit que
-le suivi se règle dans l'espace de suivi et l'ouvre (« Ouvrir l'espace de suivi »), liste les suivis déjà faits sur
-ce clip (outil, plage, état : suivi, à analyser, images douteuses, caméra résolue) ; un clic sur l'un rouvre
-l'espace sur lui. La carte « En cours » y reste visible, espace fermé, avec Annuler.
-
-Points, dans l'espace : un clic sur l'image pose un point (4 au plus) et le laisse glisser aussitôt ; les points
-sont dessinés à l'image affichée (motif en trait plein, zone de recherche en pointillés, attache en croix ; un point
-sans position à cette image est estompé, à sa position la plus proche). Glisser un point le place, glisser un coin
-du point choisi change la taille de son motif ou de sa zone, Alt et glisser décale l'attache. « Ajouter un point »
-le pose au milieu de ce qu'on voit, « Retirer le point » (ou Suppr), puis les boutons d'analyse de la barre de
-temps. Réglages du suivi :
+Points, dans l'espace : un calque Points vide s'ouvre sur l'outil « Ajouter un point » ; un clic sur l'image pose
+un point (4 au plus) et le laisse glisser aussitôt ; avec « Choisir », un clic ne saisit que les points posés. Les
+points sont dessinés à l'image affichée (motif en trait plein, zone de recherche en pointillés, attache en croix ; un
+point sans position à cette image est estompé, à sa position la plus proche). Glisser un point le place, glisser un
+coin du point choisi change la taille de son motif ou de sa zone, Alt et glisser décale l'attache. « Ajouter un
+point » (onglet Ajuster) le pose au milieu de ce qu'on voit, « Retirer le point » (ou Suppr) ; on y corrige aussi
+sa position X/Y à l'image affichée. Puis les boutons de suivi de la barre d'outils (ou T et G). Réglages du suivi :
 
 | Réglage            | Défaut  | Effet                                                                                                                |
 | ------------------ | ------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -121,10 +150,10 @@ temps. Réglages du suivi :
 | Seuil de confiance | 80 %    | En dessous, la règle suivante s'applique.                                                                            |
 | Sous le seuil      | arrêter | S'arrêter (rien d'inventé), continuer, prolonger le mouvement, ou adapter le motif à ce qui est trouvé.              |
 
-Masque, dans l'espace : le choix du masque (s'il y en a plusieurs) et de la méthode, gardée avec le suivi
+Masque, dans l'espace : un calque par masque du clip, et le modèle de mouvement (onglet Suivi), gardé avec le suivi
 (défaut : position, échelle et rotation). Le tracé est dessiné sur l'image à la tête de lecture : plein une fois
 suivi, estompé là où l'image est douteuse, en pointillés là où il vient encore du projet. Les quatre boutons
-d'analyse partent de l'image affichée ; la courbe de confiance montre la ressemblance de la zone à celle du départ
+de suivi partent de l'image affichée ; la courbe de confiance montre la ressemblance de la zone à celle du départ
 (un trait sous la courbe marque une image douteuse). Glisser le tracé entier le corrige à cette image : s'il avait été
 analysé après, l'analyse repart de là. « Appliquer » propose les images clés du tracé.
 
@@ -172,6 +201,12 @@ Limites connues :
   et le SDK n'a pas de méthode pour l'historique. Cliquer dans la timeline, puis Ctrl/Cmd+Z.
 - La barre de temps de l'espace ne déplace pas la tête de lecture de Bobine (le SDK ne sait pas la déplacer) ;
   l'inverse marche : la tête de lecture posée sur le clip y amène l'espace.
+- Seul le calque choisi est tracé sur l'image ; les autres montrent leur plage dans la barre de temps. L'œil cache
+  donc le tracé du calque choisi et la ligne d'un calque dans la barre de temps.
+- Noms, couleurs, œil et cadenas des calques sont gardés dans le navigateur de Bobine, par projet et par clip, pas
+  dans le projet : ils ne suivent pas le projet sur une autre machine.
+- Un seul calque Points par clip (jusqu'à quatre points), une seule surface et une seule caméra : c'est ce que la
+  logique garde. Le suivi n'a pas de choix de canal (il compare la luminance).
 
 - Les images clés de la stabilisation ne savent faire qu'une similitude (déplacement, rotation, zoom) : perspective,
   déformation locale, obturateur roulant, recadrage en bandes noires et bords synthétisés passent par un rendu, qui
@@ -230,15 +265,17 @@ src/main.ts        logique : une ligne par outil (`register…`), rien d'autre
 src/tools/         logique, un fichier par outil (stabilize, follow, points, mask, surface, camera) + socle commun (job.ts : un calcul
                    à la fois, progression, Annuler, natif, commandes ; proposal.ts : calcul puis proposition)
 src/tools/workspace.ts  logique de l'espace : l'ouvrir sur un clip et un outil (`focus`), résumer les suivis d'un clip
-src/panel.ts       point d'entrée des deux panneaux (Bobine dit lequel par `#panel=<id>`), la liste des outils
-src/panel.html     une page pour les deux : le lanceur (`launcher`) et l'espace (`workspace`), l'autre reste caché
-src/launcher.ts    lanceur (bibliothèque) : clip sélectionné, ouvrir l'espace, suivis du clip, carte « En cours »
-src/workspace/     espace de suivi : coquille (shell.ts : outils, image zoomée et loupe, vignettes, barre de temps,
-                   clavier, événements), interface d'un outil (tool.ts), un fichier par outil
-                   (points, mask, surface, camera, stabilize, follow)
-src/jobCard.ts     carte « En cours », la même dans les deux panneaux
+                   (ses calques), oublier le suivi d'un calque supprimé (`layer-clear`)
+src/panel.ts       point d'entrée du panneau, la liste des outils
+src/panel.html     la page de l'espace : barre d'outils, calques, image, barre de temps, onglets Suivi, Ajuster, Sortie
+src/workspace/     espace de suivi : coquille (shell.ts : barre d'outils, calques, image zoomée et loupe, vignettes,
+                   barre de temps, onglets, clavier, événements), interface d'un outil (tool.ts), un fichier par
+                   outil (points, mask, surface, camera, stabilize, follow)
+src/layers.ts      calques d'un clip : liste, ordre, nom, couleur, œil, cadenas, ajout et suppression (pur, testé)
+src/jobCard.ts     calcul en cours dans la barre d'outils (progression, temps restant, Annuler)
 src/stageGeometry.ts  zoom, déplacement, taille des vignettes, loupe, barre de temps, clavier (pur, testé)
-src/workspaceMessages.ts  messages `open`, `focus`, `summary-get`, `summary` et résumé d'un suivi (pur, testé)
+src/workspaceMessages.ts  messages `open`, `focus`, `summary-get`, `summary`, `layer-clear` et résumé d'un suivi
+                   (pur, testé)
 src/*.ts           fonctions pures (modèle, trajectoires, suivi, sorties), testées dans test/
 test/              tests du plugin (vitest)
 worker/            programme natif en Rust : moteur de suivi et protocole 1 des programmes natifs de Bobine
@@ -248,21 +285,26 @@ scripts/quality/   plans de test à vérité terrain (FFmpeg) ; mesure : worker/
 
 Ajouter un outil : côté logique, un fichier `src/tools/<outil>.ts` qui exporte `register<Outil>()` (calcul proposé par
 `registerProposer`, commande par `registerCommand`, messages par `bobine.on("message")`) et une ligne dans `src/main.ts` ;
-côté espace, un fichier `src/workspace/<outil>.ts` qui exporte un `PanelTool` (`tool.ts` : nom et ligne de la liste,
-champs, dessin sur l'image, barre de temps `timeline`, `analyze`, `dragging` pour la loupe, `removeSelected`,
-`cancel`, bouton) et une ligne dans la liste de `src/panel.ts`. Ses champs HTML vont dans `src/panel.html` (un
-`fieldset` `data-action` dans la colonne de droite), son action dans `Action` (`src/options.ts`) et son titre de
-carte dans `JOB_TITLES` (`src/jobCard.ts`). L'outil reçoit l'image placée par la coquille (`View` : `canvas = o + k ·
-source`) : zoom et loupe ne lui demandent rien ; il compte ses cibles en `hitRadius` (24 px à l'écran) et lit ses
-couleurs dans les variables du thème (`cssColor`). Tout redessin passe par `drawFrame()`, regroupé à l'image suivante
-de l'écran (`requestAnimationFrame`).
+côté espace, un fichier `src/workspace/<outil>.ts` qui exporte un `PanelTool` (`tool.ts` : champs, dessin sur
+l'image à la couleur du calque, barre de temps `timeline`, `analyze`, `dragging` pour la loupe, `removeSelected`,
+`cancel`, `layer` s'il a plusieurs calques, bouton) et une ligne dans la liste de `src/panel.ts`. Ses champs HTML
+vont dans `src/panel.html`, un `fieldset` `data-action` par onglet (Suivi, Ajuster, Sortie : un onglet sans
+champs de l'outil est grisé), son action dans `Action` (`src/options.ts`), son calque dans `LayerKind`
+(`src/layers.ts`) et son titre dans `JOB_TITLES` (`src/jobCard.ts`). L'outil reçoit l'image placée par la coquille
+(`View` : `canvas = o + k · source`) : zoom et loupe ne lui demandent rien ; il compte ses cibles en `hitRadius`
+(24 px à l'écran), lit l'outil d'édition dans `state.mode` et dessine à la couleur que la coquille lui passe. Tout
+redessin passe par `drawFrame()`, regroupé à l'image suivante de l'écran (`requestAnimationFrame`).
 
-Espace et lanceur ne se parlent que par la logique : le lanceur ou une commande envoie `open` (clip, outil, instant,
-masque), la logique garde la demande (`focus`, numérotée), l'envoie et ouvre le panneau (`ui.openPanel`). L'espace
-qui démarre dit `hello` et reçoit la dernière demande : il ne compte pas sur l'événement `panel`, qu'une iframe qui
-s'ouvre peut manquer. Les vignettes (`media.thumbnail`) sont demandées à la hauteur affichée, par paliers (256 à
-2160 px, jamais plus que la source), une à la fois (seule la dernière voulue attend), gardées (48 au plus) ; l'image
-d'avant reste jusqu'à l'arrivée de la suivante.
+Les calques se tirent des résumés de la logique (`summary`, redemandé après chaque changement de suivi) et de ce que
+l'utilisateur a ajouté ; leur nom, leur couleur, l'œil et le cadenas sont gardés par clip dans le navigateur de
+l'iframe (`localStorage`, rien s'il est refusé), pas dans le projet. Supprimer un calque envoie `layer-clear` :
+la logique remet le suivi à vide (le programme natif le garde vide), puis renvoie le résumé.
+
+Une commande envoie `open` (clip, outil, instant, masque) ; la logique garde la demande (`focus`, numérotée), l'envoie
+et ouvre le panneau (`ui.openPanel`). L'espace qui démarre dit `hello` et reçoit la dernière demande : il ne compte
+pas sur l'événement `panel`, qu'une iframe qui s'ouvre peut manquer. Les vignettes (`media.thumbnail`) sont demandées
+à la hauteur affichée, par paliers (256 à 2160 px, jamais plus que la source), une à la fois (seule la dernière
+voulue attend), gardées (48 au plus) ; l'image d'avant reste jusqu'à l'arrivée de la suivante.
 
 Clavier : l'iframe de l'espace garde les touches frappées quand elle a le focus, Bobine ne les reçoit jamais.
 L'espace gère donc Échap lui-même (il abandonne ce qui est en cours, sinon il ferme l'espace par `ui.closePanel`). Il
@@ -390,11 +432,11 @@ ta machine. `pnpm build:js` reconstruit seulement la logique.
    (pas la racine du dépôt).
 2. Pose une vidéo sur la timeline, sélectionne-la, puis lance **Stabiliser le plan** depuis le menu Plugins.
 3. Pour le suivi, ajoute un texte au-dessus de la vidéo, sélectionne-le, puis lance **Accrocher le texte** (ou ouvre
-   l'onglet Trackine de la bibliothèque : il suit le clip sélectionné).
-4. Pour suivre des points, sélectionne la vidéo, ouvre l'onglet Trackine, choisis l'outil « Suivre des points »,
-   ajoute un point, glisse-le sur un détail contrasté, puis analyse en avant.
-5. Pour suivre un masque, dessine un masque sur la vidéo dans l'Inspector, ouvre l'onglet Trackine, choisis l'outil
-   « Suivre le masque », la méthode, analyse en avant, puis « Appliquer ».
+   Trackine dans la bibliothèque : il prend le clip sélectionné).
+4. Pour suivre des points, sélectionne la vidéo, ouvre Trackine dans la bibliothèque (calque Points, outil
+   « Ajouter un point »), clique sur un détail contrasté, puis T (suivre en avant).
+5. Pour suivre un masque, dessine un masque sur la vidéo dans l'Inspector, ouvre Trackine, « + » puis le masque,
+   règle le modèle (onglet Suivi), T, puis « Appliquer ».
 
 Après `pnpm build`, désactive puis réactive le plugin dans « Mes extensions » : le programme natif est relancé au
 prochain appel. Son stderr arrive dans le journal de Bobine.

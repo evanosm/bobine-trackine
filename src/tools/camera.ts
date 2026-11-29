@@ -382,7 +382,7 @@ async function onCameraMessage(message: CameraMessage): Promise<void> {
   return planeRequest(session, message.points, message.reference);
 }
 
-/** La caméra du clip, résumée pour le lanceur (rien tant qu'elle n'est pas analysée). */
+/** La caméra du clip, résumée en calque de l'espace (rien tant qu'elle n'est pas analysée). */
 export async function cameraSummary(ctx: Context, clipId: string): Promise<SummaryItem[]> {
   const found = await sessionFor(ctx, clipId);
   if ("reason" in found) return [];
@@ -414,5 +414,16 @@ export function registerCamera(): void {
   registerCommand("camera", async (_ctx, target) => {
     if (target.action !== "stabilize") return bobine.ui.notify("info", say("noVideo"));
     await openFor(target, "camera");
+  });
+}
+
+/** Calque « Caméra » supprimé dans l'espace : la résolution s'oublie (réglages gardés). */
+export async function cameraClear(ctx: Context, clipId: string): Promise<void> {
+  const found = await sessionFor(ctx, clipId);
+  if ("reason" in found) return;
+  const { data } = found.session;
+  change(found.session, {
+    ...emptyCamera(data.clip, data.media, data.source),
+    settings: data.settings,
   });
 }
