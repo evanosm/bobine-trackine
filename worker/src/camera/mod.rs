@@ -289,25 +289,51 @@ fn initial_pair(
             if pa.len() < 40 {
                 return None;
             }
-            let mut l = *lens;
-            if !matches!(options.focal, Focal::Known(_)) {
-                l.f = rotation::best_focal(&[(pa.clone(), pb.clone())], lens, side);
-            }
-            let ra: Vec<Vector3<f64>> = pa.iter().map(|&p| l.ray(p)).collect();
-            let rb: Vec<Vector3<f64>> = pb.iter().map(|&p| l.ray(p)).collect();
+            // Focale essayée : celle qui explique le mieux la paire par une rotation pure. Quand elle
+            // part vers l'infini (plus de 2,5 fois le côté de l'image : une très longue focale rend
+            // toute translation semblable à une rotation), elle ne dit plus rien ; on essaie alors
+            // trois focales usuelles. Sans ça, un travelling dans une rue passait pour une rotation
+            // pure (banc réel, plans `tos-street` et `tos-rail`). Une focale plausible est gardée
+            // seule : d'autres feraient apparaître une fausse parallaxe sur une vraie rotation.
+            let focals: Vec<f64> = match options.focal {
+                Focal::Known(f) => vec![f],
+                _ => {
+                    let f = rotation::best_focal(&[(pa.clone(), pb.clone())], lens, side);
+                    if f > 2.5 * side {
+                        vec![0.9 * side, 1.3 * side, 2.0 * side]
+                    } else {
+                        vec![f]
+                    }
+                }
+            };
             let seed = 0xCA3E + (a * 131 + b) as u64;
-            let relative = two_view::relative_pose(&ra, &rb, l.f, 2.0, seed)?;
-            let count = relative.triangulated();
-            if relative.median_angle < options.min_parallax || count < 30 || count * 2 < ra.len() {
-                return None;
+            let mut best_here: Option<StartPair> = None;
+            for f in focals {
+                let l = Lens { f, ..*lens };
+                let ra: Vec<Vector3<f64>> = pa.iter().map(|&p| l.ray(p)).collect();
+                let rb: Vec<Vector3<f64>> = pb.iter().map(|&p| l.ray(p)).collect();
+                let Some(relative) = two_view::relative_pose(&ra, &rb, l.f, 2.0, seed) else {
+                    continue;
+                };
+                let count = relative.triangulated();
+                if relative.median_angle < options.min_parallax
+                    || count < 30
+                    || count * 2 < ra.len()
+                {
+                    continue;
+                }
+                let score = count as f64 * relative.median_angle.min(8.0);
+                if best_here.as_ref().is_none_or(|s| score > s.score) {
+                    best_here = Some(StartPair {
+                        score,
+                        a,
+                        b,
+                        relative,
+                        lens: l,
+                    });
+                }
             }
-            Some(StartPair {
-                score: count as f64 * relative.median_angle.min(8.0),
-                a,
-                b,
-                relative,
-                lens: l,
-            })
+            best_here
         })
         .collect();
     let mut best: Option<StartPair> = None;
