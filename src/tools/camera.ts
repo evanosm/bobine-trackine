@@ -47,6 +47,7 @@ import { trackKey } from "../points";
 import { fromLot } from "../surface";
 import type { Reason } from "../target";
 import { nullRequest } from "../trajectory";
+import type { SummaryItem } from "../workspaceMessages";
 import {
   beginJob,
   Cancelled,
@@ -60,6 +61,7 @@ import {
   registerCommand,
   setBusy,
 } from "./job";
+import { openFor } from "./workspace";
 
 const engines = bobineEngines(scriptUrl());
 
@@ -380,14 +382,37 @@ async function onCameraMessage(message: CameraMessage): Promise<void> {
   return planeRequest(session, message.points, message.reference);
 }
 
+/** La caméra du clip, résumée pour le lanceur (rien tant qu'elle n'est pas analysée). */
+export async function cameraSummary(ctx: Context, clipId: string): Promise<SummaryItem[]> {
+  const found = await sessionFor(ctx, clipId);
+  if ("reason" in found) return [];
+  const { solve, range } = found.session.data;
+  if (!solve) return [];
+  const span = range ?? clipRange(found.video);
+  return [
+    {
+      tool: "camera",
+      mask: null,
+      maskIndex: 0,
+      points: 0,
+      from: span.start,
+      to: span.end,
+      analysed: solve.frames.length,
+      doubtful: 0,
+      status: solve.status,
+    },
+  ];
+}
+
 /** Branche « Suivre la caméra » : les messages du panneau et la commande `camera`. */
 export function registerCamera(): void {
   bobine.on("message", (data) => {
     const message = asCameraMessage(data);
     if (message) void onCameraMessage(message).catch((error: unknown) => console.error(error));
   });
-  registerCommand("camera", async (ctx, target) => {
+  // La commande ouvre l'espace de suivi sur la caméra : l'analyse se lance de là.
+  registerCommand("camera", async (_ctx, target) => {
     if (target.action !== "stabilize") return bobine.ui.notify("info", say("noVideo"));
-    await cameraSolve(ctx, target.video.clip.id);
+    await openFor(target, "camera");
   });
 }

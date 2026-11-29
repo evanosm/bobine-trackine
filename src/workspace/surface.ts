@@ -1,14 +1,15 @@
-// Outil « Suivre une surface » du panneau : quatre coins glissés sur l'image (un coin seul, ou
-// toute la surface par l'intérieur), quatre boutons d'analyse, courbe de confiance et sorties
-// (coins d'un clip, nul au centre, masque du clip). La surface elle-même vit dans la logique
-// (`tools/surface.ts`) : le panneau en montre la vue (message `surface`) et lui envoie ses
+// Outil « Surface » de l'espace de suivi : quatre coins glissés sur l'image (un coin seul, ou toute
+// la surface par l'intérieur), analyse depuis l'image affichée (boutons de la barre de temps, où se
+// lit la confiance) et sorties (coins d'un clip, nul au centre, masque du clip). La surface vit dans
+// la logique (`tools/surface.ts`) : l'espace en montre la vue (message `surface`) et lui envoie ses
 // changements.
 import { activeSequence, bobine, type Vec2 } from "@bobine/plugin-sdk";
 import { cornerPinSupported } from "../cornerPin";
 import { say, type TextKey } from "../i18n";
 import { bobineEngines, scriptUrl } from "../manifest";
-import { findClip, fpsOf, seconds, speedRate } from "../model";
+import { findClip, fpsOf } from "../model";
 import { toCanvas, type View } from "../panelGeometry";
+import { hitRadius } from "../stageGeometry";
 import {
   asSurfaceMessage,
   defaultQuad,
@@ -29,15 +30,14 @@ import {
   draw,
   drawFrame,
   fillSelect,
+  frameTime,
   labels,
   pointerSource,
   runEl,
-  sized,
   state,
-  thumbTime,
   tips,
 } from "./shell";
-import type { PanelTool } from "./tool";
+import type { PanelTool, Timeline } from "./tool";
 
 const engines = bobineEngines(scriptUrl());
 let canCornerPin = false;
@@ -47,7 +47,6 @@ let surface: { clip: string; samples: SurfaceSample[] } | null = null;
 /** Glissé en cours : un coin (0 à 3) ou toute la surface, d'où il est parti, la surface en cours. */
 let drag: { corner: number | "all"; from: Vec2; start: Quad; quad: Quad } | null = null;
 
-const curve = $<HTMLCanvasElement>("s-curve");
 const applyEl = $<HTMLSelectElement>("s-apply-to");
 const targetEl = $<HTMLSelectElement>("s-target");
 const maskEl = $<HTMLSelectElement>("s-mask");
@@ -80,7 +79,7 @@ function shownTime(): number | null {
   const t = state.target;
   const clip = surfaceClip();
   if (!t || !clip) return null;
-  return snapTime(thumbTime(t), clip.fps);
+  return snapTime(frameTime(), clip.fps);
 }
 
 function openSurface(): void {
@@ -132,7 +131,7 @@ function drawSurface(ctx: CanvasRenderingContext2D, view: View, accent: string, 
   ctx.lineTo(d.x, d.y);
   ctx.stroke();
   ctx.setLineDash([]);
-  const s = 4 * ratio;
+  const s = 5 * ratio;
   for (const p of points) ctx.fillRect(p.x - s, p.y - s, 2 * s, 2 * s);
   const center = toCanvas(view, quadCenter(shown.q));
   ctx.beginPath();
@@ -141,38 +140,23 @@ function drawSurface(ctx: CanvasRenderingContext2D, view: View, accent: string, 
   ctx.globalAlpha = 1;
 }
 
-/** Courbe de confiance sur la durée du clip, et l'image affichée. */
-function drawCurve(): void {
-  const t = state.target;
-  const ctx = sized(curve);
-  if (!ctx || !t || t.action !== "stabilize" || !surface) return;
-  ctx.clearRect(0, 0, curve.width, curve.height);
-  const clip = t.video.clip;
-  const start = seconds(clip.source_in);
-  const end = start + seconds(clip.duration) * Math.abs(speedRate(clip) || 1);
-  const ratio = window.devicePixelRatio || 1;
-  const pad = 3 * ratio;
-  const x = (time: number) => ((time - start) / (end - start || 1)) * curve.width;
-  const y = (c: number) => pad + (1 - c) * (curve.height - 2 * pad);
-  ctx.strokeStyle = cssColor("--color-accent-solid", "#e5484d");
-  ctx.lineWidth = 1.5 * ratio;
-  ctx.beginPath();
-  let open = false;
-  for (const s of surface.samples) {
-    if (s.state === "set") {
-      open = false;
-      continue;
-    }
-    if (open) ctx.lineTo(x(s.t), y(s.c));
-    else ctx.moveTo(x(s.t), y(s.c));
-    open = true;
-  }
-  ctx.stroke();
-  const now = shownTime();
-  if (now !== null) {
-    ctx.fillStyle = cssColor("--color-fg", "#eee");
-    ctx.fillRect(x(now) - ratio / 2, 0, ratio, curve.height);
-  }
+/** Barre de temps : la confiance du suivi, ses images douteuses et celles posées à la main. */
+function timeline(): Timeline | null {
+  if (!surface || !surfaceClip()) return null;
+  const analysed = surface.samples.filter((s) => s.state !== "set");
+  return {
+    curves: [{ samples: analysed, strong: true }],
+    tracked: analysed.map((s) => s.t),
+    doubtful: analysed.filter((s) => s.state === "doubtful").map((s) => s.t),
+    keys: surface.samples.filter((s) => s.state === "set").map((s) => s.t),
+  };
+}
+
+/** Une surface est posée à l'image montrée : l'analyse peut partir de là. */
+function placedHere(): boolean {
+  const clip = surfaceClip();
+  const t = shownTime();
+  return Boolean(clip && t !== null && surfaceAt(surface?.samples ?? [], t, 0.5 / clip.fps));
 }
 
 /** Masques fixes du clip suivi : ceux qu'on sait déformer d'un coup. */
@@ -187,14 +171,10 @@ function staticMasks(): { id: string; name: string }[] {
 }
 
 function drawTools(): void {
-  const clip = surfaceClip();
   const samples = surface?.samples ?? [];
-  const t = shownTime();
-  const here = t !== null && clip ? surfaceAt(samples, t, 0.5 / clip.fps) : null;
   $<HTMLButtonElement>("s-place").textContent = say(
     samples.length === 0 ? "surfacePlace" : "surfaceReset",
   );
-  for (const id of ANALYZE) $<HTMLButtonElement>(id).disabled = state.busy || !here;
   const tracked = samples.filter((s) => s.state !== "set").length;
   const masks = staticMasks();
   const kinds = (["corners", "null", "mask"] as SurfaceOutputKind[]).filter(
@@ -238,7 +218,6 @@ function drawTools(): void {
     kinds.length === 0 ||
     (applyTo === "corners" && !chosenTarget) ||
     (applyTo === "mask" && !chosenMask);
-  drawCurve();
 }
 
 function analyze(direction: "forward" | "backward", steps: number | null): void {
@@ -263,14 +242,6 @@ function setQuad(q: Quad): void {
   draw();
   drawFrame();
 }
-
-const ANALYZE = ["s-back-one", "s-back", "s-forward", "s-forward-one"];
-const ANALYZE_TEXT: TextKey[] = [
-  "analyzeBackOne",
-  "analyzeBack",
-  "analyzeForward",
-  "analyzeForwardOne",
-];
 
 function inside(p: Vec2, q: Quad): boolean {
   let sign = 0;
@@ -297,24 +268,18 @@ function endDrag(): void {
 
 export const surfaceTool: PanelTool = {
   id: "surface",
-  choice: "toolSurface",
-  jobTitle: "runSurface",
+  short: "shortSurface",
+  line: "lineSurface",
+  choice: true,
 
   setup() {
     labels([
       ["s-hint", "surfaceHint"],
-      ["s-confidence-label", "fieldConfidence"],
       ["s-apply-label", "fieldApplyTo"],
       ["s-target-label", "fieldTarget"],
       ["s-mask-label", "fieldMask"],
     ]);
     tips([["s-apply-label", "tipSurfaceOutputs"]]);
-    ANALYZE.forEach((id, i) => {
-      const key = ANALYZE_TEXT[i] as TextKey;
-      $(id).title = say(key);
-      $(id).setAttribute("aria-label", say(key));
-    });
-    $("s-analyze").setAttribute("aria-label", say("analyzeGroup"));
     applyEl.addEventListener("change", () => {
       const kind = (["corners", "null", "mask"] as SurfaceOutputKind[]).find(
         (k) => k === applyEl.value,
@@ -334,19 +299,15 @@ export const surfaceTool: PanelTool = {
       const clip = surfaceClip();
       if (clip) setQuad(defaultQuad(clip.source));
     });
-    $("s-back-one").addEventListener("click", () => analyze("backward", 1));
-    $("s-back").addEventListener("click", () => analyze("backward", null));
-    $("s-forward").addEventListener("click", () => analyze("forward", null));
-    $("s-forward-one").addEventListener("click", () => analyze("forward", 1));
 
+    // Un coin saisi seul (le plus proche dans sa cible), ou toute la surface par l'intérieur.
     canvas.addEventListener("pointerdown", (e) => {
       const at = pointerSource(e);
-      if (!at || !state.frameView || !surfaceClip() || state.busy) return;
+      if (e.button !== 0 || !at || !state.frameView || !surfaceClip() || state.busy) return;
       const shown = shownQuad();
       if (!shown) return;
-      const radius = (10 * (window.devicePixelRatio || 1)) / state.frameView.k;
       let corner: number | "all" | null = null;
-      let best = radius;
+      let best = hitRadius(state.frameView, window.devicePixelRatio || 1);
       shown.q.forEach((p, i) => {
         const d = Math.hypot(p.x - at.x, p.y - at.y);
         if (d <= best) {
@@ -358,6 +319,7 @@ export const surfaceTool: PanelTool = {
       if (corner === null) return;
       drag = { corner, from: at, start: shown.q, quad: shown.q };
       canvas.setPointerCapture(e.pointerId);
+      drawFrame();
     });
     canvas.addEventListener("pointermove", (e) => {
       if (!drag) return;
@@ -391,7 +353,15 @@ export const surfaceTool: PanelTool = {
   chosen: openSurface,
   draw: drawTools,
   drawFrame: drawSurface,
-  repaint: drawCurve,
+  timeline,
+  analyze,
+  canAnalyze: placedHere,
+  dragging: () => drag !== null,
+  cancel() {
+    if (!drag) return false;
+    drag = null;
+    return true;
+  },
 
   run() {
     const t = shownTime();

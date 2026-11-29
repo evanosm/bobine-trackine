@@ -1,6 +1,7 @@
-/* Panneau de Trackine. Couleurs et rayons : thème de Bobine (applyTheme) ; police : celle de
-   l'interface, servie par Bobine sous l'origine du plugin. Les valeurs de repli ne servent
-   qu'hors de Bobine. Allure d'un Inspector : libellés à gauche, champs à droite, pas de cartes. */
+/* Panneaux de Trackine : le lanceur (bibliothèque) et l'espace de suivi (scène). Couleurs et
+   rayons : thème de Bobine (applyTheme) ; police : celle de l'interface, servie par Bobine sous
+   l'origine du plugin. Les valeurs de repli ne servent qu'hors de Bobine. Allure d'un Inspector :
+   libellés à gauche, champs à droite, pas de cartes ; l'image occupe tout ce qui reste. */
 @font-face {
   font-family: "Bobine UI";
   src: url("../__bobine/font.woff2") format("woff2");
@@ -14,18 +15,26 @@
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 20px;
-  --label-w: 96px;
+  --space-6: 24px;
+  --label-w: 104px;
   --control-h: 30px;
+  --target: 28px;
   --text-xs: 11px;
   --text-sm: 12px;
   --text-md: 13px;
   --text-lg: 15px;
+  --text-xl: 18px;
   --dur: 160ms;
+  /* Sortie douce, sans dépassement : aucun ressort dans Bobine. */
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --tools-w: 196px;
+  --side-w: 308px;
   /* Champs : un voile du texte, juste assez pour se détacher du fond (clair comme sombre). */
-  --field: color-mix(in oklab, var(--color-fg, #eee) 7%, transparent);
+  --field: var(--color-field, color-mix(in oklab, var(--color-fg, #eee) 7%, transparent));
   --field-hover: color-mix(in oklab, var(--color-fg, #eee) 11%, transparent);
   --hairline: color-mix(in oklab, var(--color-fg, #eee) 9%, transparent);
+  --accent: var(--color-accent-solid, #e5484d);
+  --muted: var(--color-fg-muted, #999);
   color-scheme: dark;
 }
 
@@ -46,29 +55,68 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.panel {
-  display: flex;
-  flex-direction: column;
-  min-height: 100dvh;
-  max-width: 560px;
-}
-
-.panel > * {
-  padding-inline: var(--space-4);
-}
-
-/* ── Rendu en cours ─────────────────────────────────────────────────────── */
-.job {
-  display: grid;
-  gap: 2px;
-  margin: var(--space-2) var(--space-3) 0;
-  padding: var(--space-3);
+/* ── Boutons ────────────────────────────────────────────────────────────── */
+.primary {
+  height: 38px;
+  padding: 0 var(--space-4);
+  border: 0;
   border-radius: var(--radius-md, 8px);
+  background: var(--accent);
+  color: var(--color-accent-fg, #fff);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform var(--dur) var(--ease);
+}
+
+.run .primary {
+  width: 100%;
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--color-accent-solid-hover, var(--accent));
+}
+
+.primary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.ghost {
+  height: var(--target);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm, 6px);
+  background: transparent;
+  color: var(--color-fg, #eee);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Dans une barre d'outil, un bouton se voit sans être survolé. */
+.points-bar .ghost {
   background: var(--field);
 }
 
-.job[hidden] {
-  display: none;
+.ghost:hover:not(:disabled) {
+  background: var(--field-hover);
+}
+
+.ghost.icon {
+  width: var(--target);
+  padding: 0;
+  font-size: var(--text-lg);
+  line-height: 1;
+}
+
+/* ── Calcul en cours (les deux panneaux) ───────────────────────────────── */
+.job {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-3);
+  border-radius: var(--radius-md, 8px);
+  background: var(--field);
 }
 
 .job-head {
@@ -80,7 +128,7 @@ body {
 
 .job-title {
   margin: 0;
-  color: var(--color-accent-solid, #e5484d);
+  color: var(--accent);
   font-size: var(--text-xs);
   font-weight: 600;
 }
@@ -93,10 +141,9 @@ body {
   text-overflow: ellipsis;
 }
 
-.job-label,
 .job-status {
   margin: 0;
-  color: var(--color-fg-muted, #999);
+  color: var(--muted);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
@@ -114,13 +161,13 @@ body {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: var(--color-accent-solid, #e5484d);
+  background: var(--accent);
   transform: scaleX(0);
   transform-origin: left center;
   transition: transform 400ms var(--ease);
 }
 
-/* Progression inconnue (mesure du GPU, chargement) : un trait qui passe. */
+/* Progression inconnue (lecture des images) : un trait qui passe. */
 .job-bar[data-indeterminate] .job-fill {
   width: 30%;
   transform: translateX(-100%);
@@ -134,51 +181,365 @@ body {
   }
 }
 
-/* ── Clip ───────────────────────────────────────────────────────────────── */
-.clip {
+/* ── Lanceur (bibliothèque) ─────────────────────────────────────────────── */
+.launcher {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 100dvh;
+  max-width: 560px;
+  padding: var(--space-4);
+}
+
+.lc-clip {
   display: grid;
   gap: 2px;
-  padding-top: var(--space-3);
   min-width: 0;
 }
 
-.frame {
-  position: relative;
-  margin: 0 0 var(--space-2);
-  aspect-ratio: 16 / 9;
-  /* Panneau bas : l'image garde sa place sans pousser les réglages hors de vue. */
-  max-height: 200px;
+.lc-name {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lc-meta,
+.lc-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.lc-name:empty,
+.lc-meta:empty,
+.lc-note:empty {
+  display: none;
+}
+
+/* Sans clip : la consigne prend la place du nom, en plus grand. */
+.launcher[data-state="empty"] .lc-note {
+  color: var(--color-fg, #eee);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.lc-lead {
+  margin: 0;
+  max-width: 40ch;
+  color: var(--muted);
+  font-size: var(--text-md);
+  text-wrap: pretty;
+}
+
+.lc-open {
+  width: 100%;
+  height: 44px;
+  font-size: var(--text-lg);
+}
+
+.lc-tracks {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--hairline);
+}
+
+.lc-tracks-title {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.lc-list {
+  display: grid;
+  gap: 2px;
+  /* Le texte des suivis s'aligne sur le titre ; leur fond de survol déborde. */
+  margin: 0 calc(-1 * var(--space-3));
+  padding: 0;
+  list-style: none;
+}
+
+.track {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--space-3);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
   border-radius: var(--radius-md, 8px);
-  background: var(--field);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.track:hover {
+  background: var(--field-hover);
+}
+
+.track-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.track-range {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* État d'un suivi : un point de couleur devant le mot. */
+.track-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.track-state::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tone, var(--muted));
+}
+
+.track[data-tone="ok"] {
+  --tone: var(--color-ok, #3dd68c);
+}
+
+.track[data-tone="warn"] {
+  --tone: var(--color-warning, #ffc53d);
+}
+
+.track[data-tone="bad"] {
+  --tone: var(--color-danger, #ff6369);
+}
+
+.lc-none {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* ── Espace de suivi (scène) ────────────────────────────────────────────── */
+.ws {
+  display: grid;
+  grid-template-columns: var(--tools-w) minmax(0, 1fr) var(--side-w);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "tools stage side"
+    "tools time side";
+  height: 100dvh;
   overflow: hidden;
 }
 
-.frame canvas {
+/* Outils, à gauche : une liste ; l'outil choisi dit ce qu'il fait. */
+.ws-tools {
+  grid-area: tools;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: var(--space-4) var(--space-2);
+  overflow-y: auto;
+  border-right: 1px solid var(--hairline);
+}
+
+.ws-heading {
+  margin: 0;
+  padding: 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.tool-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tool {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 36px;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md, 8px);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tool:hover:not(:disabled) {
+  background: var(--field-hover);
+  color: var(--color-fg, #eee);
+}
+
+.tool-name {
+  font-weight: 600;
+}
+
+.tool-line {
+  display: none;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+.tool[aria-pressed="true"] {
+  background: var(--field);
+  color: var(--color-fg, #eee);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.tool[aria-pressed="true"] .tool-line {
+  display: block;
+}
+
+/* Image, au centre : bord à bord, sur le fond du lecteur de Bobine. */
+.stage {
+  grid-area: stage;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: var(--color-viewer, #000);
+  overflow: hidden;
+  touch-action: none;
+}
+
+.frame {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
   opacity: 0;
   transition: opacity var(--dur) var(--ease);
 }
 
-.frame canvas.shown {
+.frame.shown {
   opacity: 1;
 }
 
-.frame-note {
+/* Sans clip : la consigne au milieu de l'image, et où trouver un clip. */
+.stage-empty {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
-  padding: var(--space-4);
-  color: var(--color-fg-muted, #999);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-6);
+  text-align: center;
+  pointer-events: none;
+}
+
+.ws[data-state="empty"] .stage-empty {
+  display: flex;
+}
+
+.stage-note {
+  margin: 0;
+  color: var(--color-viewer-chip-fg, #fff);
+  font-size: var(--text-xl);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.stage-hint {
+  margin: 0;
+  max-width: 36ch;
+  color: color-mix(in oklab, var(--color-viewer-chip-fg, #fff) 72%, transparent);
   font-size: var(--text-md);
+}
+
+/* Zoom : une pastille en bas à droite de l'image. */
+.zoom {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-md, 8px);
+  background: var(--color-surface-raised, #222);
+  box-shadow: 0 4px 16px color-mix(in oklab, var(--color-viewer, #000) 40%, transparent);
+}
+
+.zoom-level {
+  min-width: 52px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 
-.frame-note:empty {
+.ws[data-state="empty"] .zoom {
   display: none;
+}
+
+/* Le pointeur dit ce que fait l'image sous lui. */
+.ws[data-action="mask"] .frame {
+  cursor: move;
+}
+
+.ws[data-action="track"] .frame,
+.ws[data-action="surface"] .frame,
+.ws[data-action="camera"] .frame,
+.ws[data-action="stabilize"][data-analyzed] .frame {
+  cursor: crosshair;
+}
+
+.ws > .stage[data-pan="ready"] > .frame {
+  cursor: grab;
+}
+
+.ws > .stage[data-pan="active"] > .frame {
+  cursor: grabbing;
+}
+
+/* Réglages, à droite : le clip, l'outil, ses champs ; « Appliquer » en bas. */
+.ws-side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--hairline);
+}
+
+.ws-side > .job {
+  margin: var(--space-3) var(--space-3) 0;
+}
+
+.clip {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-4) var(--space-4) var(--space-3);
+  min-width: 0;
 }
 
 .clip-name {
@@ -193,7 +554,7 @@ body {
 
 .clip-meta {
   margin: 0;
-  color: var(--color-fg-muted, #999);
+  color: var(--muted);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
@@ -203,26 +564,84 @@ body {
   display: none;
 }
 
-/* ── Réglages ───────────────────────────────────────────────────────────── */
+.side-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 var(--space-4) var(--space-4);
+  overflow-y: auto;
+}
+
+.track-tools {
+  display: grid;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+}
+
+.track-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-wrap: pretty;
+}
+
+.points-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.point-name {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.camera-status {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.camera-status[data-status="failed"] {
+  color: var(--color-danger, #ff6369);
+}
+
+/* Les réglages des autres outils n'existent pas pour ce clip. */
+.ws:not([data-action="track"]) [data-action="track"],
+.ws:not([data-action="mask"]) [data-action="mask"],
+.ws:not([data-action="surface"]) [data-action="surface"],
+.ws:not([data-action="camera"]) [data-action="camera"],
+.ws:not([data-action="stabilize"]) [data-action="stabilize"],
+.ws:not([data-action="follow"]) [data-action="follow"] {
+  display: none;
+}
+
+.run {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: 1px solid var(--hairline);
+}
+
+/* ── Champs ─────────────────────────────────────────────────────────────── */
 .form {
   display: grid;
   gap: var(--space-2);
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
+  padding-top: var(--space-3);
   border-top: 1px solid var(--hairline);
 }
 
 .group {
   display: grid;
   gap: var(--space-2);
-  margin: var(--space-2) 0 0;
+  margin: 0;
   padding: 0;
   border: 0;
   min-width: 0;
-}
-
-.group[hidden] {
-  display: none;
 }
 
 .row {
@@ -233,7 +652,7 @@ body {
 }
 
 .label {
-  color: var(--color-fg-muted, #999);
+  color: var(--muted);
   font-size: var(--text-sm);
 }
 
@@ -252,7 +671,7 @@ body {
   border: 0;
   font: inherit;
   appearance: none;
-  /* Chevron dessiné (data: autorisé par la CSP du plugin), couleur fixe lisible sur les deux thèmes. */
+  /* Chevron dessiné (data: autorisé par la CSP du plugin), gris lisible sur les deux thèmes. */
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 8px center;
@@ -272,7 +691,7 @@ body {
 }
 
 .input:focus-within {
-  outline: 2px solid var(--color-accent-solid, #e5484d);
+  outline: 2px solid var(--accent);
   outline-offset: -1px;
 }
 
@@ -296,14 +715,20 @@ body {
   margin: 0;
 }
 
-.input[data-invalid] {
-  outline: 1px solid var(--color-danger, #e5484d);
-  outline-offset: -1px;
-}
-
 .unit {
   flex: none;
   color: var(--color-fg-subtle, #777);
+  font-size: var(--text-sm);
+}
+
+.unit-select {
+  flex: none;
+  height: 100%;
+  padding: 0 0 0 var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--color-fg-subtle, #777);
+  font: inherit;
   font-size: var(--text-sm);
 }
 
@@ -339,7 +764,7 @@ body {
 }
 
 .switch input:checked {
-  background: var(--color-accent-solid, #e5484d);
+  background: var(--accent);
 }
 
 .switch input:checked::after {
@@ -351,10 +776,6 @@ body {
   font-size: var(--text-md);
 }
 
-.row[hidden] {
-  display: none;
-}
-
 /* Interrupteurs côte à côte, dans la colonne des champs. */
 .switches {
   display: flex;
@@ -364,217 +785,110 @@ body {
   align-items: center;
 }
 
-/* ── Lancer ─────────────────────────────────────────────────────────────── */
-.run {
-  position: sticky;
-  bottom: 0;
-  display: grid;
-  gap: var(--space-2);
-  margin-top: auto;
-  padding-top: var(--space-3);
-  padding-bottom: var(--space-4);
-  /* Barre opaque à filet : les réglages passent dessous en défilant, sans être recouverts à demi. */
-  border-top: 1px solid var(--hairline);
-  background: var(--color-bg, #141414);
-}
-
-.primary {
-  height: 36px;
-  border: 0;
-  border-radius: var(--radius-md, 8px);
-  background: var(--color-accent-solid, #e5484d);
-  color: var(--color-accent-fg, #fff);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  transition: transform var(--dur) var(--ease);
-}
-
-.ghost {
-  height: 24px;
-  padding: 0 var(--space-2);
-  border: 0;
-  border-radius: var(--radius-sm, 6px);
-  background: transparent;
-  color: var(--color-fg, #eee);
-  font: inherit;
+.stab-summary {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
   font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.ghost:hover:not(:disabled) {
-  background: var(--field-hover);
-}
-
-.primary:active:not(:disabled) {
-  transform: scale(0.98);
-}
-
-.panel button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.panel button:focus-visible,
-.panel .select:focus-visible,
-.panel .switch input:focus-visible {
-  outline: 2px solid var(--color-accent-solid, #e5484d);
-  outline-offset: 2px;
-}
-
-/* Sans clip utilisable : le cadre et sa consigne seulement (le calcul en cours reste visible). */
-.panel[data-state="empty"] .clip-name,
-.panel[data-state="empty"] .clip-meta,
-.panel[data-state="empty"] .form,
-.panel[data-state="empty"] .run {
-  display: none;
-}
-
-/* Les réglages des autres actions n'existent pas pour ce clip. */
-.panel:not([data-action="follow"]) .group[data-action="follow"],
-.panel:not([data-action="stabilize"]) .group[data-action="stabilize"],
-.panel:not([data-action="track"]) [data-action="track"] {
-  display: none;
-}
-
-/* Suivre le masque : comme les points, l'image est l'outil (le tracé s'y glisse). */
-.panel:not([data-action="mask"]) [data-action="mask"] {
-  display: none;
-}
-
-.panel[data-action="mask"] .frame {
-  max-height: 340px;
-}
-
-.panel[data-action="mask"] .frame canvas {
-  touch-action: none;
-  cursor: move;
-}
-
-/* ── Suivre des points ──────────────────────────────────────────────────── */
-/* L'image est l'outil : plus grande, et le pointeur y glisse les points (pas de défilement). */
-.panel[data-action="track"] .frame {
-  max-height: 340px;
-}
-
-.panel[data-action="track"] .frame canvas {
-  touch-action: none;
-  cursor: crosshair;
-}
-
-.track-tools {
-  display: grid;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-
-.track-hint {
-  margin: 0;
-  color: var(--color-fg-muted, #999);
-  font-size: var(--text-xs);
-}
-
-.points-bar,
-.analyze {
-  display: flex;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.point-name {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--text-sm);
-  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-.analyze .glyph {
-  flex: 1;
-  height: var(--control-h);
+.stab-summary:empty {
+  display: none;
+}
+
+/* ── Barre de temps, sous l'image ───────────────────────────────────────── */
+.time {
+  grid-area: time;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border-top: 1px solid var(--hairline);
+}
+
+/* Image par image à gauche, analyse au milieu comme une barre de lecture. */
+.time-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.time-step {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.time-step .icon {
+  font-size: var(--text-xl);
+}
+
+.time-now {
+  min-width: 112px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.analyze {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--radius-md, 8px);
   background: var(--field);
+}
+
+/* Le mot « Analyser » vit dans les infobulles ; la légende reste pour les lecteurs d'écran. */
+.analyze-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.analyze .glyph {
+  min-width: 44px;
+  height: 30px;
   font-size: var(--text-lg);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
 }
 
-.curve-label {
-  margin: var(--space-1) 0 0;
-  color: var(--color-fg-muted, #999);
-  font-size: var(--text-xs);
-}
-
-.curve {
+.timebar {
   display: block;
   width: 100%;
   height: 56px;
   border-radius: var(--radius-sm, 6px);
   background: var(--field);
-}
-
-.panel[data-state="empty"] .track-tools {
-  display: none;
-}
-
-/* ── Suivre une surface, suivre la caméra ──────────────────────────────── */
-.panel {
-  /* Points du décor résolus, selon leur erreur de reprojection. */
-  --point-good: #3dd68c;
-  --point-fair: #ffc53d;
-  --point-poor: #ff6369;
-}
-
-.panel:not([data-action="surface"]) [data-action="surface"],
-.panel:not([data-action="camera"]) [data-action="camera"] {
-  display: none;
-}
-
-.panel[data-action="surface"] .frame,
-.panel[data-action="camera"] .frame {
-  max-height: 340px;
-}
-
-.panel[data-action="surface"] .frame canvas,
-.panel[data-action="camera"] .frame canvas {
+  cursor: ew-resize;
   touch-action: none;
-  cursor: crosshair;
 }
 
-/* Les barres d'outils sont en flex : un élément caché le reste. */
-.track-tools [hidden] {
-  display: none;
+/* Sans clip : l'image dit quoi faire, le reste attend. */
+.ws[data-state="empty"] .clip,
+.ws[data-state="empty"] .side-scroll,
+.ws[data-state="empty"] .run,
+.ws[data-state="empty"] .time {
+  visibility: hidden;
 }
 
-.camera-status {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-}
-
-.camera-status[data-status="failed"] {
-  color: var(--point-poor);
-}
-
-.unit-select {
-  flex: none;
-  height: 100%;
-  padding: 0 0 0 var(--space-1);
-  border: 0;
-  background: transparent;
-  color: var(--color-fg-subtle, #777);
-  font: inherit;
-  font-size: var(--text-sm);
+/* ── Scènes étroites ────────────────────────────────────────────────────── */
+@media (max-width: 960px) {
+  :root {
+    --tools-w: 152px;
+    --side-w: 268px;
+    --label-w: 88px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .frame canvas,
+  .frame,
   .primary,
   .job-fill,
   .switch input::after {
@@ -591,25 +905,29 @@ body {
   }
 }
 
-/* ── Stabiliser : points suivis et résumé ───────────────────────────────── */
-.panel:not([data-action="stabilize"]) .stab-tools,
-.panel[data-state="empty"] .stab-tools {
+/* Un élément caché le reste, même ceux qui posent leur propre `display`. */
+.launcher[hidden],
+.ws[hidden],
+.job[hidden],
+.row[hidden],
+.lc-tracks[hidden],
+.points-bar[hidden],
+.points-bar > [hidden],
+.analyze[hidden],
+.time[hidden] {
   display: none;
 }
 
-/* Une fois analysé, on entoure des points sur l'image pour les choisir (lasso). */
-.panel[data-action="stabilize"][data-analyzed] .frame canvas {
-  touch-action: none;
-  cursor: crosshair;
+/* États communs, en dernier : ils passent devant les règles de chaque élément. */
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
-.stab-summary {
-  margin: var(--space-1) 0 0;
-  color: var(--color-fg-muted, #999);
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-}
-
-.stab-summary:empty {
-  display: none;
+button:focus-visible,
+.select:focus-visible,
+.switch input:focus-visible,
+.timebar:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

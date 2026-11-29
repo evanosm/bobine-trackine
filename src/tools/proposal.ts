@@ -43,7 +43,18 @@ function nameOf(target: Target): string {
   return line.trim().slice(0, 60) || target.text.clip.id;
 }
 
-export async function run(target: Target, options: Options, sequence: Sequence): Promise<void> {
+/** Fin d'une commande : la notification dit où régler plus finement (200 caractères au plus). */
+function withWorkspaceHint(text: string): string {
+  const more = `${text} ${say("moreInWorkspace")}`;
+  return text && more.length <= 200 ? more : text;
+}
+
+export async function run(
+  target: Target,
+  options: Options,
+  sequence: Sequence,
+  fromCommand = false,
+): Promise<void> {
   if (isBusy()) return bobine.ui.notify("info", say("busy"));
   const clip = target.action === "stabilize" ? target.video.clip : target.text.clip;
   beginJob({
@@ -64,7 +75,8 @@ export async function run(target: Target, options: Options, sequence: Sequence):
     const { applied } = proposal.nullRequest
       ? await bobine.project.createNull(proposal.nullRequest)
       : await bobine.project.propose({ label: proposal.label, commands: proposal.commands });
-    if (applied && proposal.done) await bobine.ui.notify("ok", proposal.done);
+    const done = fromCommand ? withWorkspaceHint(proposal.done) : proposal.done;
+    if (applied && done) await bobine.ui.notify("ok", done);
   } catch (error) {
     // Annulé : le programme natif a été arrêté (`stopped`) ou le calcul s'est arrêté à une étape.
     if (isCancelled() || error instanceof Cancelled) {
@@ -77,7 +89,7 @@ export async function run(target: Target, options: Options, sequence: Sequence):
 
 /** Lance le calcul avec les réglages de « Mes extensions » (commandes du menu et de la palette). */
 export async function runWithSettings(target: Target, sequence: Sequence): Promise<void> {
-  await run(target, optionsFrom(await bobine.settings.get()), sequence);
+  await run(target, optionsFrom(await bobine.settings.get()), sequence, true);
 }
 
 /** Message `run` d'un panneau : le clip qu'il montre, avec les réglages qu'il envoie. */

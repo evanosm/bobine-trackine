@@ -1,4 +1,4 @@
-// Outil « Accrocher le texte » du panneau (un texte posé sur une vidéo) : suivre la taille et la
+// Outil « Accrocher le texte » de l'espace de suivi (un texte posé sur une vidéo) : suivre la taille et la
 // rotation, sortie (le texte lui-même ou un objet nul). Dessine la zone suivie sur l'image.
 import { activeSequence, bobine } from "@bobine/plugin-sdk";
 import { regionUnderText, textSize } from "../follow";
@@ -25,7 +25,8 @@ function setOutputs(next: Output[]): void {
 
 export const followTool: PanelTool = {
   id: "follow",
-  jobTitle: "runFollow",
+  short: "shortFollow",
+  line: "lineFollow",
   presets: true,
 
   setup() {

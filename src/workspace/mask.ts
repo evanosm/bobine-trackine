@@ -1,7 +1,7 @@
-// Outil « Suivre le masque » du panneau : le tracé du masque choisi dessiné sur l'image, la méthode,
-// quatre boutons d'analyse depuis l'image affichée, la courbe de confiance, et la correction (le
-// tracé entier glissé à une image, l'analyse repart de là). Le suivi vit dans la logique
-// (`tools/mask.ts`) : le panneau en montre la vue (message `mask`) et lui envoie ses demandes.
+// Outil « Masque » de l'espace de suivi : le tracé du masque choisi dessiné sur l'image, la méthode,
+// l'analyse depuis l'image affichée (boutons de la barre de temps, où se lit la confiance), et la
+// correction (le tracé entier glissé à une image, l'analyse repart de là). Le suivi vit dans la
+// logique (`tools/mask.ts`) : l'espace en montre la vue (message `mask`) et lui envoie ses demandes.
 import { activeSequence, type BezierPoint, bobine, type Mask, type Vec2 } from "@bobine/plugin-sdk";
 import { say, type TextKey } from "../i18n";
 import {
@@ -17,8 +17,9 @@ import {
   sampleAt,
   timingOf,
 } from "../maskTrack";
-import { fitOf, fpsOf, seconds, speedRate } from "../model";
+import { fitOf, fpsOf, speedRate } from "../model";
 import { toCanvas, type View } from "../panelGeometry";
+import { hitRadius } from "../stageGeometry";
 import { snapTime } from "../trackPlan";
 import {
   $,
@@ -27,19 +28,17 @@ import {
   draw,
   drawFrame,
   fillSelect,
+  frameTime,
   labels,
   pointerSource,
   runEl,
-  sized,
   state,
-  thumbTime,
   tips,
 } from "./shell";
-import type { PanelTool } from "./tool";
+import type { PanelTool, Timeline } from "./tool";
 
 const pickEl = $<HTMLSelectElement>("mask-pick");
 const methodEl = $<HTMLSelectElement>("mask-method");
-const curve = $<HTMLCanvasElement>("mask-curve");
 
 const METHOD_TEXT: Record<MaskMethod, TextKey> = {
   position: "methodPosition",
@@ -89,7 +88,7 @@ function shownTime(): number | null {
   const t = state.target;
   const c = current();
   if (!t || !c) return null;
-  return snapTime(thumbTime(t), c.fps);
+  return snapTime(frameTime(), c.fps);
 }
 
 function openMask(): void {
@@ -133,6 +132,9 @@ function drawMask(ctx: CanvasRenderingContext2D, v: View, accent: string, ratio:
   if (!shown || shown.outline.length < 2) return;
   const fg = cssColor("--color-fg", "#eee");
   const muted = cssColor("--color-fg-muted", "#999");
+  ctx.save();
+  ctx.shadowColor = cssColor("--color-bg", "#141414");
+  ctx.shadowBlur = 3 * ratio;
   // Tracé suivi : plein, couleur d'accent ; douteux : estompé ; tracé du projet : pointillés.
   ctx.strokeStyle = shown.kind === "project" ? fg : shown.kind === "low" ? muted : accent;
   ctx.fillStyle = ctx.strokeStyle;
@@ -147,58 +149,26 @@ function drawMask(ctx: CanvasRenderingContext2D, v: View, accent: string, ratio:
   ctx.closePath();
   ctx.stroke();
   ctx.setLineDash([]);
-  const s = 2.5 * ratio;
+  const s = 3 * ratio;
   for (const p of shown.points) {
     const q = toCanvas(v, p);
     ctx.fillRect(q.x - s, q.y - s, 2 * s, 2 * s);
   }
+  ctx.restore();
 }
 
-/** Courbe de confiance du suivi sur la durée du clip, et l'image affichée. */
-function drawCurve(): void {
-  const t = state.target;
-  const ctx = sized(curve);
-  if (!ctx || !t || t.action !== "stabilize") return;
-  ctx.clearRect(0, 0, curve.width, curve.height);
-  const clip = t.video.clip;
-  const start = seconds(clip.source_in);
-  const end = start + seconds(clip.duration) * Math.abs(speedRate(clip) || 1);
-  const ratio = window.devicePixelRatio || 1;
-  const pad = 3 * ratio;
-  const x = (time: number) => ((time - start) / (end - start || 1)) * curve.width;
-  const y = (c: number) => pad + (1 - c) * (curve.height - 2 * pad);
+/** Barre de temps : la confiance du suivi, ses images douteuses et celles corrigées à la main. */
+function timeline(): Timeline | null {
   const c = current();
-  if (view && c?.mask && view.mask === c.mask.id) {
-    const samples = view.samples.filter((s) => s.state !== "set");
-    ctx.strokeStyle = cssColor("--color-accent-solid", "#e5484d");
-    ctx.lineWidth = 1.5 * ratio;
-    ctx.beginPath();
-    samples.forEach((s, i) => {
-      if (i === 0) ctx.moveTo(x(s.t), y(s.c));
-      else ctx.lineTo(x(s.t), y(s.c));
-    });
-    ctx.stroke();
-    // Images douteuses : un trait sous la courbe.
-    ctx.fillStyle = cssColor("--color-fg-muted", "#999");
-    for (const s of samples) {
-      if (s.state === "low")
-        ctx.fillRect(x(s.t) - ratio / 2, curve.height - 2 * ratio, ratio, 2 * ratio);
-    }
-  }
-  const now = shownTime();
-  if (now !== null) {
-    ctx.fillStyle = cssColor("--color-fg", "#eee");
-    ctx.fillRect(x(now) - ratio / 2, 0, ratio, curve.height);
-  }
+  if (!view || !c?.mask || view.mask !== c.mask.id) return null;
+  const analysed = view.samples.filter((s) => s.state !== "set");
+  return {
+    curves: [{ samples: analysed, strong: true }],
+    tracked: analysed.map((s) => s.t),
+    doubtful: analysed.filter((s) => s.state === "low").map((s) => s.t),
+    keys: view.samples.filter((s) => s.state === "set").map((s) => s.t),
+  };
 }
-
-/** Boutons d'analyse : un signe, le texte en infobulle et pour les lecteurs d'écran. */
-const ANALYZE: [string, TextKey, "forward" | "backward", number | null][] = [
-  ["mask-back-one", "analyzeBackOne", "backward", 1],
-  ["mask-back", "analyzeBack", "backward", null],
-  ["mask-forward", "analyzeForward", "forward", null],
-  ["mask-forward-one", "analyzeForwardOne", "forward", 1],
-];
 
 function drawTool(): void {
   const c = current();
@@ -216,10 +186,8 @@ function drawTool(): void {
   methodEl.value = ours?.method ?? "similarity";
   methodEl.disabled = !hasMask || state.busy;
   $("mask-hint").textContent = say(hasMask ? "maskHint" : "noMask");
-  for (const [id] of ANALYZE) $<HTMLButtonElement>(id).disabled = state.busy || !hasMask;
   runEl.textContent = say("runApply");
   runEl.disabled = state.busy || !ours || ours.samples.length < 2;
-  drawCurve();
 }
 
 function analyze(direction: "forward" | "backward", steps: number | null): void {
@@ -276,21 +244,16 @@ function hitsMask(at: Vec2, radius: number): boolean {
 
 export const maskTool: PanelTool = {
   id: "mask",
-  choice: "toolMask",
-  jobTitle: "runMask",
+  short: "shortMask",
+  line: "lineMask",
+  choice: true,
 
   setup() {
     labels([
       ["mask-pick-label", "fieldMask"],
       ["mask-method-label", "fieldMethod"],
-      ["mask-confidence-label", "fieldConfidence"],
     ]);
     tips([["mask-method-label", "tipMaskMethod"]]);
-    for (const [id, key] of ANALYZE) {
-      $(id).title = say(key);
-      $(id).setAttribute("aria-label", say(key));
-    }
-    $("mask-analyze").setAttribute("aria-label", say("analyzeGroup"));
     fillSelect(
       methodEl,
       MASK_METHODS.map((m) => [m, say(METHOD_TEXT[m])]),
@@ -314,18 +277,15 @@ export const maskTool: PanelTool = {
         .catch(() => undefined);
       draw();
     });
-    for (const [id, , direction, steps] of ANALYZE) {
-      $(id).addEventListener("click", () => analyze(direction, steps));
-    }
 
     canvas.addEventListener("pointerdown", (e) => {
-      if (state.tool !== "mask" || !current()?.mask || state.busy || !state.frameView) return;
+      if (e.button !== 0 || state.tool !== "mask" || !current()?.mask || state.busy) return;
       const at = pointerSource(e);
-      if (!at) return;
-      const radius = (8 * (window.devicePixelRatio || 1)) / state.frameView.k;
-      if (!hitsMask(at, radius)) return;
+      if (!at || !state.frameView) return;
+      if (!hitsMask(at, hitRadius(state.frameView, window.devicePixelRatio || 1))) return;
       drag = { from: at, offset: { x: 0, y: 0 } };
       canvas.setPointerCapture(e.pointerId);
+      drawFrame();
     });
     canvas.addEventListener("pointermove", (e) => {
       if (!drag) return;
@@ -345,15 +305,22 @@ export const maskTool: PanelTool = {
     openMask();
   },
 
-  chosen: openMask,
-  draw: drawTool,
-
-  drawFrame(ctx, v, accent, ratio) {
-    drawMask(ctx, v, accent, ratio);
-    drawCurve();
+  focus(f) {
+    if (f.mask) chosen.set(f.clip, f.mask);
   },
 
-  repaint: drawCurve,
+  chosen: openMask,
+  draw: drawTool,
+  drawFrame: drawMask,
+  timeline,
+  analyze,
+  canAnalyze: () => Boolean(current()?.mask),
+  dragging: () => drag !== null,
+  cancel() {
+    if (!drag) return false;
+    drag = null;
+    return true;
+  },
 
   run() {
     const c = current();

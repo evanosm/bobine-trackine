@@ -1,8 +1,8 @@
-// Outil « Suivre la caméra » du panneau : réglages de la résolution (focale, détail), points du
+// Outil « Caméra » de l'espace de suivi : réglages de la résolution (focale, détail), points du
 // décor dessinés sur l'image (couleur selon leur erreur), choix d'un ou plusieurs points (clic,
 // Maj+clic, lasso), plan en grille sur 3 points ou plus (glissé pour le déplacer, taille et angle
 // réglables), sorties : un nul par point ou un clip posé sur le plan. La résolution vit dans la
-// logique (`tools/camera.ts`) : le panneau lui demande ce qu'il dessine.
+// logique (`tools/camera.ts`) : l'espace lui demande ce qu'il dessine.
 import { activeSequence, bobine, type Vec2 } from "@bobine/plugin-sdk";
 import {
   asCameraMessage,
@@ -33,6 +33,7 @@ import { formatNumber, say, type TextKey } from "../i18n";
 import { bobineEngines, scriptUrl } from "../manifest";
 import { findClip, fpsOf, mediaOf } from "../model";
 import { toCanvas, type View } from "../panelGeometry";
+import { hitRadius } from "../stageGeometry";
 import { fromLot, toLot } from "../surface";
 import { trackTargets } from "../target";
 import { snapTime } from "../trackPlan";
@@ -43,13 +44,13 @@ import {
   draw,
   drawFrame,
   fillSelect,
+  frameTime,
   labels,
   numeric,
   pointerSource,
   runEl,
   setValue,
   state,
-  thumbTime,
   tips,
 } from "./shell";
 import type { PanelTool } from "./tool";
@@ -119,7 +120,7 @@ function requestFrame(): void {
   const clip = cameraClip();
   const t = state.target;
   if (!clip || !t || !solved()) return;
-  const time = snapTime(thumbTime(t), clip.fps);
+  const time = snapTime(frameTime(), clip.fps);
   const key = `${clip.id}@${time}`;
   if (key === requested) return;
   requested = key;
@@ -178,9 +179,9 @@ function drawCamera(ctx: CanvasRenderingContext2D, v: View, accent: string, rati
   requestFrame();
   if (!frame || !cameraClip()) return;
   const colors = {
-    good: cssColor("--point-good", "#3dd68c"),
-    fair: cssColor("--point-fair", "#ffc53d"),
-    poor: cssColor("--point-poor", "#ff6369"),
+    good: cssColor("--color-ok", "#3dd68c"),
+    fair: cssColor("--color-warning", "#ffc53d"),
+    poor: cssColor("--color-danger", "#ff6369"),
   };
   const halo = cssColor("--color-bg", "#141414");
   // Grille du plan d'abord : les points restent lisibles par-dessus.
@@ -204,7 +205,7 @@ function drawCamera(ctx: CanvasRenderingContext2D, v: View, accent: string, rati
     const c = toCanvas(v, point);
     ctx.fillStyle = colors[errorLevel(point.e)];
     ctx.beginPath();
-    ctx.arc(c.x, c.y, (chosen.has(point.i) ? 2.5 : 2) * ratio, 0, Math.PI * 2);
+    ctx.arc(c.x, c.y, (chosen.has(point.i) ? 3 : 2.5) * ratio, 0, Math.PI * 2);
     ctx.fill();
     if (chosen.has(point.i)) {
       ctx.beginPath();
@@ -320,7 +321,7 @@ function endGesture(e: PointerEvent): void {
   const spread = first
     ? Math.max(...g.path.map((p) => Math.hypot(p.x - first.x, p.y - first.y)))
     : 0;
-  const radius = (8 * (window.devicePixelRatio || 1)) / state.frameView.k;
+  const radius = hitRadius(state.frameView, window.devicePixelRatio || 1);
   if (g.path.length >= 3 && spread > radius) picked = lassoPoints(frame.points, g.path);
   else if (at) {
     const one = pickPoint(frame.points, at, radius);
@@ -351,8 +352,9 @@ function onRect(at: Vec2): boolean {
 
 export const cameraTool: PanelTool = {
   id: "camera",
-  choice: "toolCamera",
-  jobTitle: "runCamera",
+  short: "shortCamera",
+  line: "lineCamera",
+  choice: true,
 
   setup() {
     labels([
@@ -442,7 +444,7 @@ export const cameraTool: PanelTool = {
 
     canvas.addEventListener("pointerdown", (e) => {
       const at = pointerSource(e);
-      if (!at || !cameraClip() || !frame || state.busy) return;
+      if (e.button !== 0 || !at || !cameraClip() || !frame || state.busy) return;
       gesture =
         !e.shiftKey && onRect(at)
           ? { kind: "center" }
@@ -493,6 +495,12 @@ export const cameraTool: PanelTool = {
   },
 
   draw: drawTools,
+  cancel() {
+    if (!gesture && selected.length === 0) return false;
+    gesture = null;
+    selected = [];
+    return true;
+  },
   drawFrame: drawCamera,
 
   run() {

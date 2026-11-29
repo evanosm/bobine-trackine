@@ -55,6 +55,7 @@ import type { Reason } from "../target";
 import type { Direction } from "../trackMessages";
 import { lotRange, snapTime, trackPlan } from "../trackPlan";
 import { nullRequest } from "../trajectory";
+import { type SummaryItem, summarize } from "../workspaceMessages";
 import {
   beginJob,
   Cancelled,
@@ -372,6 +373,15 @@ async function onSurfaceMessage(message: SurfaceMessage): Promise<void> {
   const after = hasSurfaceAfter(session.data.samples, t, tolerance);
   change(session, { ...session.data, samples });
   if (after && !isBusy()) await surfaceRun(ctx, message.clip, "forward", null, t);
+}
+
+/** La surface du clip, résumée pour le lanceur (rien tant qu'elle n'est pas posée). */
+export async function surfaceSummary(ctx: Context, clipId: string): Promise<SummaryItem[]> {
+  const found = await sessionFor(ctx, clipId);
+  if ("reason" in found) return [];
+  const summary = summarize(found.session.data.samples);
+  if (!summary) return [];
+  return [{ tool: "surface", mask: null, maskIndex: 0, points: 0, status: null, ...summary }];
 }
 
 /** Branche « Suivre une surface » : les messages du panneau. */

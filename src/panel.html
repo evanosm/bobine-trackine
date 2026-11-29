@@ -8,338 +8,365 @@
     <script src="panel.js" defer></script>
   </head>
   <body>
-    <main class="panel" id="panel" data-state="empty" data-action="stabilize">
-      <section class="job" id="job" aria-labelledby="job-title" hidden>
+    <!-- Lanceur (onglet de la bibliothèque) : il ouvre l'espace de suivi, il ne suit rien lui-même. -->
+    <main class="launcher" id="launcher" data-state="empty" hidden>
+      <section class="job" id="lc-job" aria-live="polite" hidden>
         <div class="job-head">
-          <h2 class="job-title" id="job-title">En cours</h2>
-          <button class="ghost" id="job-cancel" type="button">Annuler</button>
+          <h2 class="job-title">En cours</h2>
+          <button class="ghost job-cancel" type="button">Annuler</button>
         </div>
-        <p class="job-name" id="job-name"></p>
-        <div
-          class="job-bar"
-          id="job-bar"
-          role="progressbar"
-          aria-labelledby="job-title"
-          aria-valuemin="0"
-          aria-valuemax="100"
-        >
-          <span class="job-fill" id="job-fill"></span>
+        <p class="job-name"></p>
+        <div class="job-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+          <span class="job-fill"></span>
         </div>
-        <p class="job-status" id="job-status" aria-live="polite"></p>
+        <p class="job-status"></p>
+      </section>
+      <header class="lc-clip" aria-live="polite">
+        <p class="lc-name" id="lc-name"></p>
+        <p class="lc-meta" id="lc-meta"></p>
+        <p class="lc-note" id="lc-note"></p>
+      </header>
+      <p class="lc-lead" id="lc-lead"></p>
+      <button class="primary lc-open" id="lc-open" type="button">Ouvrir l'espace de suivi</button>
+      <section class="lc-tracks" id="lc-tracks" aria-labelledby="lc-tracks-title" hidden>
+        <h2 class="lc-tracks-title" id="lc-tracks-title">Suivis de ce clip</h2>
+        <ul class="lc-list" id="lc-list"></ul>
+        <p class="lc-none" id="lc-none" hidden></p>
+      </section>
+    </main>
+
+    <!-- Espace de suivi (sur toute la scène) : outils, image, réglages, barre de temps. -->
+    <main class="ws" id="workspace" data-state="empty" data-action="track" hidden>
+      <nav class="ws-tools" aria-labelledby="tools-title">
+        <h2 class="ws-heading" id="tools-title">Outils</h2>
+        <ul class="tool-list" id="tool-list"></ul>
+      </nav>
+
+      <section class="stage" id="stage">
+        <canvas class="frame" id="frame" aria-hidden="true"></canvas>
+        <div class="stage-empty">
+          <p class="stage-note" id="note"></p>
+          <p class="stage-hint" id="note-hint"></p>
+        </div>
+        <div class="zoom">
+          <button class="ghost icon" id="zoom-out" type="button">−</button>
+          <output class="zoom-level" id="zoom-level">100 %</output>
+          <button class="ghost icon" id="zoom-in" type="button">+</button>
+          <button class="ghost" id="fit" type="button">Ajuster</button>
+        </div>
       </section>
 
-      <section class="clip" aria-live="polite">
-        <figure class="frame">
-          <canvas id="thumb" aria-hidden="true"></canvas>
-          <figcaption class="frame-note" id="note"></figcaption>
-        </figure>
-        <p class="clip-name" id="name"></p>
-        <p class="clip-meta" id="meta"></p>
-        <div class="track-tools" data-action="track">
-          <p class="track-hint" id="track-hint"></p>
-          <div class="points-bar">
-            <span class="point-name" id="point-name"></span>
-            <button class="ghost" id="add-point" type="button">Ajouter un point</button>
-            <button class="ghost" id="remove-point" type="button">Retirer</button>
+      <aside class="ws-side">
+        <section class="job" id="ws-job" aria-live="polite" hidden>
+          <div class="job-head">
+            <h2 class="job-title">En cours</h2>
+            <button class="ghost job-cancel" type="button">Annuler</button>
           </div>
-          <fieldset class="analyze" id="analyze" aria-label="Analyser">
-            <button class="ghost glyph" id="back-one" type="button">◂ 1</button>
+          <p class="job-name"></p>
+          <div class="job-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+            <span class="job-fill"></span>
+          </div>
+          <p class="job-status"></p>
+        </section>
+        <header class="clip">
+          <p class="clip-name" id="name"></p>
+          <p class="clip-meta" id="meta"></p>
+        </header>
+        <div class="side-scroll">
+          <div class="track-tools" data-action="track">
+            <p class="track-hint" id="track-hint"></p>
+            <div class="points-bar">
+              <span class="point-name" id="point-name"></span>
+              <button class="ghost" id="add-point" type="button">Ajouter un point</button>
+              <button class="ghost" id="remove-point" type="button">Retirer</button>
+            </div>
+          </div>
+          <div class="track-tools" data-action="mask">
+            <p class="track-hint" id="mask-hint"></p>
+          </div>
+          <div class="track-tools" data-action="surface">
+            <p class="track-hint" id="s-hint"></p>
+            <div class="points-bar">
+              <button class="ghost" id="s-place" type="button">Poser la surface ici</button>
+            </div>
+          </div>
+          <div class="track-tools" data-action="camera">
+            <div class="points-bar">
+              <p class="camera-status" id="c-status" aria-live="polite"></p>
+              <button class="ghost" id="c-solve" type="button">Analyser de nouveau</button>
+            </div>
+            <p class="track-hint" id="c-hint"></p>
+            <div class="points-bar" id="c-selection-bar">
+              <span class="point-name" id="c-selection"></span>
+              <button class="ghost" id="c-clear" type="button">Tout désélectionner</button>
+            </div>
+          </div>
+          <div class="track-tools" data-action="stabilize">
+            <p class="track-hint" id="stab-hint"></p>
+            <div class="points-bar">
+              <span class="point-name" id="stab-count"></span>
+              <button class="ghost" id="stab-analyze" type="button">Analyser</button>
+              <button class="ghost" id="stab-remove" type="button">Retirer</button>
+              <button class="ghost" id="stab-restore" type="button">Tout remettre</button>
+            </div>
+          </div>
+
+          <form class="form" id="form" novalidate>
+            <div class="row" id="preset-row">
+              <label class="label" for="preset" id="preset-label">Préréglage</label>
+              <select class="select" id="preset"></select>
+            </div>
+
+          <fieldset class="group" data-action="stabilize">
+            <div class="row">
+              <label class="label" for="method" id="method-label">Méthode</label>
+              <select class="select" id="method"></select>
+            </div>
+            <div class="row">
+              <label class="label" for="camera" id="camera-label">Caméra</label>
+              <select class="select" id="camera"></select>
+            </div>
+            <div class="row" id="smoothing-row">
+              <label class="label" for="smoothing" id="smoothing-label">Lissage</label>
+              <span class="input">
+                <input id="smoothing" type="number" min="0" max="100" step="5" inputmode="numeric" />
+              </span>
+            </div>
+            <div class="row" id="keep-scale-row">
+              <span class="label" id="keep-scale-label">Garder l'échelle</span>
+              <span class="switches">
+                <label class="switch">
+                  <input id="keep-scale" type="checkbox" aria-labelledby="keep-scale-label" />
+                </label>
+              </span>
+            </div>
+            <div class="row">
+              <label class="label" for="framing" id="framing-label">Cadrage</label>
+              <select class="select" id="framing"></select>
+            </div>
+            <div class="row" id="max-crop-row">
+              <label class="label" for="max-crop" id="max-crop-label">Recadrage max</label>
+              <span class="input">
+                <input id="max-crop" type="number" min="100" max="150" step="5" inputmode="numeric" />
+                <span class="unit">%</span>
+              </span>
+            </div>
+            <div class="row" id="synth-range-row">
+              <label class="label" for="synth-range" id="synth-range-label">Images voisines</label>
+              <span class="input">
+                <input id="synth-range" type="number" min="1" max="15" step="1" inputmode="numeric" />
+              </span>
+            </div>
+            <div class="row" id="feather-row">
+              <label class="label" for="feather" id="feather-label">Raccord adouci</label>
+              <span class="input">
+                <input id="feather" type="number" min="0" max="100" step="4" inputmode="numeric" />
+                <span class="unit">px</span>
+              </span>
+            </div>
+            <div class="row">
+              <label class="label" for="extra-zoom" id="extra-zoom-label">Agrandir en plus</label>
+              <span class="input">
+                <input id="extra-zoom" type="number" min="0" max="50" step="1" inputmode="numeric" />
+                <span class="unit">%</span>
+              </span>
+            </div>
+            <div class="row">
+              <span class="label" id="rolling-label">Obturateur roulant</span>
+              <span class="switches">
+                <label class="switch">
+                  <input id="rolling" type="checkbox" aria-labelledby="rolling-label" />
+                </label>
+              </span>
+            </div>
+            <div class="row">
+              <span class="label" id="detailed-label">Analyse détaillée</span>
+              <span class="switches">
+                <label class="switch">
+                  <input id="detailed" type="checkbox" aria-labelledby="detailed-label" />
+                </label>
+              </span>
+            </div>
+            <p class="stab-summary" id="stab-summary" aria-live="polite"></p>
+          </fieldset>
+    
+          <fieldset class="group" data-action="follow">
+            <div class="row">
+              <span class="label" id="follow-label">Suivre</span>
+              <span class="switches">
+                <label class="switch">
+                  <input id="scale" type="checkbox" />
+                  <span class="switch-text" id="scale-label">Taille</span>
+                </label>
+                <label class="switch">
+                  <input id="rotation" type="checkbox" />
+                  <span class="switch-text" id="rotation-label">Rotation</span>
+                </label>
+              </span>
+            </div>
+            <div class="row" id="output-row">
+              <label class="label" for="output" id="output-label">Sortie</label>
+              <select class="select" id="output"></select>
+            </div>
+          </fieldset>
+          <fieldset class="group" data-action="track">
+            <div class="row">
+              <label class="label" for="prefilter" id="prefilter-label">Avant comparaison</label>
+              <select class="select" id="prefilter"></select>
+            </div>
+            <div class="row" id="blur-row">
+              <label class="label" for="blur" id="blur-label">Flou</label>
+              <span class="input">
+                <input id="blur" type="number" min="0.5" max="20" step="0.5" inputmode="decimal" />
+                <span class="unit">px</span>
+              </span>
+            </div>
+            <div class="row">
+              <span class="label" id="subpixel-label">Sous-pixel</span>
+              <span class="switches">
+                <label class="switch">
+                  <input id="subpixel" type="checkbox" aria-labelledby="subpixel-label" />
+                </label>
+              </span>
+            </div>
+            <div class="row">
+              <span class="label" id="adapt-label">Adapter le motif</span>
+              <span class="switches">
+                <label class="switch">
+                  <input id="adapt" type="checkbox" aria-labelledby="adapt-label" />
+                </label>
+              </span>
+            </div>
+            <div class="row">
+              <label class="label" for="threshold" id="threshold-label">Seuil de confiance</label>
+              <span class="input">
+                <input id="threshold" type="number" min="0" max="100" step="5" inputmode="numeric" />
+                <span class="unit">%</span>
+              </span>
+            </div>
+            <div class="row">
+              <label class="label" for="below" id="below-label">Sous le seuil</label>
+              <select class="select" id="below"></select>
+            </div>
+            <div class="row" id="apply-row">
+              <label class="label" for="apply-to" id="apply-label">Appliquer à</label>
+              <select class="select" id="apply-to"></select>
+            </div>
+            <div class="row" id="target-row">
+              <label class="label" for="target" id="target-label">Clip</label>
+              <select class="select" id="target"></select>
+            </div>
+            <div class="row" id="axes-row">
+              <label class="label" for="axes" id="axes-label">Axes</label>
+              <select class="select" id="axes"></select>
+            </div>
+            <div class="row" id="transform-row">
+              <span class="label" id="transform-label">Suivre</span>
+              <span class="switches">
+                <label class="switch">
+                  <input id="t-scale" type="checkbox" />
+                  <span class="switch-text" id="t-scale-label">Taille</span>
+                </label>
+                <label class="switch">
+                  <input id="t-rotation" type="checkbox" />
+                  <span class="switch-text" id="t-rotation-label">Rotation</span>
+                </label>
+              </span>
+            </div>
+          </fieldset>
+          <fieldset class="group" data-action="mask">
+            <div class="row">
+              <label class="label" for="mask-pick" id="mask-pick-label">Masque</label>
+              <select class="select" id="mask-pick"></select>
+            </div>
+            <div class="row">
+              <label class="label" for="mask-method" id="mask-method-label">Méthode</label>
+              <select class="select" id="mask-method"></select>
+            </div>
+          </fieldset>
+          <fieldset class="group" data-action="surface">
+            <div class="row" id="s-apply-row">
+              <label class="label" for="s-apply-to" id="s-apply-label">Appliquer à</label>
+              <select class="select" id="s-apply-to"></select>
+            </div>
+            <div class="row" id="s-target-row">
+              <label class="label" for="s-target" id="s-target-label">Clip</label>
+              <select class="select" id="s-target"></select>
+            </div>
+            <div class="row" id="s-mask-row">
+              <label class="label" for="s-mask" id="s-mask-label">Masque</label>
+              <select class="select" id="s-mask"></select>
+            </div>
+          </fieldset>
+          <fieldset class="group" data-action="camera">
+            <div class="row">
+              <label class="label" for="c-focal" id="c-focal-label">Focale</label>
+              <select class="select" id="c-focal"></select>
+            </div>
+            <div class="row" id="c-length-row">
+              <label class="label" for="c-length" id="c-length-label">Longueur</label>
+              <span class="input">
+                <input id="c-length" type="number" min="1" step="0.1" inputmode="decimal" />
+                <select class="unit-select" id="c-unit" aria-label="Unité"></select>
+              </span>
+            </div>
+            <div class="row" id="c-sensor-row">
+              <label class="label" for="c-sensor" id="c-sensor-label">Capteur</label>
+              <span class="input">
+                <input id="c-sensor" type="number" min="1" max="100" step="0.1" inputmode="decimal" />
+                <span class="unit">mm</span>
+              </span>
+            </div>
+            <div class="row">
+              <label class="label" for="c-detail" id="c-detail-label">Détail</label>
+              <select class="select" id="c-detail"></select>
+            </div>
+            <div class="row" id="c-apply-row">
+              <label class="label" for="c-apply-to" id="c-apply-label">Appliquer à</label>
+              <select class="select" id="c-apply-to"></select>
+            </div>
+            <div class="row" id="c-target-row">
+              <label class="label" for="c-target" id="c-target-label">Clip</label>
+              <select class="select" id="c-target"></select>
+            </div>
+            <div class="row" id="c-size-row">
+              <label class="label" for="c-size" id="c-size-label">Taille</label>
+              <span class="input">
+                <input id="c-size" type="number" min="5" max="2000" step="5" inputmode="numeric" />
+                <span class="unit">%</span>
+              </span>
+            </div>
+            <div class="row" id="c-angle-row">
+              <label class="label" for="c-angle" id="c-angle-label">Angle</label>
+              <span class="input">
+                <input id="c-angle" type="number" min="-180" max="180" step="5" inputmode="numeric" />
+                <span class="unit">°</span>
+              </span>
+            </div>
+          </fieldset>
+          </form>
+        </div>
+        <footer class="run">
+          <button class="primary" id="run" type="button">Appliquer</button>
+        </footer>
+      </aside>
+
+      <footer class="time" id="time">
+        <div class="time-row">
+          <div class="time-step">
+            <button class="ghost icon" id="time-prev" type="button">←</button>
+            <output class="time-now" id="time-now"></output>
+            <button class="ghost icon" id="time-next" type="button">→</button>
+          </div>
+          <fieldset class="analyze" id="analyze">
+            <legend class="analyze-label" id="analyze-label">Analyser</legend>
             <button class="ghost glyph" id="back" type="button">◂◂</button>
-            <button class="ghost glyph" id="forward" type="button">▸▸</button>
+            <button class="ghost glyph" id="back-one" type="button">◂ 1</button>
             <button class="ghost glyph" id="forward-one" type="button">1 ▸</button>
+            <button class="ghost glyph" id="forward" type="button">▸▸</button>
           </fieldset>
-          <p class="curve-label" id="confidence-label">Confiance</p>
-          <canvas class="curve" id="curve" aria-hidden="true"></canvas>
         </div>
-        <div class="track-tools" data-action="mask">
-          <p class="track-hint" id="mask-hint"></p>
-          <fieldset class="analyze" id="mask-analyze" aria-label="Analyser">
-            <button class="ghost glyph" id="mask-back-one" type="button">◂ 1</button>
-            <button class="ghost glyph" id="mask-back" type="button">◂◂</button>
-            <button class="ghost glyph" id="mask-forward" type="button">▸▸</button>
-            <button class="ghost glyph" id="mask-forward-one" type="button">1 ▸</button>
-          </fieldset>
-          <p class="curve-label" id="mask-confidence-label">Confiance</p>
-          <canvas class="curve" id="mask-curve" aria-hidden="true"></canvas>
-        </div>
-        <div class="track-tools" data-action="surface">
-          <p class="track-hint" id="s-hint"></p>
-          <div class="points-bar">
-            <span class="point-name"></span>
-            <button class="ghost" id="s-place" type="button">Poser la surface ici</button>
-          </div>
-          <fieldset class="analyze" id="s-analyze" aria-label="Analyser">
-            <button class="ghost glyph" id="s-back-one" type="button">◂ 1</button>
-            <button class="ghost glyph" id="s-back" type="button">◂◂</button>
-            <button class="ghost glyph" id="s-forward" type="button">▸▸</button>
-            <button class="ghost glyph" id="s-forward-one" type="button">1 ▸</button>
-          </fieldset>
-          <p class="curve-label" id="s-confidence-label">Confiance</p>
-          <canvas class="curve" id="s-curve" aria-hidden="true"></canvas>
-        </div>
-        <div class="track-tools" data-action="camera">
-          <div class="points-bar">
-            <p class="camera-status" id="c-status" aria-live="polite"></p>
-            <button class="ghost" id="c-solve" type="button">Analyser de nouveau</button>
-          </div>
-          <p class="track-hint" id="c-hint"></p>
-          <div class="points-bar" id="c-selection-bar">
-            <span class="point-name" id="c-selection"></span>
-            <button class="ghost" id="c-clear" type="button">Tout désélectionner</button>
-          </div>
-        </div>
-        <div class="track-tools stab-tools" data-action="stabilize">
-          <p class="track-hint" id="stab-hint"></p>
-          <div class="points-bar">
-            <span class="point-name" id="stab-count"></span>
-            <button class="ghost" id="stab-analyze" type="button">Analyser</button>
-            <button class="ghost" id="stab-remove" type="button">Retirer</button>
-            <button class="ghost" id="stab-restore" type="button">Tout remettre</button>
-          </div>
-        </div>
-      </section>
-
-      <form class="form" id="form" novalidate>
-        <div class="row" id="tool-row">
-          <label class="label" for="tool" id="tool-label">Outil</label>
-          <select class="select" id="tool"></select>
-        </div>
-        <div class="row" id="preset-row">
-          <label class="label" for="preset" id="preset-label">Préréglage</label>
-          <select class="select" id="preset"></select>
-        </div>
-
-        <fieldset class="group" data-action="stabilize">
-          <div class="row">
-            <label class="label" for="method" id="method-label">Méthode</label>
-            <select class="select" id="method"></select>
-          </div>
-          <div class="row">
-            <label class="label" for="camera" id="camera-label">Caméra</label>
-            <select class="select" id="camera"></select>
-          </div>
-          <div class="row" id="smoothing-row">
-            <label class="label" for="smoothing" id="smoothing-label">Lissage</label>
-            <span class="input">
-              <input id="smoothing" type="number" min="0" max="100" step="5" inputmode="numeric" />
-            </span>
-          </div>
-          <div class="row" id="keep-scale-row">
-            <span class="label" id="keep-scale-label">Garder l'échelle</span>
-            <span class="switches">
-              <label class="switch">
-                <input id="keep-scale" type="checkbox" aria-labelledby="keep-scale-label" />
-              </label>
-            </span>
-          </div>
-          <div class="row">
-            <label class="label" for="framing" id="framing-label">Cadrage</label>
-            <select class="select" id="framing"></select>
-          </div>
-          <div class="row" id="max-crop-row">
-            <label class="label" for="max-crop" id="max-crop-label">Recadrage max</label>
-            <span class="input">
-              <input id="max-crop" type="number" min="100" max="150" step="5" inputmode="numeric" />
-              <span class="unit">%</span>
-            </span>
-          </div>
-          <div class="row" id="synth-range-row">
-            <label class="label" for="synth-range" id="synth-range-label">Images voisines</label>
-            <span class="input">
-              <input id="synth-range" type="number" min="1" max="15" step="1" inputmode="numeric" />
-            </span>
-          </div>
-          <div class="row" id="feather-row">
-            <label class="label" for="feather" id="feather-label">Raccord adouci</label>
-            <span class="input">
-              <input id="feather" type="number" min="0" max="100" step="4" inputmode="numeric" />
-              <span class="unit">px</span>
-            </span>
-          </div>
-          <div class="row">
-            <label class="label" for="extra-zoom" id="extra-zoom-label">Agrandir en plus</label>
-            <span class="input">
-              <input id="extra-zoom" type="number" min="0" max="50" step="1" inputmode="numeric" />
-              <span class="unit">%</span>
-            </span>
-          </div>
-          <div class="row">
-            <span class="label" id="rolling-label">Obturateur roulant</span>
-            <span class="switches">
-              <label class="switch">
-                <input id="rolling" type="checkbox" aria-labelledby="rolling-label" />
-              </label>
-            </span>
-          </div>
-          <div class="row">
-            <span class="label" id="detailed-label">Analyse détaillée</span>
-            <span class="switches">
-              <label class="switch">
-                <input id="detailed" type="checkbox" aria-labelledby="detailed-label" />
-              </label>
-            </span>
-          </div>
-          <p class="stab-summary" id="stab-summary" aria-live="polite"></p>
-        </fieldset>
-
-        <fieldset class="group" data-action="follow">
-          <div class="row">
-            <span class="label" id="follow-label">Suivre</span>
-            <span class="switches">
-              <label class="switch">
-                <input id="scale" type="checkbox" />
-                <span class="switch-text" id="scale-label">Taille</span>
-              </label>
-              <label class="switch">
-                <input id="rotation" type="checkbox" />
-                <span class="switch-text" id="rotation-label">Rotation</span>
-              </label>
-            </span>
-          </div>
-          <div class="row" id="output-row">
-            <label class="label" for="output" id="output-label">Sortie</label>
-            <select class="select" id="output"></select>
-          </div>
-        </fieldset>
-        <fieldset class="group" data-action="track">
-          <div class="row">
-            <label class="label" for="prefilter" id="prefilter-label">Avant comparaison</label>
-            <select class="select" id="prefilter"></select>
-          </div>
-          <div class="row" id="blur-row">
-            <label class="label" for="blur" id="blur-label">Flou</label>
-            <span class="input">
-              <input id="blur" type="number" min="0.5" max="20" step="0.5" inputmode="decimal" />
-              <span class="unit">px</span>
-            </span>
-          </div>
-          <div class="row">
-            <span class="label" id="subpixel-label">Sous-pixel</span>
-            <span class="switches">
-              <label class="switch">
-                <input id="subpixel" type="checkbox" aria-labelledby="subpixel-label" />
-              </label>
-            </span>
-          </div>
-          <div class="row">
-            <span class="label" id="adapt-label">Adapter le motif</span>
-            <span class="switches">
-              <label class="switch">
-                <input id="adapt" type="checkbox" aria-labelledby="adapt-label" />
-              </label>
-            </span>
-          </div>
-          <div class="row">
-            <label class="label" for="threshold" id="threshold-label">Seuil de confiance</label>
-            <span class="input">
-              <input id="threshold" type="number" min="0" max="100" step="5" inputmode="numeric" />
-              <span class="unit">%</span>
-            </span>
-          </div>
-          <div class="row">
-            <label class="label" for="below" id="below-label">Sous le seuil</label>
-            <select class="select" id="below"></select>
-          </div>
-          <div class="row" id="apply-row">
-            <label class="label" for="apply-to" id="apply-label">Appliquer à</label>
-            <select class="select" id="apply-to"></select>
-          </div>
-          <div class="row" id="target-row">
-            <label class="label" for="target" id="target-label">Clip</label>
-            <select class="select" id="target"></select>
-          </div>
-          <div class="row" id="axes-row">
-            <label class="label" for="axes" id="axes-label">Axes</label>
-            <select class="select" id="axes"></select>
-          </div>
-          <div class="row" id="transform-row">
-            <span class="label" id="transform-label">Suivre</span>
-            <span class="switches">
-              <label class="switch">
-                <input id="t-scale" type="checkbox" />
-                <span class="switch-text" id="t-scale-label">Taille</span>
-              </label>
-              <label class="switch">
-                <input id="t-rotation" type="checkbox" />
-                <span class="switch-text" id="t-rotation-label">Rotation</span>
-              </label>
-            </span>
-          </div>
-        </fieldset>
-        <fieldset class="group" data-action="mask">
-          <div class="row">
-            <label class="label" for="mask-pick" id="mask-pick-label">Masque</label>
-            <select class="select" id="mask-pick"></select>
-          </div>
-          <div class="row">
-            <label class="label" for="mask-method" id="mask-method-label">Méthode</label>
-            <select class="select" id="mask-method"></select>
-          </div>
-        </fieldset>
-        <fieldset class="group" data-action="surface">
-          <div class="row" id="s-apply-row">
-            <label class="label" for="s-apply-to" id="s-apply-label">Appliquer à</label>
-            <select class="select" id="s-apply-to"></select>
-          </div>
-          <div class="row" id="s-target-row">
-            <label class="label" for="s-target" id="s-target-label">Clip</label>
-            <select class="select" id="s-target"></select>
-          </div>
-          <div class="row" id="s-mask-row">
-            <label class="label" for="s-mask" id="s-mask-label">Masque</label>
-            <select class="select" id="s-mask"></select>
-          </div>
-        </fieldset>
-        <fieldset class="group" data-action="camera">
-          <div class="row">
-            <label class="label" for="c-focal" id="c-focal-label">Focale</label>
-            <select class="select" id="c-focal"></select>
-          </div>
-          <div class="row" id="c-length-row">
-            <label class="label" for="c-length" id="c-length-label">Longueur</label>
-            <span class="input">
-              <input id="c-length" type="number" min="1" step="0.1" inputmode="decimal" />
-              <select class="unit-select" id="c-unit" aria-label="Unité"></select>
-            </span>
-          </div>
-          <div class="row" id="c-sensor-row">
-            <label class="label" for="c-sensor" id="c-sensor-label">Capteur</label>
-            <span class="input">
-              <input id="c-sensor" type="number" min="1" max="100" step="0.1" inputmode="decimal" />
-              <span class="unit">mm</span>
-            </span>
-          </div>
-          <div class="row">
-            <label class="label" for="c-detail" id="c-detail-label">Détail</label>
-            <select class="select" id="c-detail"></select>
-          </div>
-          <div class="row" id="c-apply-row">
-            <label class="label" for="c-apply-to" id="c-apply-label">Appliquer à</label>
-            <select class="select" id="c-apply-to"></select>
-          </div>
-          <div class="row" id="c-target-row">
-            <label class="label" for="c-target" id="c-target-label">Clip</label>
-            <select class="select" id="c-target"></select>
-          </div>
-          <div class="row" id="c-size-row">
-            <label class="label" for="c-size" id="c-size-label">Taille</label>
-            <span class="input">
-              <input id="c-size" type="number" min="5" max="2000" step="5" inputmode="numeric" />
-              <span class="unit">%</span>
-            </span>
-          </div>
-          <div class="row" id="c-angle-row">
-            <label class="label" for="c-angle" id="c-angle-label">Angle</label>
-            <span class="input">
-              <input id="c-angle" type="number" min="-180" max="180" step="5" inputmode="numeric" />
-              <span class="unit">°</span>
-            </span>
-          </div>
-        </fieldset>
-      </form>
-
-      <footer class="run">
-        <button class="primary" id="run" type="button">Stabiliser</button>
+        <canvas class="timebar" id="timebar" aria-hidden="true"></canvas>
       </footer>
     </main>
   </body>

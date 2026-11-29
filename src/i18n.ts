@@ -230,10 +230,6 @@ const TEXTS = {
     fr: "Un point est posé sur une zone trop unie : choisis un détail contrasté.",
     en: "A point sits on a plain area: pick a contrasted detail.",
   },
-  pointPlaced: {
-    fr: "Point posé au centre : place-le dans le panneau Trackine, puis relance Suivre.",
-    en: "Point placed in the middle: move it in the Trackine panel, then run Track again.",
-  },
   nothingToApply: {
     fr: "Rien à appliquer : analyse d'abord les points.",
     en: "Nothing to apply: analyse the points first.",
@@ -251,13 +247,93 @@ const TEXTS = {
   cornersDone: { fr: "Coins posés sur le clip.", en: "Corners pinned on the clip." },
   trackApplied: { fr: "Suivi appliqué.", en: "Tracking applied." },
 
-  // Suivre (points) : panneau.
-  fieldTool: { fr: "Outil", en: "Tool" },
-  toolStabilize: { fr: "Stabiliser le plan", en: "Stabilize the shot" },
-  toolTrack: { fr: "Suivre des points", en: "Track points" },
+  // Espace de suivi : la liste des outils, l'image, la barre de temps.
+  toolsTitle: { fr: "Outils", en: "Tools" },
+  shortTrack: { fr: "Points", en: "Points" },
+  lineTrack: {
+    fr: "Suis jusqu'à quatre détails, image par image.",
+    en: "Follow up to four details, frame by frame.",
+  },
+  shortMask: { fr: "Masque", en: "Mask" },
+  lineMask: {
+    fr: "Le masque du clip suit ce qu'il entoure.",
+    en: "The clip's mask follows what it surrounds.",
+  },
+  shortSurface: { fr: "Surface", en: "Surface" },
+  lineSurface: {
+    fr: "Un écran ou une affiche suivis en perspective.",
+    en: "A screen or a poster tracked in perspective.",
+  },
+  shortCamera: { fr: "Caméra", en: "Camera" },
+  lineCamera: {
+    fr: "Retrouve la caméra et les points du décor.",
+    en: "Recovers the camera and the scene points.",
+  },
+  shortStabilize: { fr: "Stabiliser", en: "Stabilize" },
+  lineStabilize: {
+    fr: "Calme un plan qui tremble, jusqu'en perspective.",
+    en: "Steadies a shaky shot, up to perspective.",
+  },
+  shortFollow: { fr: "Accrocher le texte", en: "Pin the text" },
+  lineFollow: {
+    fr: "Le texte suit ce qu'il recouvre dans la vidéo.",
+    en: "The text follows what it covers in the video.",
+  },
+  zoomFit: { fr: "Ajuster", en: "Fit" },
+  tipFit: { fr: "Toute l'image dans la zone (0)", en: "The whole image in view (0)" },
+  zoomIn: { fr: "Zoom avant", en: "Zoom in" },
+  zoomOut: { fr: "Zoom arrière", en: "Zoom out" },
+  framePrev: { fr: "Image précédente (←)", en: "Previous frame (←)" },
+  frameNext: { fr: "Image suivante (→)", en: "Next frame (→)" },
+  frameOf: { fr: "Image {n} sur {total}", en: "Frame {n} of {total}" },
+  emptyHint: {
+    fr: "La timeline reste juste en dessous : clique sur un clip pour le suivre ici.",
+    en: "The timeline is right below: click a clip to track it here.",
+  },
+  workspaceNeedsUpdate: {
+    fr: "L'espace de suivi demande Bobine 0.6.5 ou plus.",
+    en: "The tracking space needs Bobine 0.6.5 or later.",
+  },
+  moreInWorkspace: {
+    fr: "Pour aller plus loin, ouvre l'espace de suivi depuis le panneau Trackine.",
+    en: "To go further, open the tracking space from the Trackine panel.",
+  },
+
+  // Lanceur (onglet de la bibliothèque).
+  launcherLead: {
+    fr: "Le suivi se règle sur l'image en grand, dans l'espace de suivi.",
+    en: "Tracking is set up on the full-size image, in the tracking space.",
+  },
+  launcherLeadText: {
+    fr: "Ce texte s'accroche à la vidéo depuis l'espace de suivi.",
+    en: "This text gets pinned to the video from the tracking space.",
+  },
+  launcherLeadOpen: {
+    fr: "L'espace de suivi est ouvert à la place de l'image. Échap y revient au montage.",
+    en: "The tracking space is open in place of the image. Escape goes back to editing.",
+  },
+  openWorkspace: { fr: "Ouvrir l'espace de suivi", en: "Open the tracking space" },
+  tracksTitle: { fr: "Suivis de ce clip", en: "Tracks on this clip" },
+  tracksNone: {
+    fr: "Aucun suivi sur ce clip pour l'instant.",
+    en: "No tracking on this clip yet.",
+  },
+  pointsOne: { fr: "1 point", en: "1 point" },
+  pointsCount: { fr: "{count} points", en: "{count} points" },
+  rangeOf: { fr: "De {from} s à {to} s", en: "From {from} s to {to} s" },
+  rangeAt: { fr: "Posé à {at} s", en: "Placed at {at} s" },
+  openOn: { fr: "Ouvrir l'espace de suivi sur {name}", en: "Open the tracking space on {name}" },
+  stateTracked: { fr: "Suivi", en: "Tracked" },
+  stateToAnalyse: { fr: "À analyser", en: "To analyse" },
+  stateDoubtful: { fr: "{count} images douteuses", en: "{count} doubtful frames" },
+  stateSolved: { fr: "Caméra résolue", en: "Camera solved" },
+  stateRotation: { fr: "Rotation seule", en: "Rotation only" },
+  stateFailed: { fr: "Analyse à reprendre", en: "Analysis to redo" },
+
+  // Suivre (points).
   trackHint: {
-    fr: "Glisse un point pour le placer, ses coins pour changer sa taille ; Alt et glisser décale l'attache.",
-    en: "Drag a point to place it, its corners to resize it; Alt and drag moves the attach point.",
+    fr: "Clique sur l'image pour poser un point, glisse-le pour le placer, ses coins pour changer sa taille ; Alt et glisser décale l'attache.",
+    en: "Click the image to place a point, drag it into position, its corners to resize it; Alt and drag moves the attach point.",
   },
   addPoint: { fr: "Ajouter un point", en: "Add a point" },
   removePoint: { fr: "Retirer le point {point}", en: "Remove point {point}" },
@@ -266,7 +342,6 @@ const TEXTS = {
   analyzeBack: { fr: "Analyser en arrière", en: "Analyse backward" },
   analyzeForward: { fr: "Analyser en avant", en: "Analyse forward" },
   analyzeForwardOne: { fr: "Une image en avant", en: "One frame forward" },
-  fieldConfidence: { fr: "Confiance", en: "Confidence" },
   fieldPrefilter: { fr: "Avant comparaison", en: "Before matching" },
   prefilterNone: { fr: "Rien", en: "Nothing" },
   prefilterBlur: { fr: "Flouter", en: "Blur" },
@@ -307,7 +382,6 @@ const TEXTS = {
   pointLabel: { fr: "Point {point}", en: "Point {point}" },
 
   // Suivre le masque (T2).
-  toolMask: { fr: "Suivre le masque", en: "Track the mask" },
   runMask: { fr: "Suivre le masque", en: "Track the mask" },
   maskLabel: { fr: "Suivre le masque", en: "Track the mask" },
   noMask: {
@@ -349,7 +423,6 @@ const TEXTS = {
     en: "Path tracked: {count} keyframes, one frame in {stride} (500 at most per proposal).",
   },
   // Suivre une surface.
-  toolSurface: { fr: "Suivre une surface", en: "Track a surface" },
   runSurface: { fr: "Suivre une surface", en: "Track a surface" },
   surfaceHint: {
     fr: "Glisse les quatre coins sur un écran, une affiche ou un panneau, puis analyse. Corrige un coin à une image : le suivi repart de là.",
@@ -394,7 +467,6 @@ const TEXTS = {
   maskDone: { fr: "Le masque suit la surface.", en: "The mask follows the surface." },
 
   // Suivre la caméra.
-  toolCamera: { fr: "Suivre la caméra", en: "Track the camera" },
   runCamera: { fr: "Suivre la caméra", en: "Track the camera" },
   cameraSolve: { fr: "Analyser la caméra", en: "Analyse the camera" },
   cameraSolveAgain: { fr: "Analyser de nouveau", en: "Analyse again" },

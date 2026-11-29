@@ -14,7 +14,6 @@ import {
   isVideoMedia,
   type Media,
   mediaOf,
-  mediaTimeAt,
   seconds,
   speedRate,
 } from "../model";
@@ -24,7 +23,6 @@ import {
   emptyTrack,
   hasSamplesAfter,
   mergeAnalysis,
-  newPoint,
   type PointsResult,
   setPosition,
   startingPoints,
@@ -43,6 +41,7 @@ import {
   type TrackOutput,
 } from "../trackMessages";
 import { lotRange, snapTime, trackPlan } from "../trackPlan";
+import { type SummaryItem, summarizePoints } from "../workspaceMessages";
 import {
   beginJob,
   Cancelled,
@@ -56,7 +55,7 @@ import {
   registerCommand,
   setBusy,
 } from "./job";
-import { runWithSettings } from "./proposal";
+import { openFor } from "./workspace";
 
 /** Plage `engines.bobine` du manifeste (lue une fois) : dit si l'effet `corner_pin` existe. */
 const engines = bobineEngines(scriptUrl());
@@ -231,20 +230,16 @@ async function trackRun(
   }
 }
 
-/** Commande « Suivre » sur un clip vidéo : reprend l'analyse, ou pose un premier point. */
-async function trackCommand(ctx: Context, video: Found): Promise<void> {
-  const found = await sessionFor(ctx, video.clip.id);
-  if ("reason" in found) return bobine.ui.notify("info", say(found.reason));
-  const { session, media } = found;
-  const { fps } = mediaRate(media);
-  const at = snapTime(mediaTimeAt(video.clip, ctx.selection.playhead), fps);
-  if (session.data.points.length === 0) {
-    const { width, height } = session.data.source;
-    const first = newPoint("p1", { x: width / 2, y: height / 2 }, at, session.data.source);
-    change(session, { ...session.data, points: [first] });
-    return bobine.ui.notify("info", say("pointPlaced"));
-  }
-  await trackRun(ctx, video.clip.id, "forward", null, at);
+/** Les points du clip, résumés pour le lanceur (rien tant qu'aucun point n'est posé). */
+export async function pointsSummary(ctx: Context, clipId: string): Promise<SummaryItem[]> {
+  const found = await sessionFor(ctx, clipId);
+  if ("reason" in found) return [];
+  const { points } = found.session.data;
+  const summary = summarizePoints(points);
+  if (!summary) return [];
+  return [
+    { tool: "track", mask: null, maskIndex: 0, points: points.length, status: null, ...summary },
+  ];
 }
 
 /** Applique un suivi : une proposition (ou des objets nuls), annulable. */
@@ -343,10 +338,7 @@ export function registerPoints(): void {
     const message = asTrackMessage(data);
     if (message) void onTrackMessage(message).catch((error: unknown) => console.error(error));
   });
-  registerCommand("track", async (ctx, target) => {
-    // « Suivre » sur un clip vidéo : le suivi de points ; sur un texte : son préréglage
-    // « Accrocher le texte » (le même calcul que la commande `follow`).
-    if (target.action === "stabilize") return trackCommand(ctx, target.video);
-    await runWithSettings(target, ctx.sequence);
-  });
+  // « Suivre » ouvre l'espace de suivi sur le clip (outil « Points ») ; sur un texte, l'espace
+  // s'ouvre sur « Accrocher le texte ».
+  registerCommand("track", (_ctx, target) => openFor(target, "track"));
 }

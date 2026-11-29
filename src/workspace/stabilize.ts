@@ -1,4 +1,4 @@
-// Outil « Stabiliser » du panneau : méthode, caméra, lissage, cadrage et options avancées (les
+// Outil « Stabiliser » de l'espace de suivi : méthode, caméra, lissage, cadrage et options avancées (les
 // réglages de `state.options`, partagés avec « Accrocher le texte »), points suivis dessinés sur
 // l'image, choisis au lasso et retirés. Changer un réglage ne relance pas l'analyse : la logique
 // ne refait que le lissage et renvoie le résumé (`stab-state`).
@@ -19,16 +19,17 @@ import {
   canvas,
   change,
   clipOf,
+  cssColor,
   draw,
   drawFrame,
   fillSelect,
+  frameTime,
   labels,
   numeric,
   pointerSource,
   runEl,
   setValue,
   state,
-  thumbTime,
   tips,
 } from "./shell";
 import type { PanelTool } from "./tool";
@@ -83,7 +84,7 @@ function target() {
 function look(force: boolean): void {
   const t = target();
   if (!t) return;
-  const time = thumbTime(t);
+  const time = frameTime();
   const key = `${t.video.clip.id}@${time}:${JSON.stringify(state.options)}`;
   if (!force && key === lastLook) return;
   lastLook = key;
@@ -98,7 +99,7 @@ function look(force: boolean): void {
 function send(type: "stab-analyze" | "stab-restore" | "stab-remove", ids: number[] = []): void {
   const t = target();
   if (!t) return;
-  const message = { type, clip: t.video.clip.id, time: thumbTime(t), options: state.options };
+  const message = { type, clip: t.video.clip.id, time: frameTime(), options: state.options };
   void bobine.post(type === "stab-remove" ? { ...message, ids } : message).catch(() => undefined);
 }
 
@@ -176,7 +177,7 @@ function setupPoints(): void {
   });
   // Lasso : on entoure des points ; Maj ajoute au choix ; un clic sans tracé le vide.
   canvas.addEventListener("pointerdown", (e) => {
-    if (!target() || !view?.analyzed || state.busy) return;
+    if (e.button !== 0 || !target() || !view?.analyzed || state.busy) return;
     const at = pointerUnit(e);
     if (!at) return;
     lasso = [at];
@@ -203,7 +204,7 @@ function setupPoints(): void {
 
 function drawPoints(): void {
   const analyzed = view?.analyzed === true;
-  const panel = $("panel");
+  const panel = $("workspace");
   if (analyzed) panel.dataset.analyzed = "";
   else delete panel.dataset.analyzed;
   const count = view?.points.length ?? 0;
@@ -224,8 +225,9 @@ function drawPoints(): void {
 
 export const stabilizeTool: PanelTool = {
   id: "stabilize",
-  choice: "toolStabilize",
-  jobTitle: "runStabilize",
+  short: "shortStabilize",
+  line: "lineStabilize",
+  choice: true,
   presets: true,
 
   setup() {
@@ -307,6 +309,9 @@ export const stabilizeTool: PanelTool = {
       y: frame.oy + y * height * frame.k,
     });
     const removed = new Set(view.removed);
+    // Points clairs cernés de noir : lisibles sur toute image (elle ne change pas avec le thème).
+    const light = cssColor("--color-accent-fg", "#ffffff");
+    const edge = cssColor("--color-viewer", "#000000");
     const r = 2.5 * ratio;
     for (const p of view.points) {
       const c = at(p.x, p.y);
@@ -316,7 +321,7 @@ export const stabilizeTool: PanelTool = {
       if (removed.has(p.id)) {
         // Retiré : un cercle vide, estompé.
         ctx.globalAlpha = 0.5;
-        ctx.strokeStyle = "#ffffff";
+        ctx.strokeStyle = light;
         ctx.stroke();
         ctx.globalAlpha = 1;
         continue;
@@ -324,7 +329,7 @@ export const stabilizeTool: PanelTool = {
       if (selected.has(p.id)) {
         // Choisi : plein, couleur d'accent.
         ctx.fillStyle = accent;
-        ctx.strokeStyle = "rgba(0, 0, 0, 0.55)";
+        ctx.strokeStyle = edge;
         ctx.fill();
         ctx.stroke();
       } else if (!p.agrees) {
@@ -333,8 +338,8 @@ export const stabilizeTool: PanelTool = {
         ctx.lineWidth = 1.5 * ratio;
         ctx.stroke();
       } else {
-        ctx.fillStyle = "#ffffff";
-        ctx.strokeStyle = "rgba(0, 0, 0, 0.55)";
+        ctx.fillStyle = light;
+        ctx.strokeStyle = edge;
         ctx.fill();
         ctx.stroke();
       }
@@ -360,6 +365,19 @@ export const stabilizeTool: PanelTool = {
     void bobine
       .post({ type: "run", clip: clipOf(state.target).id, options: state.options })
       .catch(() => undefined);
+  },
+
+  cancel() {
+    if (!lasso && selected.size === 0) return false;
+    lasso = null;
+    selected = new Set();
+    return true;
+  },
+
+  removeSelected() {
+    if (selected.size === 0 || state.busy) return;
+    send("stab-remove", [...selected]);
+    selected = new Set();
   },
 
   onMessage(data: unknown): boolean {

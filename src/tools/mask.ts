@@ -37,12 +37,12 @@ import {
   isVideoMedia,
   type Media,
   mediaOf,
-  mediaTimeAt,
   speedRate,
 } from "../model";
 import { trackKey } from "../points";
 import type { Reason } from "../target";
 import { lotRange, snapTime, trackPlan } from "../trackPlan";
+import { type SummaryItem, summarize } from "../workspaceMessages";
 import {
   beginJob,
   Cancelled,
@@ -57,6 +57,7 @@ import {
   setBusy,
 } from "./job";
 import { clipRange, mediaRate } from "./points";
+import { openWorkspace } from "./workspace";
 
 type Session = { key: string; data: MaskTrackData; saving?: ReturnType<typeof setTimeout> };
 const sessions = new Map<string, Session>();
@@ -276,17 +277,26 @@ async function maskApply(ctx: Context, clipId: string, maskId: string): Promise<
   );
 }
 
-/** Commande « Suivre le masque » : le masque choisi (sinon le premier), en avant depuis la tête de lecture, puis proposé. */
-async function maskCommand(ctx: Context, video: Found): Promise<void> {
-  const masks = video.clip.props.masks ?? [];
-  const mask = masks.find((m) => m.id === chosenMask.get(video.clip.id)) ?? masks[0];
-  if (!mask) return bobine.ui.notify("info", say("noMask"));
-  const media = mediaOf(ctx.project, video.clip);
-  if (!media) return bobine.ui.notify("info", say("notReady"));
-  const at = snapTime(mediaTimeAt(video.clip, ctx.selection.playhead), mediaRate(media).fps);
-  if (await maskRun(ctx, video.clip.id, mask.id, "forward", null, at)) {
-    await maskApply(ctx, video.clip.id, mask.id);
+/** Les masques du clip déjà suivis, résumés pour le lanceur. */
+export async function maskSummary(ctx: Context, clipId: string): Promise<SummaryItem[]> {
+  const masks = findClip(ctx.sequence, clipId)?.clip.props.masks ?? [];
+  const out: SummaryItem[] = [];
+  for (const [i, mask] of masks.entries()) {
+    const found = await sessionFor(ctx, clipId, mask.id);
+    if ("reason" in found) continue;
+    const summary = summarize(found.session.data.samples);
+    // Un masque jamais analysé n'est pas un suivi : il n'apparaît pas.
+    if (!summary || summary.analysed === 0) continue;
+    out.push({
+      tool: "mask",
+      mask: mask.id,
+      maskIndex: i + 1,
+      points: 0,
+      status: null,
+      ...summary,
+    });
   }
+  return out;
 }
 
 async function onMaskMessage(message: MaskMessage): Promise<void> {
@@ -324,8 +334,10 @@ export function registerMask(): void {
     const message = asMaskMessage(data);
     if (message) void onMaskMessage(message).catch((error: unknown) => console.error(error));
   });
-  registerCommand("mask", async (ctx, target) => {
+  // La commande ouvre l'espace de suivi sur le masque choisi en dernier (sinon le premier).
+  registerCommand("mask", async (_ctx, target) => {
     if (target.action !== "stabilize") return bobine.ui.notify("info", say("noVideo"));
-    await maskCommand(ctx, target.video);
+    const clip = target.video.clip.id;
+    await openWorkspace(clip, "mask", null, chosenMask.get(clip) ?? null);
   });
 }

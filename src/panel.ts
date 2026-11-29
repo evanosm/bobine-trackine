@@ -1,13 +1,22 @@
-// Panneau de Trackine : point d'entrée. La coquille (`panel/shell.ts`) montre le clip sélectionné,
-// l'outil choisi et la carte « En cours » ; chaque outil vit dans son module de `src/panel/`.
-// Un nouvel outil s'ajoute en une ligne dans la liste ci-dessous (voir le README).
+// Panneaux de Trackine : point d'entrée commun. Bobine charge la même page pour chaque panneau du
+// manifeste et dit lequel dans l'adresse (`#panel=<id>`) :
+// - `workspace` (sur la scène) : l'espace de suivi, la coquille `workspace/shell.ts` et un module
+//   par outil dans `src/workspace/` ; un nouvel outil s'ajoute en une ligne ci-dessous ;
+// - `trackine` (bibliothèque) : le lanceur (`launcher.ts`), qui ouvre l'espace.
 
-import { cameraTool } from "./panel/camera";
-import { followTool } from "./panel/follow";
-import { maskTool } from "./panel/mask";
-import { pointsTool } from "./panel/points";
-import { start } from "./panel/shell";
-import { stabilizeTool } from "./panel/stabilize";
-import { surfaceTool } from "./panel/surface";
+import { startLauncher } from "./launcher";
+import { cameraTool } from "./workspace/camera";
+import { followTool } from "./workspace/follow";
+import { maskTool } from "./workspace/mask";
+import { pointsTool } from "./workspace/points";
+import { start } from "./workspace/shell";
+import { stabilizeTool } from "./workspace/stabilize";
+import { surfaceTool } from "./workspace/surface";
+import { WORKSPACE } from "./workspaceMessages";
 
-void start([stabilizeTool, followTool, pointsTool, maskTool, surfaceTool, cameraTool]);
+const panel = new URLSearchParams(window.location.hash.slice(1)).get("panel");
+if (panel === WORKSPACE) {
+  void start([pointsTool, maskTool, surfaceTool, cameraTool, stabilizeTool, followTool]);
+} else {
+  void startLauncher();
+}
