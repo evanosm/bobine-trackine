@@ -79,7 +79,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: evanosm/bobine-plugin-sdk
-          ref: 0833373a8e88e304c9869fd5703379ab5b937e03
+          ref: 661ab34beb9c5d699b4fd71aaa4b1da709baf6b4
           path: bobine-plugin-sdk
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
