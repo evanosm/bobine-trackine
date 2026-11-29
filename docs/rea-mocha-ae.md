@@ -148,7 +148,13 @@ pixels à seuil adaptatif lié à l'utilisateur, ou un mécanisme précis de mis
 direct robuste par Gauss-Newton) est couvert par une littérature antérieure largement ouverte, donc difficilement
 brevetable : un brevet valide ne peut porter que sur une combinaison étroite.
 
-### 1.7 Écart avec Trackine (à compléter par l'équipe)
+### 1.7 Écart avec Trackine
+
+Mise à jour du 2026-11-29 (branche `feat/2.2-algos`) : la surface et le masque passent à l'alignement direct sur
+pyramide (`worker/src/align.rs`), poids de Huber puis Tukey, gain et décalage, recherche de grand mouvement, modèles de
+Mocha, zones exclues attachées à la surface, surface cachée portée par la prédiction au lieu de l'arrêt. Restent :
+calques d'exclusion qui bougent, lissage du modèle, ajustement de piste par points de contrôle, canal couleur.
+Chiffres : `docs/qualite.md`, « Plans réels ». Constat d'avant cette mise à jour :
 
 Déduit du résumé de l'état actuel :
 
