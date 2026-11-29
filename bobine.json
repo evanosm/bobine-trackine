@@ -98,6 +98,89 @@
       }
     ]
   },
+  "resources": [
+    {
+      "id": "onnxruntime",
+      "platform": "darwin-arm64",
+      "path": "onnxruntime/libonnxruntime.dylib",
+      "size": 35272344,
+      "sha256": "fa585fabbea65b823b9a8f7e27d46aee3989d1be7e36b528203d3a1fd613aae7",
+      "url": "https://github.com/evanosm/bobine-trackine/releases/download/ia-1/onnxruntime-darwin-arm64-libonnxruntime.dylib"
+    },
+    {
+      "id": "onnxruntime",
+      "platform": "darwin-x64",
+      "path": "onnxruntime/libonnxruntime.dylib",
+      "size": 30819512,
+      "sha256": "41e7960eccef34f60ca21d091d37bc97d0e70a0b4ce902babf5f795a76e1af74",
+      "url": "https://github.com/evanosm/bobine-trackine/releases/download/ia-1/onnxruntime-darwin-x64-libonnxruntime.dylib"
+    },
+    {
+      "id": "onnxruntime",
+      "platform": "linux-x64",
+      "path": "onnxruntime/libonnxruntime.so",
+      "size": 34824680,
+      "sha256": "6c1585d1bbf45b0712ea4a21b705c5fcb4ba04ff2e30f1fbf81a49faf658638f",
+      "url": "https://github.com/evanosm/bobine-trackine/releases/download/ia-1/onnxruntime-linux-x64-libonnxruntime.so"
+    },
+    {
+      "id": "onnxruntime",
+      "platform": "windows-x64",
+      "path": "onnxruntime/onnxruntime.dll",
+      "size": 22668640,
+      "sha256": "443c0065fcdba17618ddef05050308f4b471893c5c7da0337d6957c9073ad8a7",
+      "url": "https://github.com/evanosm/bobine-trackine/releases/download/ia-1/onnxruntime-windows-x64-onnxruntime.dll"
+    },
+    {
+      "id": "edgetam-encoder",
+      "path": "edgetam/edgetam_encoder.onnx",
+      "size": 9991855,
+      "sha256": "0b941e4d841f1acd2fcac1da01ce96aa7dfe989251f95872f6e0937fc89db514",
+      "url": "https://github.com/evanosm/bobine-trackine/releases/download/ia-1/edgetam_encoder.onnx"
+    },
+    {
+      "id": "edgetam-mem-attn",
+      "path": "edgetam/edgetam_mem_attn.onnx",
+      "size": 5961222,
+      "sha256": "3cca5fcd7ca080e4b7c5ec00eab6ba71c0a9f41ba694f01f2f27b904ce19bf2d",
+      "url": "https://github.com/evanosm/bobine-trackine/releases/download/ia-1/edgetam_mem_attn.onnx"
+    },
+    {
+      "id": "edgetam-decoder",
+      "path": "edgetam/edgetam_decoder.onnx",
+      "size": 9068313,
+      "sha256": "44db097451a84a118508bf5689672c5f5cd5ad8ed089c706308a2d8e44401b92",
+      "url": "https://github.com/evanosm/bobine-trackine/releases/download/ia-1/edgetam_decoder.onnx"
+    },
+    {
+      "id": "edgetam-mem-enc",
+      "path": "edgetam/edgetam_mem_enc.onnx",
+      "size": 3487037,
+      "sha256": "73eed0f6fcaccbb6e4aae1f2c3649ce3d933965612ea709f0409c86ad3ee0c76",
+      "url": "https://github.com/evanosm/bobine-trackine/releases/download/ia-1/edgetam_mem_enc.onnx"
+    },
+    {
+      "id": "edgetam-config",
+      "path": "edgetam/edgetam.json",
+      "size": 20821,
+      "sha256": "520696bd0114f836066cce84c7387c9f5673cb021d5d3c550c92bdfd1bfa01f5",
+      "url": "https://github.com/evanosm/bobine-trackine/releases/download/ia-1/edgetam.json"
+    },
+    {
+      "id": "xfeat",
+      "path": "xfeat/xfeat.onnx",
+      "size": 2654970,
+      "sha256": "1d40c2ecf86b3370f13cc7d05bb5afa5ea7b24177b7fe2d01c528ea79a3f80c3",
+      "url": "https://github.com/evanosm/bobine-trackine/releases/download/ia-1/xfeat.onnx"
+    },
+    {
+      "id": "xfeat-sample",
+      "path": "xfeat/xfeat_sample.onnx",
+      "size": 1342,
+      "sha256": "f10a4de2d4cc0cb629bdd33678abec0504cdfab3bab5b540e078ee1034e87144",
+      "url": "https://github.com/evanosm/bobine-trackine/releases/download/ia-1/xfeat_sample.onnx"
+    }
+  ],
   "main": "dist/main.js",
   "native": {
     "darwin-arm64": "bin/trackine-worker-darwin-arm64",

@@ -185,16 +185,16 @@ fn round2(v: f64) -> f32 {
 }
 
 fn path_of(work_dir: &Path, key: &str) -> PathBuf {
-    work_dir
+    crate::store::data_dir(work_dir)
         .join(FOLDER)
         .join(crate::store::file_name(&format!("stab:{key}")))
 }
 
-/// Garde l'analyse sous `key` dans le dossier de travail.
+/// Garde l'analyse sous `key` dans le dossier de données (`store::data_dir`).
 pub fn save(work_dir: &Path, key: &str, analysis: &Analysis) -> Result<(), Failure> {
     let io = |e: std::io::Error| Failure::new("io", e.to_string());
     let text = serde_json::to_string(analysis).map_err(|e| Failure::new("io", e.to_string()))?;
-    std::fs::create_dir_all(work_dir.join(FOLDER)).map_err(io)?;
+    std::fs::create_dir_all(crate::store::data_dir(work_dir).join(FOLDER)).map_err(io)?;
     // Écrit à côté puis renomme : un fichier n'est jamais lu à moitié écrit.
     let path = path_of(work_dir, key);
     let partial = path.with_extension("part");

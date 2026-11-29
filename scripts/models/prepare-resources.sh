@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Prépare les RESSOURCES téléchargeables de l'IA locale (docs/ia.md) dans <sortie>/ : bibliothèque
 # d'ONNX Runtime par plateforme et poids des modèles, chacun un fichier simple, plus SHA256SUMS et
-# resources.json (chemin, taille, somme, adresse) à recopier dans le manifeste. Rien n'est publié :
+# resources.json (liste plate de Bobine 0.6.6 : id, platform pour ONNX Runtime, path, size, sha256,
+# url), à recopier dans `resources` du manifeste (bobine.json). Rien n'est publié :
 # scripts/models/publish-resources.sh le fait (à lancer à la main).
 #
 #   bash scripts/models/prepare-resources.sh <EdgeTAM converti> <sortie> [<XFeat converti>]
@@ -28,15 +29,25 @@ WHEELS=(
   "windows-x64|https://files.pythonhosted.org/packages/a9/3e/27039badc39a1b01628b6b40b1ff1bf4a886e6dfb2f311c483606b7c86f7/onnxruntime-1.32.0-cp312-cp312-win_amd64.whl|efe7456952c243a05a53d5b8732953625144642c2f3989094277f6217f0c0c40|onnxruntime/capi/onnxruntime.dll|onnxruntime.dll"
 )
 
+# Id d'une ressource (un par fichier, champ `resources` de Bobine 0.6.6) : edgetam_mem_attn.onnx →
+# edgetam-mem-attn, edgetam.json → edgetam-config, xfeat_sample.onnx → xfeat-sample.
+resource_id() {
+  case "$1" in
+    edgetam.json) echo edgetam-config ;;
+    *) local base="${1%.*}"; echo "${base//_/-}" ;;
+  esac
+}
+
 entries=()
-add_entry() { # ressource | plateforme (ou "") | chemin local | chemin dans les ressources
+add_entry() { # id | plateforme (ou "" : toutes) | chemin local | chemin dans les ressources
   local resource="$1" platform="$2" file="$3" path="$4"
   local name size sum
   name="$(basename "$file")"
   size=$(wc -c <"$file" | tr -d ' ')
   sum=$(sha "$file")
   echo "$sum  $name" >>"$OUT/SHA256SUMS"
-  entries+=("{\"resource\":\"$resource\",\"platform\":\"$platform\",\"path\":\"$path\",\"size\":$size,\"sha256\":\"$sum\",\"url\":\"$BASE/$name\"}")
+  local where=""; [[ -n "$platform" ]] && where=",\"platform\":\"$platform\""
+  entries+=("{\"id\":\"$resource\"$where,\"path\":\"$path\",\"size\":$size,\"sha256\":\"$sum\",\"url\":\"$BASE/$name\"}")
 }
 : >"$OUT/SHA256SUMS"
 
@@ -54,13 +65,13 @@ done
 
 for f in edgetam_encoder.onnx edgetam_mem_attn.onnx edgetam_decoder.onnx edgetam_mem_enc.onnx edgetam.json; do
   cp "$MODELS/$f" "$OUT/$f"
-  add_entry edgetam "" "$OUT/$f" "edgetam/$f"
+  add_entry "$(resource_id "$f")" "" "$OUT/$f" "edgetam/$f"
 done
 
 for f in xfeat.onnx xfeat_sample.onnx; do
   [[ -n "${3:-}" ]] || break
   cp "$3/$f" "$OUT/$f"
-  add_entry xfeat "" "$OUT/$f" "xfeat/$f"
+  add_entry "$(resource_id "$f")" "" "$OUT/$f" "xfeat/$f"
 done
 
 {

@@ -1,11 +1,11 @@
 //! Données de suivi gardées par Trackine (`track_save`, `track_load`) : un fichier JSON par clé
-//! dans `tracks/` du dossier de travail. La clé vient du plugin (id du clip et empreinte du
+//! dans `tracks/` du dossier de données. La clé vient du plugin (id du clip et empreinte du
 //! média) : elle n'entre jamais dans un chemin telle quelle, seulement son empreinte FNV-1a.
 //! Le contenu est celui du plugin (format versionné, champ `version`), plafonné en taille.
 //!
-//! Bobine vide le dossier de travail d'un plugin à l'ouverture de la session, quand il est
-//! désactivé ou mis à jour, et à la fermeture de l'app : ces données vivent le temps d'une
-//! session de Bobine.
+//! Dossier de données : `BOBINE_DATA_DIR` (Bobine 0.6.6), gardé entre les sessions et les mises à
+//! jour, plafonné à 1 Go par Bobine (les plus anciens fichiers partent au-delà). Sans lui (Bobine
+//! plus ancienne), le dossier de travail, que Bobine vide à chaque session.
 
 use crate::frames::Failure;
 use serde_json::Value;
@@ -14,6 +14,15 @@ use std::path::{Path, PathBuf};
 /// Taille maximale d'un suivi gardé (4 points sur 20 000 images tiennent largement).
 const MAX_BYTES: usize = 8 * 1024 * 1024;
 const FOLDER: &str = "tracks";
+pub const DATA_ENV: &str = "BOBINE_DATA_DIR";
+
+/// Dossier des données durables : celui de Bobine s'il est donné, sinon le dossier de travail.
+pub fn data_dir(work_dir: &Path) -> PathBuf {
+    match std::env::var_os(DATA_ENV) {
+        Some(dir) if !dir.is_empty() => PathBuf::from(dir),
+        _ => work_dir.to_path_buf(),
+    }
+}
 
 /// Empreinte FNV-1a 64 bits d'une clé, en hexadécimal : un nom de fichier sûr.
 pub(crate) fn file_name(key: &str) -> String {
@@ -26,7 +35,7 @@ pub(crate) fn file_name(key: &str) -> String {
 }
 
 fn path_of(work_dir: &Path, key: &str) -> PathBuf {
-    work_dir.join(FOLDER).join(file_name(key))
+    data_dir(work_dir).join(FOLDER).join(file_name(key))
 }
 
 fn check_key(key: &str) -> Result<(), Failure> {
@@ -47,7 +56,7 @@ pub fn save(work_dir: &Path, key: &str, data: &Value) -> Result<(), Failure> {
         return Err(Failure::new("too_big", "tracking data is too big"));
     }
     let io = |e: std::io::Error| Failure::new("io", e.to_string());
-    std::fs::create_dir_all(work_dir.join(FOLDER)).map_err(io)?;
+    std::fs::create_dir_all(data_dir(work_dir).join(FOLDER)).map_err(io)?;
     // Écrit à côté puis renomme : un fichier n'est jamais lu à moitié écrit.
     let path = path_of(work_dir, key);
     let partial = path.with_extension("part");
