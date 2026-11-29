@@ -4,6 +4,7 @@
 //! Le moteur vient de `crates/tracking` de Bobine (tag `avant-refresh`) : pur, déterministe
 //! (RANSAC à graine fixe, `rng.rs`), sans OpenCV ni dépendance GPL.
 
+pub mod align;
 pub mod camera;
 pub mod features;
 pub mod frames;

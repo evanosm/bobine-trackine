@@ -1,0 +1,55 @@
+{
+  "shot": "tos-panel",
+  "note": "Annoté à la main sur l'image source (1920 × 1012), zoom 8 fois avec une grille de 4 px : centre de la croix des deux vis de gauche, centre de l'anneau des deux vis de droite. Précision estimée ±1 px (flou de bougé à l'image 90). Toutes sur la plaque de l'appareil (un même plan).",
+  "points": [
+    {
+      "id": "vis-haut-gauche",
+      "plane": "plaque",
+      "frames": {
+        "0": [300.7, 206.1],
+        "30": [289.4, 172.4],
+        "60": [349.75, 227.5],
+        "90": [248.4, 208.75],
+        "120": [198.4, 217.1],
+        "149": [169.4, 170.6]
+      }
+    },
+    {
+      "id": "vis-bas-gauche",
+      "plane": "plaque",
+      "frames": {
+        "0": [314.5, 352.5],
+        "30": [294.9, 315.9],
+        "60": [363.9, 373.25],
+        "90": [257.25, 355.1],
+        "120": [215.25, 371.9],
+        "149": [178.5, 321.1]
+      }
+    },
+    {
+      "id": "vis-haut-droite",
+      "plane": "plaque",
+      "frames": {
+        "0": [1523.4, 155.4],
+        "30": [1521.75, 163.4],
+        "60": [1579.0, 168.9],
+        "90": [1503.6, 165.0],
+        "120": [1491.25, 129.1],
+        "149": [1456.9, 122.4]
+      }
+    },
+    {
+      "id": "vis-bas-droite",
+      "plane": "plaque",
+      "frames": {
+        "0": [1556.6, 283.6],
+        "30": [1549.0, 292.75],
+        "60": [1614.0, 298.1],
+        "90": [1534.25, 296.75],
+        "120": [1531.1, 262.9],
+        "149": [1488.75, 256.0]
+      }
+    }
+  ],
+  "surfaces": []
+}

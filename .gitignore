@@ -4,3 +4,4 @@ worker/target/
 *.bobine-ext
 .DS_Store
 quality/clips/
+quality/real/
