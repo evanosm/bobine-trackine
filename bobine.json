@@ -10,7 +10,7 @@
   "icon": "assets/icon.svg",
   "version": "2.2.0",
   "api": "1",
-  "engines": { "bobine": ">=0.6.5" },
+  "engines": { "bobine": ">=0.6.6" },
   "permissions": ["project:read", "project:write", "media:frames", "native:worker"],
   "contributes": {
     "commands": [
