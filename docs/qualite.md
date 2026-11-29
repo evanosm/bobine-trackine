@@ -415,3 +415,153 @@ Ce qui est atteint, ce qui ne l'est pas (repères, pas des seuils) :
 Réglage essayé sans gain : rigidité des cases du maillage. Plus rigide (1,0) : 0,21 / 0,98 / 0,33 px sur les plans
 plans mais 1,05 px sur `obturateur` et moins de parallaxe suivie ; plus souple (0,25) : l'inverse (0,30 / 1,13 / 0,78
 et 0,53 px). Gardé : 0,5.
+
+## Plans réels (2026-11-29, Trackine 2.2 en préparation)
+
+L'utilisateur a essayé Trackine 2.1 sur de vrais plans : « les algorithmes fonctionnent très mal ». Tout ce qui précède
+ne porte que sur des plans de synthèse ; cette section mesure les outils sur de vrais plans, explique ce qui casse et
+donne les chiffres avant et après les corrections. Ce sont des repères, pas des seuils.
+
+### Banc
+
+Plans téléchargés par `bash scripts/quality/fetch-real.sh` dans `quality/real/` (hors git, ~45 min : le serveur de
+Xiph débite ~1,5 Mo/s), décrits dans `scripts/quality/real-shots.json` (licence, ce que chaque plan éprouve, surfaces
+et masques posés). Tous viennent de Tears of Steel (Blender Foundation, CC-BY 3.0, mango.blender.org) :
+
+| Plan          | Source                                  | Ce qu'il éprouve                                                          |
+| ------------- | --------------------------------------- | ------------------------------------------------------------------------- |
+| `tos-panel`   | plan brut 02_3a, images 0 à 149         | surface plane (un appareil), perspective, main qui passe devant           |
+| `tos-room`    | plan brut 04_2a, images 0 à 149         | panoramique, fond vert sans texture, acteurs qui entrent                  |
+| `tos-street`  | plan brut 05_1a, images 0 à 149         | travelling dans une rue, parallaxe, poteau au premier plan                |
+| `tos-face`    | plan brut 08_3a, images 0 à 119         | visage, panneau vert presque uni à marqueurs                              |
+| `tos-rail`    | film 1080p, 258,5 s à 264,5 s           | grue derrière une rambarde (premier plan qui cache tout), compression     |
+| `tos-closeup` | film 1080p, 315,5 s à 319,9 s           | gros plan de visage, faible profondeur de champ                           |
+| `tos-dark`    | film 1080p, 158,7 s à 164,7 s           | plan sombre à la main, mouvement rapide, grain                            |
+
+Plans bruts : EXR linéaires 1920 × 1012 à 24 im./s, passés en sRGB 8 bits puis en H.264 quasi sans perte. Manquent
+encore : un plan de drone et une vidéo de téléphone (Wikimedia Commons en a sous CC-BY, mais leur serveur refusait
+le téléchargement automatisé ce jour-là).
+
+`cd worker && cargo run --release --example real_quality -- ../quality/real` extrait les images comme Bobine les
+donne au plugin (`media.frames` : réduction bilinéaire, luminance BT.709, 24 im./s ici) à la taille que le plugin
+demande (`plugin` : 960 px pour suivre, 480 px pour stabiliser et pour la caméra), à 960 px pour tout (`mid`) et à la
+plus grande que Bobine accepte (`full`, 1920 px). Mesures, sans vérité terrain :
+
+- **aller-retour** : suivi en avant jusqu'à la dernière image suivie, puis en arrière depuis cette image et cette
+  position ; écart au départ en pixels de la source (pire coin pour une surface, pire sommet pour un masque) ;
+- **suivi** : part des images suivies avant l'arrêt (un point arrêté au bord est compté « sorti du cadre ») ;
+- **à-coups** de la stabilisation : différence seconde de pistes indépendantes (Lucas-Kanade à la taille du lot,
+  aller-retour à 0,3 px), médiane sur les pistes à chaque image (les acteurs ne comptent pas), moyenne quadratique ;
+- **caméra** : état, erreur de reprojection moyenne, focale trouvée ;
+- **au vrai** : quatre vis du plan `tos-panel` annotées à la main à 6 images (`scripts/quality/annotations/`, zoom 8×,
+  précision ±1 px : c'est le plancher de cette mesure). Le suivi de points les suit ; le suivi de surface les porte par
+  l'homographie de la plaque.
+
+Le moteur est une interface (`Engine` dans `real_quality.rs`) : `ENGINE=/chemin/programme` compare tout programme qui
+parle le protocole 1 (un futur moteur à réseau de neurones, par exemple) sur les mêmes plans et les mêmes mesures.
+
+### Diagnostic de Trackine 2.1
+
+Chiffres « avant » ci-dessous ; résultats détaillés dans `quality/real/results/` (hors git).
+
+1. **Suivre une surface** dérivait de 2,8 à 6,9 px (aller-retour, `tos-panel`) et de 15,9 px sur le grand
+   quadrilatère, se perdait sur la carte murale (63 % du plan) et sur la porte de la rue (27 à 36 %), refusait le
+   panneau vert (« trop uni »). Cause mesurée : le recalage direct sur l'image de départ échouait dès qu'une main
+   couvrait une partie de la zone (27 images de suite sur 150) : poids de Huber trop tolérants, 12 itérations sans
+   pyramide, et un recalage rejeté s'il s'écartait de plus de 3 px de la prédiction. Le premier étage (points FAST et
+   Lucas-Kanade) prenait alors le relais et dérivait, puis s'arrêtait pour de bon à moins de 6 points cohérents.
+2. **Suivi de points** : le motif fixe, comparé en translation seule, perd sa ressemblance quand le détail tourne,
+   change d'échelle ou porte un reflet ; la confiance tombe sous 80 % et le réglage par défaut du plugin (« s'arrêter »)
+   arrête le point. Une vis du panneau, avec un bord chromé, s'arrêtait dès la 2e image à pleine résolution. En
+   « continuer », les points sautent sur le premier plan qui passe (rambarde : 67 px d'aller-retour médian).
+   Bug trouvé : un point prédit hors de l'image faisait paniquer le programme (`clamp` min > max), corrigé.
+3. **Masque** : même premier étage que la surface ; le visage en perspective dérivait de 21 px (aller-retour) à 960
+   px et s'arrêtait après 8 % du plan à pleine résolution.
+4. **Stabilisateur** : bon sur les plans où le décor domine (à-coups divisés par 4 à 12). Mauvais quand des acteurs
+   couvrent l'essentiel de ce qui est texturé : sur `tos-room` (fond vert sans texture, acteurs qui entrent), il AJOUTE
+   des à-coups (0,48 px brut → 2,35 px à 480 px). La série des corrections le montre : échelle et rotation basculent
+   vers 55-65 images, quand l'acteur entre. Même chose sur `tos-dark` à pleine résolution (1,08 → 3,99 px).
+5. **Caméra 3D** : à 480 px, le travelling de rue et la grue derrière la rambarde passaient pour une rotation pure
+   (« no_parallax », focale absurde jusqu'à 9 600 px). Cause : la focale de départ, choisie pour expliquer la paire par
+   une rotation, part vers l'infini (une très longue focale rend toute translation semblable à une rotation).
+6. **Ce que le plugin envoie** : le gris 8 bits suffit pour ces plans ; la taille compte surtout pour la caméra (480 px
+   trop peu : erreur de reprojection 1,1 à 2,8 px contre 0,4 à 1,5 px à 960 px) et pour le stabilisateur sur `tos-room`.
+
+### Corrections (programme natif)
+
+- **Moteur de surface à la Mocha** (`worker/src/align.rs`, `surface.rs`) : toute la zone de l'image de départ recalée
+  sur chaque image par alignement direct (Lucas-Kanade additif, Levenberg-Marquardt), pyramide de 6 étages, gain et
+  décalage de luminosité, poids de Huber puis de Tukey (échelle robuste), recherche exhaustive de la translation à
+  l'étage le plus réduit (« grand mouvement »), modèles translation, similitude, affine et perspective. Départs : la
+  surface prédite, la précédente, sinon un recalage d'image à image puis de nouveau sur le départ. Surface cachée ou
+  méconnaissable : portée par la prédiction (images « doubtful ») 2 s au plus, recalée aux deux bouts quand elle
+  revient ; jamais revue, arrêt à la dernière image sûre. Paramètres facultatifs ajoutés à `track_surface` (le sens
+  des autres ne change pas) : `motion`, `exclude` (polygones de la surface à ne pas comparer, attachés à elle : l'image
+  d'un écran qui change) et `search`.
+- **Masque** : le même suivi de zone pour position, similitude, affine et perspective (« position et rotation » garde
+  l'ancien moteur).
+- **Suivi de points** : après la corrélation, recalage direct du motif DE DÉPART en similitude (échelle, rotation, gain,
+  Tukey) ; le motif cherché est redessiné à la forme courante ; confiance = ressemblance des pixels qui suivent le
+  modèle, réduite quand moins des trois quarts le suivent. L'affine a été essayée : un peu meilleure au vrai, nettement
+  moins bonne sur la rue (76 % suivis au lieu de 85 %).
+- **Caméra 3D** : quand la focale de départ dépasse 2,5 fois le côté de l'image, trois focales usuelles sont essayées
+  pour la paire de départ. Une focale plausible reste seule essayée (sinon une vraie rotation pure montre une fausse
+  parallaxe : essayé, le banc de synthèse passait de 1,1 % à 14,7 % de dérive).
+
+### Avant et après
+
+Aller-retour en pixels de la source (médiane / max), suivi en part du plan, écart au vrai (RMS / max) :
+
+| Outil   | Plan, cible              | Taille | Avant                                 | Après                                 |
+| ------- | ------------------------ | ------ | ------------------------------------- | ------------------------------------- |
+| surface | panel, plaque            | 960    | 100 %, 6,85 px, vrai 1,87 / 4,04 px   | 100 %, 0,38 px, vrai 1,48 / 2,36 px   |
+| surface | panel, plaque            | 1920   | 100 %, 2,78 px, vrai 1,39 / 2,40 px   | 100 %, 0,47 px, vrai 1,50 / 2,56 px   |
+| surface | panel, appareil (+ main) | 960    | 100 %, 15,86 px                       | 100 %, 1,40 px                        |
+| surface | room, carte murale       | 960    | 63 % (perdue)                         | 100 % (sort du cadre : pas de retour) |
+| surface | street, porte            | 960    | 36 % (perdue)                         | 100 %, 25,5 px                        |
+| surface | street, porte            | 1920   | 27 %, 15,5 px                         | 100 %, 13,8 px                        |
+| surface | face, panneau vert       | 960    | refusée (« trop uni »)                | 100 % (pas de retour mesurable)       |
+| masque  | panel, plaque            | 960    | 1,63 px                               | 0,39 px                               |
+| masque  | face, tête               | 1920   | 2,31 px                               | 1,09 px                               |
+| masque  | closeup, visage          | 960    | 21,28 px                              | 1,47 px                               |
+| masque  | closeup, visage          | 1920   | 8 % du plan, 5,78 px                  | 100 %, 1,21 px                        |
+| points  | panel, vis annotées      | 960    | vrai 1,24 / 2,72 px                   | vrai 1,14 / 1,79 px                   |
+| points  | panel, vis annotées      | 1920   | une vis perdue dès la 2e image        | les quatre suivies, 1,22 / 2,06 px    |
+| points  | street, 12 coins         | 960    | 75 %, 0,13 / 98 px                    | 85 %, 0,06 / 0,91 px                  |
+| points  | face, 12 coins           | 960    | 88 %, 0,09 / 141 px                   | 95 %, 0,28 / 67 px                    |
+| caméra  | street                   | 480    | rotation pure (faux), focale 5 672 px | résolue, 1,84 px, focale 5 478 px     |
+| caméra  | street                   | 960    | rotation pure (faux)                  | résolue, 0,90 px, focale 4 385 px     |
+| caméra  | rail                     | 480    | rotation pure (faux), focale 9 600 px | résolue, 2,48 px, focale 4 396 px     |
+
+Temps (M1 Pro) : la surface coûte 3 à 4 s pour 150 images à 960 px (1,1 s avant), 4,5 à 5 s à 1920 px ; les points
+2 à 3 s pour 12 points à 960 px. Bancs de synthèse inchangés (surface : 0,01 à 0,09 px moyen ; caméra : mêmes chiffres).
+
+### Ce qui reste mauvais
+
+- **Stabilisateur sur des acteurs dominants** (`tos-room` : 0,48 → 2,35 px à 480 px, 0,86 px à 960 px ; `tos-dark` à
+  pleine résolution : 1,08 → 3,99 px). Non corrigé. Piste : mémoire des pistes du décor (une piste qui a suivi le décor
+  pendant des secondes pèse plus qu'une piste neuve), recherche du modèle cohérent avec les images voisines.
+  Attention au brevet Microsoft US 9 697 587 (lissage adapté aux erreurs d'estimation, voir `docs/rea-mocha-ae.md`).
+- **Surface sur une zone traversée par un premier plan fin** (`tos-street`, porte barrée par la rambarde) : le modèle
+  perspective plie le bas de la zone vers la rambarde (coin bas à ±5 px d'une image à l'autre). Il faut exclure la
+  rambarde (`exclude`, ou un calque d'exclusion qui bouge, que le protocole n'a pas encore) ou ajouter un lissage du
+  modèle comme Mocha.
+- **Panneau vert presque uni** (`tos-face`) : suivi sans se perdre, mais le retour ne se mesure pas (la surface sort du
+  cadre) ; à annoter pour savoir.
+- **Points sur un premier plan qui passe** (`tos-rail`) et **plans sombres et rapides** (`tos-dark`) : 56 à 68 % suivis,
+  le reste sort du cadre ou s'arrête sous 80 % : c'est le réglage « s'arrêter » du plugin qui décide.
+- **Caméra** : reprojection de 0,4 à 2,5 px sur ces plans, contre 0,15 px en synthèse ; la focale trouvée varie avec la
+  taille (rail : 1 944 px à 1920, 4 396 px à 480). Non comparée à la vérité (inconnue).
+- La précision au vrai est bornée par l'annotation (±1 px) : sous 1 px, seul l'aller-retour départage.
+
+### Ce que le plugin doit changer pour en profiter
+
+- **Caméra 3D à 960 px** au lieu de 480 (`CAMERA_BOX`) : reprojection divisée par 2 à 3 sur les trois plans.
+- **Stabilisation « détaillée » (960 px) par défaut** quand le lot tient dans le budget : `tos-room` 2,35 → 0,86 px.
+- **Suivi de points** : envisager « adapter le motif » sous le seuil plutôt que « s'arrêter » comme réglage par défaut
+  (le comportement par défaut d'After Effects est à vérifier dans sa version courante) ; la confiance est maintenant
+  robuste, donc moins d'arrêts injustifiés.
+- **Surface** : exposer `motion` (modèles de Mocha), `exclude` (zone de l'écran qui change d'image, à dessiner dans la
+  surface) et `search` ; afficher les images « doubtful » portées par la prédiction autrement que les sûres.
+- Pas besoin de la couleur ni de la pleine résolution pour ces plans : 960 px en gris suffit au suivi (1920 px n'apporte
+  rien de mesurable au vrai sur `tos-panel`).
