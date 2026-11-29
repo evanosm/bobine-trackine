@@ -1,13 +1,16 @@
 # Trackine
 
 Plugin de suivi et de stabilisation 2D pour [Bobine](https://genez.app/bobine), l'éditeur vidéo de Genez.
-Identifiant : `genez.trackine`. Demande Bobine 0.6.4 ou plus récente (effet `corner_pin`, masques ; panneaux qui suivent le clip, `media.thumbnail`,
-`plugin.post`, `native.stop`, progression).
+Identifiant : `genez.trackine`. Demande Bobine 0.6.5 ou plus récente (panneau sur la scène, `ui.openPanel` ; effet
+`corner_pin`, masques, `media.thumbnail`, `plugin.post`, `native.stop`, progression).
 
 ## Ce qu'il fait
 
-Cinq commandes, dans le menu Plugins, la palette (Ctrl+K) et le clic droit sur un clip, et un panneau dans la
-bibliothèque :
+Cinq commandes, dans le menu Plugins, la palette (Ctrl+K) et le clic droit sur un clip ; **l'espace de suivi**, qui
+prend la place de l'image de la Scène, et un lanceur dans la bibliothèque. Tout suivi se règle dans l'espace :
+« Suivre », « Suivre le masque » et « Suivre la caméra » l'ouvrent sur le clip ; « Stabiliser le plan » et
+« Accrocher le texte » calculent tout de suite avec les réglages de « Mes extensions », et leur notification de fin
+rappelle que l'espace va plus loin.
 
 - **Suivre.** Le suivi de points : on pose de 1 à 4 points sur l'image d'un clip vidéo (le sélectionné, sinon
   celui sous la tête de lecture), Trackine les suit image par image, puis on applique le résultat. Chaque point a
@@ -25,22 +28,21 @@ bibliothèque :
     1 à 4 (haut gauche, haut droite, bas gauche, bas droite) ; avec 3 points, le 4e coin complète le
     parallélogramme. Le choix n'apparaît que si Bobine sait poser cet effet.
 
-  Lancée depuis le menu sur un clip sans point, la commande pose un premier point au centre de l'image ; avec des
-  points, elle relance l'analyse en avant depuis la tête de lecture. Sur un texte, « Suivre » prend son préréglage
-  **Accrocher le texte** (ci-dessous).
+  La commande ouvre l'espace de suivi sur le clip, outil « Points », à la tête de lecture. Sur un texte, elle l'ouvre
+  sur **Accrocher le texte** (ci-dessous).
 - **Stabiliser le plan.** Prend le clip vidéo sélectionné (sinon celui sous la tête de lecture), mesure le
   mouvement de la caméra à chaque image et propose des images clés de position, de rotation et d'échelle qui
   annulent le tremblement (caméra fluide), ou tout mouvement (caméra fixe, comme sur un pied). L'image est
   légèrement agrandie pour cacher les bords (150 % au plus).
 
-  Dans le panneau, le stabilisateur complet : quatre **méthodes** (position ; position, échelle, rotation ;
+  Dans l'espace de suivi, le stabilisateur complet : quatre **méthodes** (position ; position, échelle, rotation ;
   perspective ; déformation locale, une grille de chemins de caméra lissés ensemble), **garder l'échelle** (les zooms
   restent), quatre **cadrages** (stabiliser seulement, recadrer en bandes noires, recadrer et agrandir, synthétiser
   les bords avec les images voisines, raccord adouci et nombre d'images réglables), agrandissement en plus, **analyse
   détaillée** (plus de points), **obturateur roulant** (l'image qui ondule est redressée, vitesse de lecture estimée).
   « Analyser » montre les **points suivis** sur l'image ; on en entoure au lasso et on les retire (un objet qui passe),
   la stabilisation les ignore. L'analyse est gardée : changer un réglage ou retirer des points ne refait que le
-  lissage, et le panneau dit aussitôt ce que donnera le réglage (images clés ou rendu, agrandissement, part de l'image
+  lissage, et l'espace dit aussitôt ce que donnera le réglage (images clés ou rendu, agrandissement, part de l'image
   perdue). Position et similitude, sans obturateur roulant ni bords synthétisés ou recadrés, sortent en images clés
   comme ci-dessus. Le reste sort en **rendu** : Trackine annonce la durée, rend le plan en couleur, Bobine l'encode
   (ProRes) et l'importe, puis propose que le clip lise ce rendu ; annuler rend l'original, qui reste dans le projet.
@@ -57,16 +59,16 @@ bibliothèque :
   points pris dans le tracé, loin de son bord, et transforme sommets ET poignées par le modèle de la méthode choisie :
   position ; position et rotation ; position, échelle et rotation ; position, échelle, rotation et inclinaison ;
   perspective. Résultat : une image clé du tracé par image analysée, proposée en une étape d'historique ; les images
-  clés du tracé comprises dans la plage suivie sont remplacées, les autres gardées. La commande suit le masque choisi
-  en dernier dans le panneau (sinon le premier), en avant depuis la tête de lecture, puis propose le résultat.
+  clés du tracé comprises dans la plage suivie sont remplacées, les autres gardées. La commande ouvre l'espace
+  de suivi sur le masque choisi en dernier (sinon le premier) ; l'analyse se lance de là.
 - **Suivre la caméra.** Résout la caméra 3D du clip vidéo (sa rotation, sa position et sa focale à chaque image)
-  et un nuage de points du décor, sur toute la durée du clip. La commande lance l'analyse avec les réglages du
-  panneau ; le reste se fait dans le panneau (outil « Suivre la caméra ») : on choisit des points du décor, puis
+  et un nuage de points du décor, sur toute la durée du clip. La commande ouvre l'espace de suivi (outil
+  « Caméra ») ; l'analyse se lance et tout le reste se fait de là : on choisit des points du décor, puis
   on pose **un nul par point** (position, taille et roulis apparents à chaque image) ou **un clip sur un plan** du
   décor (le sol, un mur : trois points ou plus), par l'effet « coins » du clip choisi. Une caméra sur pied est
   reconnue : rotation seule, des nuls mais pas de plan.
 
-Dans le panneau seulement, l'outil **Suivre une surface** : on glisse les quatre coins d'une surface plane (un
+Dans l'espace de suivi seulement, l'outil **Surface** : on glisse les quatre coins d'une surface plane (un
 écran, une affiche, un panneau) sur l'image, Trackine la suit image par image en perspective, en avant ou en
 arrière depuis l'image affichée, une image ou jusqu'au bout. Corriger un coin à une image relance le suivi depuis
 là. Sorties : **les coins d'un clip** (le clip choisi recouvre la surface : remplacer un écran), **un nul au
@@ -78,17 +80,38 @@ appliquée, c'est une étape de l'historique (« Trackine : Stabiliser le plan �
 ordinaires : visibles et modifiables comme les autres. L'animation existante de la position, de la rotation et de
 l'échelle du clip est remplacée.
 
-**Panneau Trackine** (onglet de la bibliothèque) : il suit le clip sélectionné. Un clip vidéo montre son image et
-un choix d'outil : « Stabiliser le plan » (ses réglages) ou « Suivre des points ». Un texte montre la vidéo dessous
-avec la zone qui sera suivie, et les réglages du suivi. Préréglages (Léger, Moyen, Fort, Trépied ; Position,
-Complet), puis tous les réglages ; un réglage sans effet disparaît (le lissage d'une caméra fixe). Le calcul est
-mené par la logique du plugin : il continue panneau fermé. La carte « En cours » montre la progression et l'annule.
+**Espace de suivi** (panneau `workspace`, posé sur la Scène, bord à bord ; la timeline de Bobine reste visible
+dessous, Bobine ajoute un en-tête avec « Revenir au montage »). C'est le seul endroit où l'on suit :
 
-Suivre des points, dans le panneau : les points sont dessinés sur l'image à la tête de lecture (motif en trait
-plein, zone de recherche en pointillés, attache en croix ; un point sans position à cette image est estompé, à sa
-position la plus proche). Glisser un point le place, glisser un coin du point choisi change la taille de son motif
-ou de sa zone, Alt et glisser décale l'attache. « Ajouter un point » (4 au plus), « Retirer le point », puis les
-quatre boutons d'analyse : une image en arrière, en arrière, en avant, une image en avant. Réglages du suivi :
+- à gauche, les outils : Points, Masque, Surface, Caméra, Stabiliser (Accrocher le texte, seul, quand le clip est un
+  texte) ; l'outil choisi dit en une ligne ce qu'il fait ;
+- au centre, l'image du clip, en grand : ajustée à la zone, zoom à la molette et au pincement centré sous le
+  pointeur, déplacement en glissant avec Espace tenue ou le bouton du milieu, « Ajuster » (ou 0) pour revenir.
+  Pendant qu'on glisse un point, un coin ou un tracé, une loupe (quatre fois l'image affichée, pixels non lissés,
+  croix sur le pixel visé) suit le pointeur sans le cacher. Les cibles font 24 px à l'écran à tout zoom ;
+- à droite, le clip, les réglages de l'outil, ses sorties et « Appliquer » en bas, la carte « En cours » au-dessus ;
+- sous l'image, la barre de temps de l'espace : on y glisse image par image (← et → une image, Maj pour dix), les
+  quatre boutons d'analyse sont au milieu comme une barre de lecture (en arrière, une image en arrière, une image en
+  avant, en avant), et la barre dessine les plages déjà suivies, la courbe de confiance (celle du point choisi en
+  accent), le seuil, les images douteuses (traits sous la barre) et celles posées à la main (losanges).
+
+L'espace part de la tête de lecture si elle est sur le clip (du début sinon) et la suit quand elle bouge sur ce
+clip ; choisir un autre clip dans la timeline le montre, désélectionner ne change rien. Suppr retire le point
+choisi (ou les points pris au lasso), Échap abandonne ce qui est en cours puis ferme l'espace. Préréglages (Léger,
+Moyen, Fort, Trépied ; Position, Complet), puis tous les réglages ; un réglage sans effet disparaît (le lissage
+d'une caméra fixe). Le calcul est mené par la logique du plugin : il continue espace fermé.
+
+**Lanceur Trackine** (onglet de la bibliothèque) : il ne suit rien lui-même. Il montre le clip sélectionné, dit que
+le suivi se règle dans l'espace de suivi et l'ouvre (« Ouvrir l'espace de suivi »), liste les suivis déjà faits sur
+ce clip (outil, plage, état : suivi, à analyser, images douteuses, caméra résolue) ; un clic sur l'un rouvre
+l'espace sur lui. La carte « En cours » y reste visible, espace fermé, avec Annuler.
+
+Points, dans l'espace : un clic sur l'image pose un point (4 au plus) et le laisse glisser aussitôt ; les points
+sont dessinés à l'image affichée (motif en trait plein, zone de recherche en pointillés, attache en croix ; un point
+sans position à cette image est estompé, à sa position la plus proche). Glisser un point le place, glisser un coin
+du point choisi change la taille de son motif ou de sa zone, Alt et glisser décale l'attache. « Ajouter un point »
+le pose au milieu de ce qu'on voit, « Retirer le point » (ou Suppr), puis les boutons d'analyse de la barre de
+temps. Réglages du suivi :
 
 | Réglage            | Défaut  | Effet                                                                                                                |
 | ------------------ | ------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -98,21 +121,21 @@ quatre boutons d'analyse : une image en arrière, en arrière, en avant, une ima
 | Seuil de confiance | 80 %    | En dessous, la règle suivante s'applique.                                                                            |
 | Sous le seuil      | arrêter | S'arrêter (rien d'inventé), continuer, prolonger le mouvement, ou adapter le motif à ce qui est trouvé.              |
 
-Suivre le masque, dans le panneau : le choix du masque (s'il y en a plusieurs) et de la méthode, gardée avec le suivi
+Masque, dans l'espace : le choix du masque (s'il y en a plusieurs) et de la méthode, gardée avec le suivi
 (défaut : position, échelle et rotation). Le tracé est dessiné sur l'image à la tête de lecture : plein une fois
 suivi, estompé là où l'image est douteuse, en pointillés là où il vient encore du projet. Les quatre boutons
 d'analyse partent de l'image affichée ; la courbe de confiance montre la ressemblance de la zone à celle du départ
 (un trait sous la courbe marque une image douteuse). Glisser le tracé entier le corrige à cette image : s'il avait été
 analysé après, l'analyse repart de là. « Appliquer » propose les images clés du tracé.
 
-Suivre une surface, dans le panneau : « Poser la surface ici » place un rectangle au milieu de l'image affichée ;
+Surface, dans l'espace : « Poser la surface ici » place un rectangle au milieu de l'image affichée ;
 glisser un coin le déplace seul, glisser l'intérieur déplace toute la surface. Les diagonales en pointillés se
 croisent au centre (là où se pose le nul). Mêmes quatre boutons d'analyse et courbe de confiance (ressemblance
 de la surface trouvée à celle posée) que pour les points. Une surface est perdue quand elle ne ressemble plus à
 celle du départ : le suivi s'arrête là et le dit. Sorties, d'après ce que Bobine sait faire : les coins d'un clip
 qui chevauche (effet `corner_pin`), un nul au centre (Bobine 0.5), un masque fixe du clip suivi.
 
-Suivre la caméra, dans le panneau :
+Caméra, dans l'espace :
 
 - **Focale**, inconnue et fixe par défaut (le plus juste) ; connue, en millimètres avec la largeur du capteur
   (36 mm par défaut) ou en pixels de la source ; variable, seulement pour un vrai zoom pendant le plan.
@@ -126,7 +149,7 @@ dessiné en grille : la glisser la déplace sur le plan, « Taille » (% du carr
 le plan) la règlent ; ses proportions sont celles du clip choisi. « Analyser de nouveau » relance la résolution
 (après un changement de focale, par exemple).
 
-Réglages des commandes, dans « Mes extensions » (ceux du suivi de points sont dans le panneau, gardés avec
+Réglages des commandes, dans « Mes extensions » (ceux du suivi de points sont dans l'espace de suivi, gardés avec
 le suivi) :
 
 | Réglage                        | Défaut | Effet                                                                                             |
@@ -140,6 +163,15 @@ le suivi) :
 | Accrocher : créer un objet nul | non    | Bobine 0.5 ou plus : un nul porte la trajectoire, le texte lui est lié.                           |
 
 Limites connues :
+
+- Espace de suivi : Bobine 0.6.4 rend les vignettes de `media.thumbnail` à 256 px de haut au plus et au dixième de
+  seconde près. L'espace en demande à la taille affichée (jusqu'à 2160 px) et à l'image près : tant que Bobine
+  garde ces bornes, l'image en grand est floue de près et passer d'une image à la suivante peut montrer la même
+  vignette (trois images de suite à 30 im./s). L'analyse, elle, travaille sur les vraies images, à l'image près.
+- Ctrl/Cmd+Z frappé dans l'espace de suivi n'annule rien : une touche frappée dans l'iframe ne remonte pas à Bobine
+  et le SDK n'a pas de méthode pour l'historique. Cliquer dans la timeline, puis Ctrl/Cmd+Z.
+- La barre de temps de l'espace ne déplace pas la tête de lecture de Bobine (le SDK ne sait pas la déplacer) ;
+  l'inverse marche : la tête de lecture posée sur le clip y amène l'espace.
 
 - Les images clés de la stabilisation ne savent faire qu'une similitude (déplacement, rotation, zoom) : perspective,
   déformation locale, obturateur roulant, recadrage en bandes noires et bords synthétisés passent par un rendu, qui
@@ -197,9 +229,16 @@ bobine.json        manifeste (source de vérité : permissions, commandes, régl
 src/main.ts        logique : une ligne par outil (`register…`), rien d'autre
 src/tools/         logique, un fichier par outil (stabilize, follow, points, mask, surface, camera) + socle commun (job.ts : un calcul
                    à la fois, progression, Annuler, natif, commandes ; proposal.ts : calcul puis proposition)
-src/panel.ts       panneau : point d'entrée, la liste des outils
-src/panel/         panneau : coquille commune (shell.ts : clip choisi, image, carte « En cours », événements),
-                   interface d'un outil (tool.ts), un fichier par outil (stabilize, follow, points, mask, surface, camera)
+src/tools/workspace.ts  logique de l'espace : l'ouvrir sur un clip et un outil (`focus`), résumer les suivis d'un clip
+src/panel.ts       point d'entrée des deux panneaux (Bobine dit lequel par `#panel=<id>`), la liste des outils
+src/panel.html     une page pour les deux : le lanceur (`launcher`) et l'espace (`workspace`), l'autre reste caché
+src/launcher.ts    lanceur (bibliothèque) : clip sélectionné, ouvrir l'espace, suivis du clip, carte « En cours »
+src/workspace/     espace de suivi : coquille (shell.ts : outils, image zoomée et loupe, vignettes, barre de temps,
+                   clavier, événements), interface d'un outil (tool.ts), un fichier par outil
+                   (points, mask, surface, camera, stabilize, follow)
+src/jobCard.ts     carte « En cours », la même dans les deux panneaux
+src/stageGeometry.ts  zoom, déplacement, taille des vignettes, loupe, barre de temps, clavier (pur, testé)
+src/workspaceMessages.ts  messages `open`, `focus`, `summary-get`, `summary` et résumé d'un suivi (pur, testé)
 src/*.ts           fonctions pures (modèle, trajectoires, suivi, sorties), testées dans test/
 test/              tests du plugin (vitest)
 worker/            programme natif en Rust : moteur de suivi et protocole 1 des programmes natifs de Bobine
@@ -209,24 +248,41 @@ scripts/quality/   plans de test à vérité terrain (FFmpeg) ; mesure : worker/
 
 Ajouter un outil : côté logique, un fichier `src/tools/<outil>.ts` qui exporte `register<Outil>()` (calcul proposé par
 `registerProposer`, commande par `registerCommand`, messages par `bobine.on("message")`) et une ligne dans `src/main.ts` ;
-côté panneau, un fichier `src/panel/<outil>.ts` qui exporte un `PanelTool` (`tool.ts` : champs, dessin, bouton) et une
-ligne dans la liste de `src/panel.ts`. Ses champs HTML vont dans `src/panel.html` (un `fieldset` `data-action`), son
-action dans `Action` (`src/options.ts`) et son titre de carte dans `jobTitle`.
+côté espace, un fichier `src/workspace/<outil>.ts` qui exporte un `PanelTool` (`tool.ts` : nom et ligne de la liste,
+champs, dessin sur l'image, barre de temps `timeline`, `analyze`, `dragging` pour la loupe, `removeSelected`,
+`cancel`, bouton) et une ligne dans la liste de `src/panel.ts`. Ses champs HTML vont dans `src/panel.html` (un
+`fieldset` `data-action` dans la colonne de droite), son action dans `Action` (`src/options.ts`) et son titre de
+carte dans `JOB_TITLES` (`src/jobCard.ts`). L'outil reçoit l'image placée par la coquille (`View` : `canvas = o + k ·
+source`) : zoom et loupe ne lui demandent rien ; il compte ses cibles en `hitRadius` (24 px à l'écran) et lit ses
+couleurs dans les variables du thème (`cssColor`). Tout redessin passe par `drawFrame()`, regroupé à l'image suivante
+de l'écran (`requestAnimationFrame`).
+
+Espace et lanceur ne se parlent que par la logique : le lanceur ou une commande envoie `open` (clip, outil, instant,
+masque), la logique garde la demande (`focus`, numérotée), l'envoie et ouvre le panneau (`ui.openPanel`). L'espace
+qui démarre dit `hello` et reçoit la dernière demande : il ne compte pas sur l'événement `panel`, qu'une iframe qui
+s'ouvre peut manquer. Les vignettes (`media.thumbnail`) sont demandées à la hauteur affichée, par paliers (256 à
+2160 px, jamais plus que la source), une à la fois (seule la dernière voulue attend), gardées (48 au plus) ; l'image
+d'avant reste jusqu'à l'arrivée de la suivante.
+
+Clavier : l'iframe de l'espace garde les touches frappées quand elle a le focus, Bobine ne les reçoit jamais.
+L'espace gère donc Échap lui-même (il abandonne ce qui est en cours, sinon il ferme l'espace par `ui.closePanel`). Il
+ne retient jamais Ctrl/Cmd avec une autre touche (aucun `preventDefault`), mais Ctrl/Cmd+Z frappé dans l'espace
+n'atteint pas l'historique de Bobine : cliquer dans la timeline d'abord (voir les limites).
 
 Le plugin demande les images à Bobine (`media.frames`, niveaux de gris), qui les décode et les écrit dans le dossier
 de travail du programme natif. Le plugin passe ensuite le nom du lot au programme natif (`native.call`), reçoit de
 la géométrie, en fait une trajectoire (`src/trajectory.ts` : position, rotation, échelle au fil du temps) et la pose
-en images clés par `project.propose`, ou sur un objet nul par `project.createNull` (Bobine 0.5). Le panneau ne propose
+en images clés par `project.propose`, ou sur un objet nul par `project.createNull` (Bobine 0.5). L'espace ne propose
 l'objet nul que si Bobine sait en créer (sonde sans effet, `src/nullObject.ts`).
 
 Suivi de points : `src/points.ts` (le suivi et son format gardé, version 1), `src/trackPlan.ts` (taille et cadence
 d'analyse, intervalle à lire), `src/pointOutputs.ts` (stabiliser, transformer, un nul par point),
-`src/cornerPin.ts` (coins), `src/trackMessages.ts` (messages entre le panneau et la logique),
+`src/cornerPin.ts` (coins), `src/trackMessages.ts` (messages entre l'espace et la logique),
 `src/panelGeometry.ts` (poignées). Les coins visent l'effet `corner_pin` de Bobine 0.6.4 : `src/cornerPin.ts` utilise
 les types du SDK 0.5.0 (`AddEffect`, `PasteKeyframes`, `CopiedKeyframe`) et la proposition part par
 `bobine.project.propose`. Aucune méthode de l'API ne dit sans effet visible si Bobine connaît
 cet effet : l'option n'apparaît que si le manifeste exige Bobine 0.6.4 ou plus (lu depuis les fichiers du plugin)
-ou si le projet contient déjà un effet `corner_pin`. Le manifeste demande 0.6.4 : elle est donc proposée.
+ou si le projet contient déjà un effet `corner_pin`. Le manifeste demande 0.6.5 : elle est donc proposée.
 
 Le suivi de points (`worker/src/points.rs`) est écrit pour Trackine : corrélation normalisée du motif dans la zone
 de recherche, sur une pyramide (les trois meilleurs pics de l'étage le plus réduit descendent jusqu'à la pleine
@@ -255,15 +311,15 @@ Suivre une surface (`worker/src/surface.rs`, méthode `track_surface`) : le suiv
 (`region.rs` : points Lucas-Kanade pris à 9 px des bords de la surface, homographie par RANSAC) donne le mouvement
 d'une image à la suivante, puis un recalage direct de toute la surface contre l'image de départ (Gauss-Newton sur
 les 8 coefficients de l'homographie, plus un gain et un décalage de luminosité, écarts pondérés) retire la dérive.
-Côté plugin : `src/surface.ts` (format gardé version 1, vue du panneau, messages, homographie, centre, masque
-déformé), `src/tools/surface.ts`, `src/panel/surface.ts`. Banc : `worker/examples/surface_quality.rs`.
+Côté plugin : `src/surface.ts` (format gardé version 1, vue de l'espace, messages, homographie, centre, masque
+déformé), `src/tools/surface.ts`, `src/workspace/surface.ts`. Banc : `worker/examples/surface_quality.rs`.
 
 Suivi de masque : `worker/src/mask.rs` (points de Shi-Tomasi dans le tracé, loin du bord ; Lucas-Kanade aller-retour
 d'image en image, puis recalage contre l'image de départ ramenée par le modèle : pas de dérive ; RANSAC à graine fixe
 du modèle de la méthode, `geometry.rs` : translation, rotation seule, similitude, affine, homographie ; mêmes seuils
 de confiance que le suivi de zone, arrêt après une image perdue ou trois douteuses de suite). Côté plugin :
 `src/maskTrack.ts` (repères calque, source et lot ; tracé transformé, sommets et poignées ; format gardé, version 1 ;
-images clés proposées), `src/tools/mask.ts`, `src/panel/mask.ts`. Banc : `worker/examples/mask_quality.rs`.
+images clés proposées), `src/tools/mask.ts`, `src/workspace/mask.ts`. Banc : `worker/examples/mask_quality.rs`.
 
 Suivre la caméra (`worker/src/camera/`) résout la caméra de chaque image et un nuage de points (pistes sur tout le
 clip, matrice essentielle, PnP, ajustement de faisceaux), puis reprojette en 2D ce qu'on pose dans la scène :
@@ -271,7 +327,7 @@ méthodes `camera_solve` (`seen_ends` : seulement la première et la dernière i
 `camera_project` et `camera_plane`, décrites dans `docs/plan-suivi-complet.md` (§ 8.1) ; banc à vérité terrain
 sans FFmpeg : `worker/examples/camera_quality.rs`. Côté plugin : `src/camera.ts` (réglages, résolution gardée
 version 1, projection, choix de points, plan et rectangle, messages), `src/tools/camera.ts` (commande `camera`),
-`src/panel/camera.ts`. Le panneau ne reçoit pas le nuage entier (un message fait 64 Ko au plus) : il demande les
+`src/workspace/camera.ts`. L'espace ne reçoit pas le nuage entier (un message fait 64 Ko au plus) : il demande les
 points vus à l'image affichée (`camera-frame-get`) et la caméra de cette image, qui lui suffit pour dessiner la
 grille du plan et y glisser le rectangle. Les sorties passent par `quadPinCommands` (`src/cornerPin.ts`) : coins en
 pixels de la source du clip suivi, ramenés à la séquence par sa transformation, puis à la source du clip choisi.
@@ -279,8 +335,8 @@ pixels de la source du clip suivi, ramenés à la séquence par sa transformatio
 Stabilisateur complet (`worker/src/stab/`, lot T3) : l'analyse (pistes sur tout le clip) est gardée dans le dossier
 de travail, le plan (lissage, cadrage) est refait à chaque réglage sans relire les images, le rendu se fait en
 couleur. Côté plugin : `src/stabOptions.ts` (réglages, ce qui sort en images clés), `src/stabMessages.ts` (points et
-résumé entre le panneau et la logique, lasso), `src/stabRender.ts` (lots d'images RGBA, `media.encode`, testé avec un
-faux hôte), `src/tools/stabilize.ts` et `src/panel/stabilize.ts`. Méthodes du programme natif :
+résumé entre l'espace et la logique, lasso), `src/stabRender.ts` (lots d'images RGBA, `media.encode`, testé avec un
+faux hôte), `src/tools/stabilize.ts` et `src/workspace/stabilize.ts`. Méthodes du programme natif :
 
 - `stab_analyze` `{frames, key, detailed?}` (lot en gris) → `frames`, `width`, `height`, `tracks` ; garde l'analyse
   sous `key` (fichier `stab/<empreinte>.json`) ;

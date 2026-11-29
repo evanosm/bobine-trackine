@@ -417,3 +417,37 @@ Recherche rapide sur Google Patents, avant d'écrire le maillage :
   et non plus de lignes ; une homographie par case (notre maillage) combinée aux voisines pourrait en être rapprochée,
   bien que notre but soit la parallaxe et non la lecture ligne par ligne. Un avis de conseil en brevets avant la
   publication de la 2.0.0 lèverait le doute. Les brevets chinois éventuels des auteurs de 2013 n'ont pas été cherchés.
+
+## 14. État de la 2.1 (2026-11-29, branche `feat/2.1-espace`) : l'espace de suivi
+
+Demande de l'utilisateur : le petit canvas en haut du panneau ne se prêtait pas à poser des points, et rien ne disait
+que c'est là qu'on suit. Bobine 0.6.5 donne aux plugins un panneau `where: "stage"` (toute la zone de l'image de la
+Scène, timeline visible dessous, `ui.openPanel` / `ui.closePanel`, événement `panel`). Fait :
+
+- **Espace de suivi** (panneau `workspace`) : le seul endroit où l'on suit. Outils à gauche (Points, Masque,
+  Surface, Caméra, Stabiliser ; Accrocher le texte pour un texte), image au centre (ajustée, molette et pincement
+  centrés sous le pointeur, Espace ou bouton du milieu pour déplacer, « Ajuster »), loupe ×4 pendant un glissé,
+  cibles de 24 px à l'écran, réglages et sorties à droite avec « Appliquer » en bas, barre de temps à soi (image par
+  image, quatre boutons d'analyse groupés au milieu, plages suivies, confiance, seuil, images douteuses et posées).
+  Clavier : ←/→, Maj+←/→, Suppr, 0, Échap (abandonne, sinon ferme). Un clic sur l'image pose un point.
+- Les calculs et les rendus des outils n'ont pas bougé : `src/panel/` est devenu `src/workspace/`, `PanelTool` a gagné
+  `timeline`, `analyze`, `dragging`, `removeSelected`, `cancel`, `focus`, un nom court et une ligne ; les courbes et
+  les boutons d'analyse de chaque outil sont passés dans la coquille. Couleurs du stabilisateur et de la caméra lues
+  dans le thème (plus de blanc ni de vert en dur).
+- **Lanceur** (panneau `trackine` de la bibliothèque) : clip sélectionné, une phrase, « Ouvrir l'espace de suivi »,
+  suivis déjà faits sur le clip (outil, plage, état ; résumés par la logique, `summary-get`), carte « En cours ».
+- **Commandes** : « Suivre », « Suivre le masque », « Suivre la caméra » ouvrent l'espace sur le clip et l'outil ;
+  « Stabiliser le plan » et « Accrocher le texte » calculent toujours directement, leur notification de fin renvoie
+  à l'espace (le SDK n'a pas de lien dans une notification).
+
+Limites et points ouverts :
+
+- `media.thumbnail` de Bobine 0.6.4 borne la hauteur à 256 px et arrondit l'instant au dixième de seconde
+  (`get_thumbnail`, `THUMBNAIL_MAX_HEIGHT`) : l'espace demande déjà la taille affichée et l'image exacte. Relever ces
+  bornes côté Bobine (jusqu'à 2160 px, instant à l'image) suffit pour la précision au pixel, sans rien changer ici.
+- Une touche frappée dans l'iframe ne remonte pas à Bobine : Ctrl/Cmd+Z n'annule rien depuis l'espace. À ajouter
+  côté Bobine et SDK (relais des raccourcis de l'historique, ou méthode `history.undo`).
+- La barre de temps ne déplace pas la tête de lecture de Bobine (pas de méthode dans le SDK) ; la tête de lecture
+  amène l'espace, pas l'inverse.
+- Vu dans Chromium avec un faux Bobine (espace à 1 280 × 720 et 1 920 × 1 080, lanceur à 360 et 375 px, thèmes
+  clair et sombre, états vide, en cours et perdu), pas encore dans Bobine 0.6.5.
