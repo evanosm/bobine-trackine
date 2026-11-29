@@ -612,6 +612,168 @@ const TEXTS = {
     fr: "Redessine le contour de l'objet à chaque image, de l'image affichée à la fin du clip, puis propose les images clés du masque",
     en: "Redraws the object's outline on each frame, from the shown frame to the end of the clip, then offers the mask keyframes",
   },
+
+  // Accueil, aide et état vide (2.3).
+  layersEmpty: {
+    fr: "Pose un point ({point}) ou tire une surface ({surface}) sur l'image, puis suis avec {track}.",
+    en: "Place a point ({point}) or drag a surface ({surface}) on the image, then track with {track}.",
+  },
+  helpOpen: { fr: "Aide", en: "Help" },
+  helpTitle: { fr: "Aide de Trackine", en: "Trackine help" },
+  helpClose: { fr: "Fermer l'aide", en: "Close help" },
+  helpGuide: { fr: "Revoir l'accueil", en: "Replay the intro" },
+  helpMethod: { fr: "Méthode", en: "Method" },
+  helpTools: { fr: "Outils", en: "Tools" },
+  helpKeys: { fr: "Raccourcis", en: "Shortcuts" },
+  helpGestures: { fr: "À la souris", en: "With the mouse" },
+  helpDocs: { fr: "Documentation", en: "Documentation" },
+  helpDocsText: {
+    fr: "Chaque réglage est détaillé dans le README du dépôt :",
+    en: "Every setting is described in the repository README:",
+  },
+  helpWhen: { fr: "Quand", en: "When" },
+  helpHow: { fr: "Comment", en: "How" },
+  helpCareful: { fr: "Attention", en: "Watch out" },
+  methodPlace: { fr: "Poser", en: "Place" },
+  methodTrack: { fr: "Suivre", en: "Track" },
+  methodCheck: { fr: "Vérifier et appliquer", en: "Check and apply" },
+  methodPlaceText: {
+    fr: "Un point sur un détail net, une surface sur un plan, ou un masque du clip.",
+    en: "A point on a sharp detail, a surface on a flat plane, or a mask of the clip.",
+  },
+  methodTrackText: {
+    fr: "{track} suit jusqu'au bout du clip, {back} en arrière, {one} une seule image.",
+    en: "{track} tracks to the end of the clip, {back} backward, {one} a single frame.",
+  },
+  methodCheckText: {
+    fr: "Regarde la confiance dans la barre de temps, recale à la main ce qui glisse, puis Appliquer.",
+    en: "Read the confidence in the timebar, fix by hand what slips, then Apply.",
+  },
+  keyStepTen: { fr: "Dix images en arrière, en avant", en: "Ten frames back, forward" },
+  keyFrames: { fr: "Image précédente, suivante", en: "Previous, next frame" },
+  keyFit: { fr: "Toute l'image dans la vue", en: "Whole image in view" },
+  keyRemove: { fr: "Retirer ce qui est choisi", en: "Remove the selection" },
+  keyUndo: { fr: "Annuler", en: "Undo" },
+  keyRedo: { fr: "Refaire", en: "Redo" },
+  keyHelp: { fr: "Ouvrir ou fermer l'aide", en: "Open or close help" },
+  keyClose: {
+    fr: "Abandonner ce qui est en cours, puis fermer l'espace",
+    en: "Abandon what is in progress, then close the workspace",
+  },
+  keySpace: { fr: "Espace tenue", en: "Hold Space" },
+  keyWheel: { fr: "Molette", en: "Wheel" },
+  keyMiddle: { fr: "Bouton du milieu", en: "Middle button" },
+  gestureZoom: { fr: "Zoomer sous le pointeur", en: "Zoom under the pointer" },
+  keyShift: { fr: "Maj", en: "Shift" },
+  keyEscape: { fr: "Échap", en: "Esc" },
+  keyDelete: { fr: "Suppr", en: "Delete" },
+  keyOr: { fr: "ou", en: "or" },
+  toolPoints: { fr: "Points", en: "Points" },
+  toolPointsWhen: {
+    fr: "Un détail net qui bouge : un coin, une vis, un œil.",
+    en: "A sharp detail that moves: a corner, a screw, an eye.",
+  },
+  toolPointsHow: {
+    fr: "{point}, clic sur le détail (4 points au plus), puis {track}. Deux points donnent aussi la rotation et l'échelle.",
+    en: "{point}, click the detail (4 points at most), then {track}. Two points also give rotation and scale.",
+  },
+  toolPointsCareful: {
+    fr: "Un motif uni ou répété glisse. Une zone de recherche plus grande suit un mouvement rapide, mais calcule plus longtemps.",
+    en: "A plain or repeated pattern slips. A larger search area follows fast motion, but takes longer.",
+  },
+  toolSurface: { fr: "Surface", en: "Surface" },
+  toolSurfaceWhen: {
+    fr: "Un plan qui recevra une image : écran, affiche, mur.",
+    en: "A plane that will receive a picture: screen, poster, wall.",
+  },
+  toolSurfaceHow: {
+    fr: "{surface}, tire un rectangle, place ses coins sur la surface, puis {track}. {exclude} exclut ce qui passe devant (une main, un reflet).",
+    en: "{surface}, drag a rectangle, set its corners on the surface, then {track}. {exclude} excludes what passes in front (a hand, a reflection).",
+  },
+  toolSurfaceCareful: {
+    fr: "Surface plane seulement : un visage ou un tissu ne suit pas. Si le suivi s'arrête, « Retrouver la surface » la cherche dans les 4 s suivantes.",
+    en: "Flat surfaces only: a face or fabric will not track. If tracking stops, “Find the surface again” looks for it in the next 4 s.",
+  },
+  toolMask: { fr: "Masque", en: "Mask" },
+  toolMaskWhen: {
+    fr: "Un masque du clip doit suivre ce qu'il entoure.",
+    en: "A mask of the clip must follow what it surrounds.",
+  },
+  toolMaskHow: {
+    fr: "Dessine le masque dans Bobine, ajoute son calque par « + », choisis le modèle dans Suivi, puis {track}.",
+    en: "Draw the mask in Bobine, add its layer with “+”, pick the model in Track, then {track}.",
+  },
+  toolMaskCareful: {
+    fr: "Un modèle géométrique déplace le tracé sans changer sa forme. Pour un contour qui se déforme, prends l'IA.",
+    en: "A geometric model moves the outline without changing its shape. For an outline that deforms, use AI.",
+  },
+  toolAi: { fr: "Masque par IA", en: "AI mask" },
+  toolAiWhen: {
+    fr: "Un objet dont le contour change : une personne, un animal.",
+    en: "An object whose outline changes: a person, an animal.",
+  },
+  toolAiHow: {
+    fr: "Dans le calque du masque, modèle « IA (contour de l'objet) », Télécharger, puis Suivre le contour.",
+    en: "In the mask layer, model “AI (object outline)”, Download, then Track the outline.",
+  },
+  toolAiCareful: {
+    fr: "64 Mo à télécharger la première fois, puis environ 0,6 s par image (Mac M1 Pro) : une minute pour 4 s à 25 images par seconde.",
+    en: "64 MB to download the first time, then about 0.6 s per frame (M1 Pro Mac): one minute for 4 s at 25 frames per second.",
+  },
+  toolCamera: { fr: "Caméra", en: "Camera" },
+  toolCameraWhen: {
+    fr: "Poser un objet dans le décor quand la caméra bouge librement.",
+    en: "Set an object into the scene when the camera moves freely.",
+  },
+  toolCameraHow: {
+    fr: "Ajoute le calque Caméra et lance {track} : tout le clip s'analyse d'un coup. Choisis ensuite des points du décor dans Ajuster, puis un nul par point ou un clip sur un plan.",
+    en: "Add the Camera layer and press {track}: the whole clip is analysed at once. Then pick scene points in Adjust, and a null per point or a clip on a plane.",
+  },
+  toolCameraCareful: {
+    fr: "Il faut un décor fixe et texturé. Une caméra sur pied ne donne que la rotation : des nuls, pas de plan.",
+    en: "It needs a still, textured scene. A camera on a tripod only gives rotation: nulls, no plane.",
+  },
+  toolStabilize: { fr: "Stabiliser", en: "Stabilize" },
+  toolStabilizeWhen: { fr: "Un plan qui tremble.", en: "A shaky shot." },
+  toolStabilizeHow: {
+    fr: "Calque Stabilisation, préréglage dans Suivi, puis {track} analyse tout le clip. Entoure au lasso les points d'un objet qui passe pour les retirer.",
+    en: "Stabilization layer, preset in Track, then {track} analyses the whole clip. Lasso the points of a passing object to remove them.",
+  },
+  toolStabilizeCareful: {
+    fr: "L'image est agrandie pour cacher les bords. Perspective, déformation locale et bords synthétisés sortent en rendu, plus long que des images clés.",
+    en: "The image is enlarged to hide the edges. Perspective, local warp and synthesized edges come out as a render, slower than keyframes.",
+  },
+  guideLabel: { fr: "Accueil de Trackine", en: "Trackine intro" },
+  guideStep: { fr: "{n} sur {total}", en: "{n} of {total}" },
+  guideSkip: { fr: "Passer", en: "Skip" },
+  guidePrev: { fr: "Précédent", en: "Back" },
+  guideNext: { fr: "Suivant", en: "Next" },
+  guideDone: { fr: "Terminer", en: "Done" },
+  guideLayersTitle: { fr: "Un calque par suivi", en: "One layer per track" },
+  guideLayersText: {
+    fr: "Points, surface, masque, caméra ou stabilisation : chaque suivi du clip a son calque. Celui que tu choisis porte les réglages et se trace sur l'image.",
+    en: "Points, surface, mask, camera or stabilization: each track of the clip has its layer. The one you pick carries the settings and is drawn on the image.",
+  },
+  guideStageTitle: { fr: "Poser sur l'image", en: "Place on the image" },
+  guideStageText: {
+    fr: "Avec {point}, un clic pose un point sur un détail net ; avec {surface}, un glissé tire une surface plane. Molette pour zoomer, Espace tenue pour déplacer l'image.",
+    en: "With {point}, a click places a point on a sharp detail; with {surface}, a drag draws a flat surface. Wheel to zoom, hold Space to move the image.",
+  },
+  guideBarTitle: { fr: "Suivre", en: "Track" },
+  guideBarText: {
+    fr: "{track} suit jusqu'au bout du clip, {back} en arrière, {one} une seule image. Le calcul en cours s'affiche à droite et s'arrête avec le carré.",
+    en: "{track} tracks to the end of the clip, {back} backward, {one} a single frame. The running job shows on the right and stops with the square.",
+  },
+  guideTimeTitle: { fr: "Vérifier", en: "Check" },
+  guideTimeText: {
+    fr: "La ligne du calque montre les images suivies, la courbe dessous leur confiance. Là où elle passe sous le seuil, recale le point à la main : le suivi repart de cette image.",
+    en: "The layer's line shows the tracked frames, the curve below their confidence. Where it drops under the threshold, move the point by hand: tracking restarts from that frame.",
+  },
+  guideDockTitle: { fr: "Régler et appliquer", en: "Adjust and apply" },
+  guideDockText: {
+    fr: "Suivi, Ajuster et Sortie règlent le calque choisi. Appliquer envoie le résultat à Bobine en images clés ordinaires, qu'un {undo} retire.",
+    en: "Track, Adjust and Output set up the chosen layer. Apply sends the result to Bobine as ordinary keyframes, which {undo} removes.",
+  },
 } as const;
 
 export type TextKey = keyof typeof TEXTS;

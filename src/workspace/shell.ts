@@ -15,6 +15,7 @@ import {
   type Theme,
   type Vec2,
 } from "@bobine/plugin-sdk";
+import { keyOf, keyWords } from "../help";
 import { formatNumber, LANG, say, type TextKey } from "../i18n";
 import { jobCard } from "../jobCard";
 import {
@@ -83,6 +84,7 @@ import {
   undoStep,
 } from "../undo";
 import { asWorkspaceMessage, type SummaryItem, WORKSPACE } from "../workspaceMessages";
+import { closeHelp, guideOnClip, helpOpen, openHelp, overlayKeydown, setupGuide } from "./guide";
 import type { PanelTool, SubLayer } from "./tool";
 
 // ── Outils ───────────────────────────────────────────────────────────────────────────────────
@@ -295,11 +297,11 @@ const PRESET_TEXT: Record<PresetId | "custom", TextKey> = {
 };
 
 /** Boutons de suivi, rangés comme une barre de lecture ; leur nom est en infobulle. */
-const ANALYZE: [string, TextKey, Direction, number | null, string][] = [
-  ["back", "analyzeBack", "backward", null, "Maj+T"],
-  ["back-one", "analyzeBackOne", "backward", 1, "Maj+G"],
-  ["forward-one", "analyzeForwardOne", "forward", 1, "G"],
-  ["forward", "analyzeForward", "forward", null, "T"],
+const ANALYZE: [string, TextKey, Direction, number | null][] = [
+  ["back", "analyzeBack", "backward", null],
+  ["back-one", "analyzeBackOne", "backward", 1],
+  ["forward-one", "analyzeForwardOne", "forward", 1],
+  ["forward", "analyzeForward", "forward", null],
 ];
 
 const MODE_TEXT: Record<EditMode, TextKey> = {
@@ -341,8 +343,8 @@ function setupCommon(): void {
   name($("time-next"), say("frameNext"), "→");
   name(removeEl, say("layerRemove"));
   name($("stop"), say("analyzeStop"));
-  for (const [id, key, direction, steps, shortcut] of ANALYZE) {
-    name($(id), say(key), shortcut);
+  for (const [id, key, direction, steps] of ANALYZE) {
+    name($(id), say(key), keyOf({ type: "track", direction, steps }));
     $(id).addEventListener("click", () => analyze(direction, steps));
   }
   $("stop").addEventListener("click", () => {
@@ -388,6 +390,7 @@ function setupCommon(): void {
   setupStage();
   setupTimebar();
   setupKeys();
+  setupGuide();
 }
 
 /** L'outil ne suit que d'un coup jusqu'au bout du clip (`PanelTool.wholeClip`). */
@@ -978,6 +981,12 @@ function drawLayers(): void {
       }),
     );
   }
+  // Rien de posé ni de suivi sur ce clip : une ligne dit par où commencer (touches de la table).
+  const hint = $<HTMLElement>("layers-empty");
+  const blank =
+    video && summary !== null && layers.every((l) => !l.range && l.points === 0 && !l.analysed);
+  hint.hidden = !blank;
+  if (blank) hint.textContent = say("layersEmpty", keyWords());
   const addable = video ? addableLayers(layers, clipMasks()) : [];
   const masks = clipMasks();
   fillSelect(addEl, [
@@ -1082,6 +1091,8 @@ function update(): void {
   }
   draw();
   drawFrame();
+  // La première fois, l'accueil se pose sur un vrai clip vidéo (pas sur un espace vide).
+  if (state.target?.action === "stabilize") guideOnClip();
 }
 
 export function draw(): void {
@@ -1675,6 +1686,8 @@ function editing(target: EventTarget | null): boolean {
  */
 function setupKeys(): void {
   window.addEventListener("keydown", (e) => {
+    // L'accueil et l'aide d'abord : Échap y ferme l'accueil ou l'aide, jamais l'espace.
+    if (overlayKeydown(e)) return;
     if (e.key === " " && !editing(e.target) && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
       if (!spaceDown) {
@@ -1698,7 +1711,10 @@ function setupKeys(): void {
     else if (action.type === "track") analyze(action.direction, action.steps);
     else if (action.type === "undo") undo();
     else if (action.type === "redo") redo();
-    else if (action.type === "remove") {
+    else if (action.type === "help") {
+      if (helpOpen()) closeHelp();
+      else openHelp();
+    } else if (action.type === "remove") {
       if (layerLocked()) return;
       beginStep(say("stepRemove"));
       activeTool()?.removeSelected?.();

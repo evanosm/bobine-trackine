@@ -67,6 +67,11 @@
           <span class="job-status"></span>
           <button class="tb text job-cancel" type="button">Annuler</button>
         </div>
+        <div class="bar-group help-group">
+          <button class="tb" id="help-open" type="button" aria-controls="help">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.75a6.25 6.25 0 1 1 0 12.5 6.25 6.25 0 0 1 0-12.5z" /><path d="M6.1 6.2a1.95 1.95 0 1 1 2.75 1.78c-.5.23-.85.66-.85 1.2v.32" /><path class="dot" d="M8 11.6h.01" /></svg>
+          </button>
+        </div>
       </div>
 
       <aside class="layers" aria-labelledby="layers-title">
@@ -86,6 +91,7 @@
           </button>
         </div>
         <div class="layer-list" id="layer-list" role="listbox" aria-labelledby="layers-title"></div>
+        <p class="layers-empty" id="layers-empty" hidden></p>
       </aside>
 
       <section class="stage" id="stage">
@@ -416,5 +422,56 @@
         </form>
       </section>
     </main>
+
+    <!-- Accueil (2.3) : voile découpé sur la zone de l'étape, cadre de la zone, texte de l'étape. -->
+    <div class="guide-veil" id="guide-veil" hidden></div>
+    <div class="guide-ring" id="guide-ring" aria-hidden="true" hidden></div>
+    <section class="guide" id="guide" tabindex="-1" role="dialog" aria-modal="false" aria-labelledby="guide-title" aria-describedby="guide-text" hidden>
+      <header class="guide-head">
+        <ol class="guide-method" id="guide-method"></ol>
+        <span class="guide-count" id="guide-count"></span>
+      </header>
+      <div class="guide-body" aria-live="polite">
+        <h2 class="guide-title" id="guide-title">Un calque par suivi</h2>
+        <p class="guide-text" id="guide-text"></p>
+      </div>
+      <footer class="guide-nav">
+        <button class="tb text guide-skip" id="guide-skip" type="button">Passer</button>
+        <button class="btn" id="guide-prev" type="button">Précédent</button>
+        <button class="primary" id="guide-next" type="button">Suivant</button>
+      </footer>
+    </section>
+
+    <!-- Aide (2.3) : volet à droite, l'espace inerte dessous. -->
+    <div class="help-scrim" id="help-scrim" hidden></div>
+    <aside class="help" id="help" role="dialog" aria-modal="true" aria-labelledby="help-title" hidden>
+      <header class="help-head">
+        <h2 class="help-title" id="help-title">Aide</h2>
+        <button class="btn" id="help-guide" type="button">Revoir l'accueil</button>
+        <button class="tb" id="help-close" type="button">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+        </button>
+      </header>
+      <div class="help-body">
+        <section class="help-section">
+          <h3 class="help-h" id="help-method-title">Méthode</h3>
+          <ol class="help-method" id="help-method"></ol>
+        </section>
+        <section class="help-section">
+          <h3 class="help-h" id="help-tools-title">Outils</h3>
+          <div class="help-tools" id="help-tools"></div>
+        </section>
+        <section class="help-section">
+          <h3 class="help-h" id="help-keys-title">Raccourcis</h3>
+          <dl class="help-keys" id="help-keys"></dl>
+          <h4 class="help-sub" id="help-gestures-title">À la souris</h4>
+          <dl class="help-keys" id="help-gestures"></dl>
+        </section>
+        <section class="help-section">
+          <h3 class="help-h" id="help-docs-title">Documentation</h3>
+          <p class="help-docs"><span id="help-docs-text"></span> <span class="help-url" id="help-docs-url"></span></p>
+        </section>
+      </div>
+    </aside>
   </body>
 </html>

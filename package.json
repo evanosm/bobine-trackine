@@ -1,6 +1,6 @@
 {
   "name": "bobine-trackine",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "private": true,
   "description": "Trackine, plugin de suivi et de stabilisation 2D pour Bobine.",
   "license": "MIT",
@@ -24,6 +24,7 @@
     "@bobine/plugin-sdk": "file:../bobine-plugin-sdk",
     "@types/node": "26.6.7",
     "esbuild": "0.28.2",
+    "happy-dom": "21.0.4",
     "typescript": "7.0.2",
     "vitest": "5.1.1"
   }

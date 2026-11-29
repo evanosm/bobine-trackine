@@ -197,7 +197,8 @@ export type KeyAction =
   | { type: "mode"; mode: EditMode }
   | { type: "track"; direction: "forward" | "backward"; steps: number | null }
   | { type: "undo" }
-  | { type: "redo" };
+  | { type: "redo" }
+  | { type: "help" };
 
 /** Outils d'édition de la barre du haut : ce que fait un clic sur l'image. */
 export type EditMode = "select" | "point" | "surface" | "exclude" | "hand" | "zoom";
@@ -217,10 +218,53 @@ export const MODE_KEYS: Record<EditMode, string> = {
 };
 
 /**
- * Ce que fait une touche dans l'espace. Rien dans un champ de saisie (le curseur y garde ses
- * flèches, Échap n'y ferme rien, Ctrl/Cmd+Z y annule la saisie) ; avec Ctrl ou Cmd, seuls Ctrl/Cmd+Z
- * (annuler), Ctrl/Cmd+Maj+Z et Ctrl+Y (refaire) ; rien avec Alt.
- * T suit en avant (Maj : en arrière), G une seule image (Maj : en arrière).
+ * Une touche de l'espace : `key` est `KeyboardEvent.key` (en minuscule pour une lettre) ;
+ * `shift` : Maj tenue, relâchée, ou « any » (indifférent) ; `mod` : Ctrl ou Cmd (« mod »), Ctrl
+ * seul (« ctrl »), sinon aucun des deux.
+ */
+export interface KeyBinding {
+  key: string;
+  shift: boolean | "any";
+  mod?: "mod" | "ctrl";
+  action: KeyAction;
+}
+
+const bind = (
+  key: string,
+  shift: boolean | "any",
+  action: KeyAction,
+  mod?: "mod" | "ctrl",
+): KeyBinding => (mod ? { key, shift, mod, action } : { key, shift, action });
+
+/**
+ * La table des raccourcis de l'espace, dans l'ordre de la fiche d'aide : `keyAction` la lit, l'aide
+ * l'affiche (rien n'y est recopié à la main).
+ */
+export const KEY_BINDINGS: KeyBinding[] = [
+  ...EDIT_MODES.map((mode) => bind(MODE_KEYS[mode], false, { type: "mode", mode })),
+  bind("t", false, { type: "track", direction: "forward", steps: null }),
+  bind("t", true, { type: "track", direction: "backward", steps: null }),
+  bind("g", false, { type: "track", direction: "forward", steps: 1 }),
+  bind("g", true, { type: "track", direction: "backward", steps: 1 }),
+  bind("ArrowLeft", false, { type: "step", frames: -1 }),
+  bind("ArrowRight", false, { type: "step", frames: 1 }),
+  bind("ArrowLeft", true, { type: "step", frames: -10 }),
+  bind("ArrowRight", true, { type: "step", frames: 10 }),
+  bind("0", "any", { type: "fit" }),
+  bind("Delete", "any", { type: "remove" }),
+  bind("Backspace", "any", { type: "remove" }),
+  bind("z", false, { type: "undo" }, "mod"),
+  bind("z", true, { type: "redo" }, "mod"),
+  bind("y", false, { type: "redo" }, "ctrl"),
+  bind("?", "any", { type: "help" }),
+  bind("F1", "any", { type: "help" }),
+  bind("Escape", "any", { type: "close" }),
+];
+
+/**
+ * Ce que fait une touche dans l'espace (`KEY_BINDINGS`). Rien dans un champ de saisie (le curseur y
+ * garde ses flèches, Échap n'y ferme rien, Ctrl/Cmd+Z y annule la saisie) ; avec Ctrl ou Cmd, seuls
+ * Ctrl/Cmd+Z (annuler), Ctrl/Cmd+Maj+Z et Ctrl+Y (refaire) ; rien avec Alt.
  */
 export function keyAction(e: {
   key: string;
@@ -231,24 +275,15 @@ export function keyAction(e: {
   editing: boolean;
 }): KeyAction | null {
   if (e.altKey || e.editing) return null;
-  if (e.ctrlKey || e.metaKey) {
-    const letter = e.key.toLowerCase();
-    if (letter === "z") return { type: e.shiftKey ? "redo" : "undo" };
-    if (letter === "y" && e.ctrlKey && !e.shiftKey) return { type: "redo" };
-    return null;
-  }
-  if (e.key === "Escape") return { type: "close" };
-  if (e.key === "ArrowRight") return { type: "step", frames: e.shiftKey ? 10 : 1 };
-  if (e.key === "ArrowLeft") return { type: "step", frames: e.shiftKey ? -10 : -1 };
-  if (e.key === "Delete" || e.key === "Backspace") return { type: "remove" };
-  if (e.key === "0") return { type: "fit" };
-  const letter = e.key.length === 1 ? e.key.toLowerCase() : "";
-  const direction = e.shiftKey ? "backward" : "forward";
-  if (letter === "t") return { type: "track", direction, steps: null };
-  if (letter === "g") return { type: "track", direction, steps: 1 };
-  if (e.shiftKey) return null;
-  const mode = EDIT_MODES.find((m) => MODE_KEYS[m] === letter);
-  return mode ? { type: "mode", mode } : null;
+  const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  const found = KEY_BINDINGS.find((b) => {
+    if (b.key !== key) return false;
+    if (b.shift !== "any" && b.shift !== e.shiftKey) return false;
+    if (b.mod === "mod") return e.ctrlKey || e.metaKey;
+    if (b.mod === "ctrl") return e.ctrlKey;
+    return !e.ctrlKey && !e.metaKey;
+  });
+  return found ? found.action : null;
 }
 
 /** Facteur d'un clic de l'outil zoom : ×2, ou ÷2 avec Alt. */
