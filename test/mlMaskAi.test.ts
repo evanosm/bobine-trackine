@@ -1,4 +1,4 @@
-import type { Mask } from "@bobine/plugin-sdk";
+import type { Mask, ResourceState } from "@bobine/plugin-sdk";
 import { describe, expect, it } from "vitest";
 import { timingOf } from "../src/maskTrack";
 import {
@@ -13,6 +13,7 @@ import {
   isAiStatus,
   mergeAiFrames,
 } from "../src/ml/maskAi";
+import { availabilityOf, FEATURE_RESOURCES, isAvailability, missingIds } from "../src/ml/resources";
 import { SECOND, videoClip } from "./fixtures";
 
 // Source 1920 × 1080 ajustée 1:1 au cadre, lot à moitié (960 × 540).
@@ -129,7 +130,70 @@ describe("messages du masque par IA", () => {
     expect(asMaskAiMessage({ type: "mask-ai-status", status })).toEqual({
       type: "mask-ai-status",
       status,
+      availability: null,
+    });
+    const availability = { mask: { state: "missing", bytes: 64e6 }, match: { state: "ready" } };
+    expect(asMaskAiMessage({ type: "mask-ai-status", status, availability })).toMatchObject({
+      availability,
     });
     expect(asMaskAiMessage({ type: "mask-ai-check" })).toEqual({ type: "mask-ai-check" });
+    expect(asMaskAiMessage({ type: "ai-fetch", feature: "match" })).toEqual({
+      type: "ai-fetch",
+      feature: "match",
+    });
+    expect(asMaskAiMessage({ type: "ai-fetch", feature: "tout" })).toBeNull();
+  });
+});
+
+const state = (
+  id: string,
+  s: ResourceState["state"],
+  size = 1000,
+  downloaded = 0,
+): ResourceState => ({ id, path: `${id}.onnx`, size, state: s, downloaded, error: null });
+
+describe("fichiers de l'IA (API ressources de Bobine 0.6.6)", () => {
+  const worker = { resources: "bobine" as const, runtime: false, models: { edgetam: false } };
+  const all = (s: ResourceState["state"]) => FEATURE_RESOURCES.mask.map((id) => state(id, s));
+
+  it("dit prêt quand le programme natif a déjà les fichiers, même sans l'API", () => {
+    const here = { resources: "work" as const, runtime: true, models: { edgetam: true } };
+    expect(availabilityOf("mask", null, here)).toEqual({ state: "ready" });
+    expect(availabilityOf("match", null, here)).toEqual({ state: "unsupported" });
+  });
+
+  it("grise l'IA avec une Bobine sans l'API ou sans ressources déclarées", () => {
+    expect(availabilityOf("mask", null, worker)).toEqual({ state: "unsupported" });
+    expect(availabilityOf("mask", [state("autre", "missing")], worker)).toEqual({
+      state: "unsupported",
+    });
+  });
+
+  it("annonce la taille qui reste à télécharger pour un usage", () => {
+    const states = [...all("missing"), state("xfeat", "missing", 5000)];
+    states[0] = state("onnxruntime", "ready", 35e6);
+    expect(availabilityOf("mask", states, worker)).toEqual({ state: "missing", bytes: 5000 });
+    expect(missingIds("mask", states)).toEqual(FEATURE_RESOURCES.mask.slice(1));
+  });
+
+  it("suit un téléchargement en cours, puis un échec", () => {
+    const states = all("missing");
+    states[1] = state(FEATURE_RESOURCES.mask[1] ?? "", "downloading", 1000, 500);
+    expect(availabilityOf("mask", states, worker)).toMatchObject({
+      state: "downloading",
+      value: 500 / 6000,
+    });
+    states[1] = { ...state("x", "failed"), id: FEATURE_RESOURCES.mask[1] ?? "", error: "network" };
+    expect(availabilityOf("mask", states, worker)).toMatchObject({
+      state: "failed",
+      error: "network",
+    });
+    expect(availabilityOf("mask", all("ready"), worker)).toEqual({ state: "ready" });
+  });
+
+  it("refuse une disponibilité mal formée", () => {
+    expect(isAvailability({ state: "missing" })).toBe(false);
+    expect(isAvailability({ state: "ready" })).toBe(true);
+    expect(isAvailability({ state: "plein" })).toBe(false);
   });
 });

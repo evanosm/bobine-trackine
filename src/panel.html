@@ -22,6 +22,9 @@
           <button class="tb" type="button" data-mode="surface">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5 13 2.5 14 12.5 2 13.5z" /><path class="dot" d="M3 4.5h.01M13 2.5h.01M14 12.5h.01M2 13.5h.01" /></svg>
           </button>
+          <button class="tb" type="button" data-mode="exclude">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5 13 2.5 14 12.5 2 13.5z" /><path d="M6 6.5 10 5.8 10.6 10 5.6 10.6z M6 6.5l4.6 3.5" /></svg>
+          </button>
           <button class="tb" type="button" data-mode="hand">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v13M1.5 8h13M8 1.5 6.3 3.2M8 1.5l1.7 1.7M8 14.5l-1.7-1.7M8 14.5l1.7-1.7M1.5 8l1.7-1.7M1.5 8l1.7 1.7M14.5 8l-1.7-1.7M14.5 8l-1.7 1.7" /></svg>
           </button>
@@ -150,14 +153,40 @@
             </fieldset>
             <fieldset class="fields" data-action="surface">
               <div class="row">
-                <span class="label" id="s-model-label">Modèle</span>
-                <output class="value" id="s-model"></output>
+                <label class="label" for="s-motion" id="s-model-label">Modèle</label>
+                <select class="select" id="s-motion"></select>
+              </div>
+              <div class="row">
+                <label class="label" for="s-search" id="s-search-label">Recherche</label>
+                <span class="input"><input id="s-search" type="number" min="1" max="40" step="1" inputmode="numeric" /><span class="unit">%</span></span>
+              </div>
+              <div class="row">
+                <span class="label" id="s-exclude-label">Zones exclues</span>
+                <output class="value" id="s-exclude-count"></output>
+              </div>
+              <div class="row actions">
+                <button class="btn" id="s-recover" type="button">Retrouver la surface</button>
               </div>
             </fieldset>
             <fieldset class="fields" data-action="mask">
               <div class="row">
                 <label class="label" for="mask-method" id="mask-method-label">Modèle</label>
                 <select class="select" id="mask-method"></select>
+              </div>
+              <div class="row" id="m-vertices-row" hidden>
+                <label class="label" for="m-vertices" id="m-vertices-label">Sommets</label>
+                <select class="select" id="m-vertices"></select>
+              </div>
+              <div class="row" id="m-files-row" hidden>
+                <span class="label" id="m-files-label">Fichiers</span>
+                <output class="value" id="m-files" aria-live="polite"></output>
+              </div>
+              <div class="row actions" id="m-download-row" hidden>
+                <button class="btn" id="m-download" type="button" data-nostep>Télécharger</button>
+              </div>
+              <div class="row" id="m-last-row" hidden>
+                <span class="label" id="m-last-label">Dernier suivi</span>
+                <output class="value" id="m-last" aria-live="polite"></output>
               </div>
             </fieldset>
             <fieldset class="fields" data-action="camera">
@@ -255,8 +284,16 @@
               </div>
             </fieldset>
             <fieldset class="fields" data-action="surface">
+              <div class="row">
+                <span class="label" id="s-frame-label">Image</span>
+                <output class="value" id="s-frame"></output>
+              </div>
               <div class="row actions">
                 <button class="btn" id="s-place" type="button">Poser la surface ici</button>
+              </div>
+              <div class="row actions">
+                <button class="btn" id="s-exclude-draw" type="button" data-local>Dessiner une zone</button>
+                <button class="btn" id="s-exclude-remove" type="button">Retirer la zone</button>
               </div>
             </fieldset>
             <fieldset class="fields" data-action="camera">

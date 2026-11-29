@@ -3,7 +3,7 @@
 // correction (le tracé entier glissé à une image, l'analyse repart de là). Le suivi vit dans la
 // logique (`tools/mask.ts`) : l'espace en montre la vue (message `mask`) et lui envoie ses demandes.
 import { activeSequence, type BezierPoint, bobine, type Mask, type Vec2 } from "@bobine/plugin-sdk";
-import { say, type TextKey } from "../i18n";
+import { formatBytes, formatNumber, say, type TextKey } from "../i18n";
 import { layerId } from "../layers";
 import {
   asMaskMessage,
@@ -18,6 +18,8 @@ import {
   sampleAt,
   timingOf,
 } from "../maskTrack";
+import { AI_POINTS, aiReady, asMaskAiMessage } from "../ml/maskAi";
+import type { AiAvailability } from "../ml/resources";
 import { fitOf, fpsOf, speedRate } from "../model";
 import { toCanvas, type View } from "../panelGeometry";
 import { hitRadius } from "../stageGeometry";
@@ -39,6 +41,7 @@ import {
 import type { PanelTool, Timeline } from "./tool";
 
 const methodEl = $<HTMLSelectElement>("mask-method");
+const verticesEl = $<HTMLSelectElement>("m-vertices");
 
 const METHOD_TEXT: Record<MaskMethod, TextKey> = {
   position: "methodPosition",
@@ -47,6 +50,78 @@ const METHOD_TEXT: Record<MaskMethod, TextKey> = {
   affine: "methodAffine",
   perspective: "methodPerspective",
 };
+
+// ── Masque par IA (EdgeTAM, `src/ml/`) ──────────────────────────────────────────────────────
+/** Choix de méthode « IA » : à côté des modèles géométriques, mais gardé ici (pas dans le suivi). */
+const AI = "ai";
+/** Sommets du tracé redessiné, au choix ; 32 par défaut. */
+const VERTICES = [16, 32, 64];
+/** Masques suivis par l'IA (`clip|masque`) et leurs sommets. */
+const aiMasks = new Map<string, number>();
+/** Fichiers de l'IA pour le masque (`null` : pas encore demandé à la logique). */
+let files: AiAvailability | null = null;
+/** Dernier suivi par l'IA, par masque : images analysées, perdues. */
+const lastRun = new Map<string, { frames: number; lost: number }>();
+
+const aiKey = (c: { clip: string; mask: Mask | null }) => `${c.clip}|${c.mask?.id ?? ""}`;
+
+/** Le masque montré est suivi par l'IA. */
+function isAi(): boolean {
+  const c = current();
+  return Boolean(c?.mask && aiMasks.has(aiKey(c)));
+}
+
+function askFiles(): void {
+  void bobine.post({ type: "mask-ai-check" }).catch(() => undefined);
+}
+
+function filesText(a: AiAvailability | null): string {
+  if (!a) return "";
+  if (a.state === "ready") return say("aiFilesReady");
+  if (a.state === "unsupported") return say("aiFilesUnsupported");
+  if (a.state === "downloading") {
+    return say("aiFilesDownloading", { percent: formatNumber(a.value * 100, 0) });
+  }
+  if (a.state === "failed") return say("aiFilesFailed", { size: formatBytes(a.bytes) });
+  return say("aiFilesMissing", { size: formatBytes(a.bytes) });
+}
+
+/** Lignes de l'IA (sommets, fichiers, téléchargement, dernier suivi) et option grisée sans l'API. */
+function drawAi(c: ReturnType<typeof current>): void {
+  const ai = isAi();
+  const option = methodEl.querySelector<HTMLOptionElement>(`option[value="${AI}"]`);
+  const unsupported = files?.state === "unsupported";
+  if (option) {
+    option.disabled = unsupported;
+    option.title = unsupported ? say("tipMethodAiUnsupported") : say("tipAiRun");
+  }
+  $("m-vertices-row").hidden = !ai;
+  $("m-files-row").hidden = !ai;
+  const download = files?.state === "missing" || files?.state === "failed";
+  $("m-download-row").hidden = !ai || !download;
+  const button = $<HTMLButtonElement>("m-download");
+  button.textContent = say(files?.state === "failed" ? "aiDownloadAgain" : "aiDownload");
+  button.disabled = state.busy;
+  const filesEl = $("m-files");
+  filesEl.textContent = filesText(files);
+  filesEl.dataset.status = files?.state === "failed" ? "failed" : "";
+  const last = c?.mask ? lastRun.get(aiKey(c)) : undefined;
+  $("m-last-row").hidden = !ai || !last;
+  $("m-last").textContent = last ? say("aiLast", { frames: last.frames, lost: last.lost }) : "";
+  if (c?.mask) verticesEl.value = String(aiMasks.get(aiKey(c)) ?? AI_POINTS);
+  verticesEl.disabled = state.busy;
+}
+
+/** Suit le contour par l'IA de l'image affichée à la fin du clip (la logique propose le résultat). */
+function runAi(): void {
+  const c = current();
+  const t = shownTime();
+  if (!c?.mask || t === null || state.busy || files?.state !== "ready") return;
+  const points = aiMasks.get(aiKey(c)) ?? AI_POINTS;
+  void bobine
+    .post({ type: "mask-ai-run", clip: c.clip, mask: c.mask.id, from: t, points })
+    .catch(() => undefined);
+}
 
 /** Masque choisi, par clip (gardé d'un clip à l'autre). */
 const chosen = new Map<string, string>();
@@ -173,10 +248,20 @@ function drawTool(): void {
   const c = current();
   const hasMask = Boolean(c?.mask);
   const ours = view && c?.mask && view.mask === c.mask.id ? view : null;
-  methodEl.value = ours?.method ?? "similarity";
+  const ai = isAi();
+  methodEl.value = ai ? AI : (ours?.method ?? "similarity");
   methodEl.disabled = !hasMask || state.busy;
+  drawAi(c);
   $("mask-out").textContent = say(hasMask ? "maskOutput" : "noMaskShort");
+  if (ai) {
+    // Par l'IA, le bouton principal lance le suivi ; son résultat est proposé à la fin.
+    runEl.textContent = say("aiRun");
+    runEl.title = say("tipAiRun");
+    runEl.disabled = state.busy || !hasMask || files?.state !== "ready";
+    return;
+  }
   runEl.textContent = say("runApply");
+  runEl.removeAttribute("title");
   runEl.disabled = state.busy || !ours || ours.samples.length < 2;
 }
 
@@ -184,6 +269,10 @@ function analyze(direction: "forward" | "backward", steps: number | null): void 
   const c = current();
   const t = shownTime();
   if (!c?.mask || t === null || state.busy) return;
+  if (isAi()) {
+    if (direction === "forward" && steps === null) runAi();
+    return;
+  }
   void bobine
     .post({ type: "mask-run", clip: c.clip, mask: c.mask.id, direction, steps, from: t })
     .catch(() => undefined);
@@ -242,14 +331,48 @@ export const maskTool: PanelTool = {
       ["mask-out-label", "fieldType"],
     ]);
     tips([["mask-method-label", "tipMaskMethod"]]);
+    labels([
+      ["m-vertices-label", "fieldVertices"],
+      ["m-files-label", "fieldAiFiles"],
+      ["m-last-label", "fieldAiLast"],
+      ["m-download", "aiDownload"],
+    ]);
+    tips([
+      ["m-vertices-label", "tipVertices"],
+      ["m-files-label", "tipAiFiles"],
+    ]);
+    fillSelect(methodEl, [
+      ...MASK_METHODS.map((m): [string, string] => [m, say(METHOD_TEXT[m])]),
+      [AI, say("methodAi")],
+    ]);
     fillSelect(
-      methodEl,
-      MASK_METHODS.map((m) => [m, say(METHOD_TEXT[m])]),
+      verticesEl,
+      VERTICES.map((n) => [String(n), String(n)]),
     );
+    verticesEl.addEventListener("change", () => {
+      const c = current();
+      const n = VERTICES.find((v) => String(v) === verticesEl.value);
+      if (c?.mask && n) aiMasks.set(aiKey(c), n);
+    });
+    $("m-download").addEventListener("click", () => {
+      if (files && (files.state === "missing" || files.state === "failed")) {
+        files = { state: "downloading", bytes: files.bytes, value: 0 };
+        draw();
+      }
+      void bobine.post({ type: "ai-fetch", feature: "mask" }).catch(() => undefined);
+    });
     methodEl.addEventListener("change", () => {
       const c = current();
+      if (!c?.mask) return;
+      if (methodEl.value === AI) {
+        aiMasks.set(aiKey(c), aiMasks.get(aiKey(c)) ?? AI_POINTS);
+        askFiles();
+        draw();
+        return;
+      }
+      aiMasks.delete(aiKey(c));
       const method = MASK_METHODS.find((m) => m === methodEl.value);
-      if (!c?.mask || !method) return;
+      if (!method) return;
       if (view && view.mask === c.mask.id) view = { ...view, method };
       void bobine
         .post({ type: "mask-method", clip: c.clip, mask: c.mask.id, method })
@@ -296,12 +419,17 @@ export const maskTool: PanelTool = {
     return mask ? layerId("mask", mask.id) : null;
   },
 
-  chosen: openMask,
+  chosen() {
+    openMask();
+    askFiles();
+  },
   draw: drawTool,
   drawFrame: drawMask,
   timeline,
   analyze,
-  canAnalyze: () => Boolean(current()?.mask),
+  // Par l'IA : un seul suivi, de l'image affichée à la fin du clip, proposé à Bobine.
+  wholeClip: isAi,
+  canAnalyze: () => Boolean(current()?.mask) && (!isAi() || files?.state === "ready"),
   dragging: () => drag !== null,
   cancel() {
     if (!drag) return false;
@@ -312,10 +440,23 @@ export const maskTool: PanelTool = {
   run() {
     const c = current();
     if (!c?.mask) return;
+    if (isAi()) return runAi();
     void bobine.post({ type: "mask-apply", clip: c.clip, mask: c.mask.id }).catch(() => undefined);
   },
 
   onMessage(data) {
+    const ai = asMaskAiMessage(data);
+    if (ai?.type === "mask-ai-status") {
+      files =
+        ai.availability?.mask ?? (ai.status && aiReady(ai.status) ? { state: "ready" } : null);
+      draw();
+      return true;
+    }
+    if (ai?.type === "mask-ai-done") {
+      lastRun.set(`${ai.clip}|${ai.mask}`, { frames: ai.frames, lost: ai.lost });
+      draw();
+      return true;
+    }
     const message = asMaskMessage(data);
     if (message?.type !== "mask") return false;
     const c = current();

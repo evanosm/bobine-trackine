@@ -423,8 +423,8 @@ const TEXTS = {
   },
   surfaceTracked: { fr: "Surface suivie.", en: "Surface tracked." },
   surfaceStopped: {
-    fr: "Surface perdue à {at} s : corrige-la à cette image, puis relance.",
-    en: "Surface lost at {at} s: fix it on that frame, then run again.",
+    fr: "Surface perdue à {at} s : « Retrouver la surface » la cherche plus loin, ou corrige-la à la main.",
+    en: "Surface lost at {at} s: “Find the surface again” looks further on, or fix it by hand.",
   },
   surfaceOutside: {
     fr: "La surface sort de l'image ou est trop petite.",
@@ -537,6 +537,81 @@ const TEXTS = {
   cameraNull: { fr: "Point du décor {point}", en: "Scene point {point}" },
   cameraLabel: { fr: "Trackine : Suivre la caméra", en: "Trackine: Track the camera" },
   cameraPlaneDone: { fr: "Le clip est posé sur le plan.", en: "The clip is placed on the plane." },
+
+  // Surface : modèle, recherche, zones exclues, perte (2.2).
+  tipSurfaceMotion: {
+    fr: "Ce que la surface peut faire d'une image à l'autre : un modèle plus simple tient mieux une surface peu texturée ou en partie cachée",
+    en: "What the surface may do from one frame to the next: a simpler model holds better on a surface with little texture or partly hidden",
+  },
+  tipSurfaceSearch: {
+    fr: "Jusqu'où chercher un grand mouvement d'une image à l'autre, en part du plus grand côté de l'image",
+    en: "How far to look for a large move from one frame to the next, as a share of the image's longest side",
+  },
+  modeExclude: { fr: "Exclure une zone de la surface", en: "Exclude an area of the surface" },
+  fieldExclude: { fr: "Zones exclues", en: "Excluded areas" },
+  excludeNone: { fr: "Aucune", en: "None" },
+  excludeCount: { fr: "{count}", en: "{count}" },
+  excludeZone: { fr: "Zone exclue {n}", en: "Excluded area {n}" },
+  excludeRemove: { fr: "Retirer la zone", en: "Remove the area" },
+  excludeDraw: { fr: "Dessiner une zone", en: "Draw an area" },
+  tipExclude: {
+    fr: "Ce que le suivi ne regarde pas dans la surface (l'image d'un écran, un reflet). Clique les sommets dans la surface, puis le premier pour fermer",
+    en: "What the tracking ignores inside the surface (a screen's picture, a reflection). Click the corners inside the surface, then the first one to close",
+  },
+  excludeFull: { fr: "{max} zones au plus.", en: "{max} areas at most." },
+  fieldFrame: { fr: "Image", en: "Frame" },
+  frameSet: { fr: "Posée", en: "Set" },
+  frameTracked: { fr: "Suivie, {c} %", en: "Tracked, {c} %" },
+  frameCarried: { fr: "Portée par la prédiction", en: "Carried by the prediction" },
+  frameNone: { fr: "Pas suivie", en: "Not tracked" },
+  stateCarried: {
+    fr: "{count} images portées par la prédiction",
+    en: "{count} frames carried by the prediction",
+  },
+  surfaceRecover: { fr: "Retrouver la surface", en: "Find the surface again" },
+  tipRecover: {
+    fr: "Cherche la surface dans les 4 secondes après la dernière image sûre, puis reprend le suivi de là",
+    en: "Looks for the surface in the 4 seconds after the last sure frame, then tracks on from there",
+  },
+  recoverUnsupported: {
+    fr: "Retrouver la surface demande Bobine 0.6.6 ou plus, qui télécharge les fichiers de l'IA.",
+    en: "Finding the surface again needs Bobine 0.6.6 or later, which downloads the AI files.",
+  },
+  recoverNotFound: {
+    fr: "Surface introuvable dans les {seconds} secondes suivantes : pose-la à la main là où elle revient.",
+    en: "Surface not found in the next {seconds} seconds: set it by hand where it comes back.",
+  },
+
+  // Masque par IA (2.2).
+  methodAi: { fr: "IA (contour de l'objet)", en: "AI (object outline)" },
+  tipMethodAiUnsupported: {
+    fr: "Demande Bobine 0.6.6 ou plus : c'est Bobine qui télécharge les fichiers de l'IA",
+    en: "Needs Bobine 0.6.6 or later: Bobine downloads the AI files",
+  },
+  fieldVertices: { fr: "Sommets", en: "Vertices" },
+  tipVertices: {
+    fr: "Points du tracé redessiné à chaque image : 32 suivent un corps, 64 les détails",
+    en: "Points of the outline redrawn on each frame: 32 follow a body, 64 the details",
+  },
+  fieldAiFiles: { fr: "Fichiers", en: "Files" },
+  tipAiFiles: {
+    fr: "Modèle EdgeTAM et moteur ONNX Runtime : téléchargés une fois par Bobine, gardés sur cet ordinateur, rien n'est envoyé",
+    en: "EdgeTAM model and ONNX Runtime engine: downloaded once by Bobine, kept on this computer, nothing is sent",
+  },
+  aiFilesReady: { fr: "Sur cet ordinateur", en: "On this computer" },
+  aiFilesMissing: { fr: "{size} à télécharger", en: "{size} to download" },
+  aiFilesDownloading: { fr: "Téléchargement, {percent} %", en: "Downloading, {percent} %" },
+  aiFilesFailed: { fr: "Interrompu, {size} restants", en: "Stopped, {size} left" },
+  aiFilesUnsupported: { fr: "Bobine 0.6.6 ou plus", en: "Bobine 0.6.6 or later" },
+  aiDownload: { fr: "Télécharger", en: "Download" },
+  aiDownloadAgain: { fr: "Reprendre", en: "Resume" },
+  aiLast: { fr: "{frames} images, {lost} perdues", en: "{frames} frames, {lost} lost" },
+  fieldAiLast: { fr: "Dernier suivi", en: "Last run" },
+  aiRun: { fr: "Suivre le contour", en: "Track the outline" },
+  tipAiRun: {
+    fr: "Redessine le contour de l'objet à chaque image, de l'image affichée à la fin du clip, puis propose les images clés du masque",
+    en: "Redraws the object's outline on each frame, from the shown frame to the end of the clip, then offers the mask keyframes",
+  },
 } as const;
 
 export type TextKey = keyof typeof TEXTS;
@@ -565,3 +640,10 @@ export function formatDuration(seconds: number): string {
 
 /** Langue des textes (attribut `lang` du panneau). */
 export const LANG = french ? "fr" : "en";
+
+/** Taille lisible d'un téléchargement : « 64 Mo », « 850 Ko ». */
+export function formatBytes(bytes: number): string {
+  if (bytes >= 1e6)
+    return `${formatNumber(bytes / 1e6, bytes >= 1e7 ? 0 : 1)} ${french ? "Mo" : "MB"}`;
+  return `${Math.max(1, Math.round(bytes / 1e3))} ${french ? "Ko" : "KB"}`;
+}

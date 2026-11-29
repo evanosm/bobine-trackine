@@ -36,7 +36,15 @@ import {
   isAiStatus,
   mergeAiFrames,
 } from "./maskAi";
-import { sayAi } from "./text";
+import {
+  type AiAvailability,
+  type AiFeature,
+  availabilityOf,
+  fetchFeature,
+  onResourceProgress,
+  resourceStates,
+} from "./resources";
+import { type AiTextKey, sayAi } from "./text";
 
 /** Côté des images envoyées : EdgeTAM travaille en 1024 × 1024. */
 const BOX = 1024;
@@ -167,16 +175,55 @@ export async function runMaskAi(
   }
 }
 
-/** Branche « Masque (IA) » : messages du panneau (`mask-ai-check`, `mask-ai-run`). */
+/** Ce que l'espace peut dire de chaque usage de l'IA (fichiers prêts, à télécharger…). */
+export async function aiAvailability(): Promise<Record<AiFeature, AiAvailability>> {
+  const [status, states] = await Promise.all([aiStatus(), resourceStates()]);
+  return {
+    mask: availabilityOf("mask", states, status),
+    match: availabilityOf("match", states, status),
+  };
+}
+
+async function postStatus(): Promise<void> {
+  const [status, availability] = await Promise.all([aiStatus(), aiAvailability()]);
+  await bobine.post({ type: "mask-ai-status", status, availability }).catch(() => undefined);
+}
+
+const FETCH_ERRORS: Record<string, AiTextKey> = {
+  refused: "aiRefused",
+  wait: "aiRefused",
+  network: "aiNetwork",
+  cancelled: "aiCancelled",
+  disk_full: "aiDiskFull",
+  unknown_method: "aiNeedsUpdate",
+};
+
+/** Télécharge par Bobine les fichiers d'un usage (geste de l'utilisateur), puis redit l'état. */
+export async function fetchAi(feature: AiFeature): Promise<boolean> {
+  // L'avancement passe à l'espace, au plus quatre fois par seconde.
+  let last = 0;
+  const stop = onResourceProgress(() => {
+    if (Date.now() - last < 250) return;
+    last = Date.now();
+    void postStatus();
+  });
+  const error = await fetchFeature(feature);
+  stop();
+  await postStatus();
+  if (error === null) return true;
+  await bobine.ui
+    .notify("info", sayAi(FETCH_ERRORS[error] ?? "aiFetchFailed", { code: error }))
+    .catch(() => undefined);
+  return false;
+}
+
+/** Branche « Masque (IA) » : messages du panneau (`mask-ai-check`, `ai-fetch`, `mask-ai-run`). */
 export function registerMaskAi(): void {
   bobine.on("message", (data) => {
     const message = asMaskAiMessage(data);
     if (!message) return;
-    if (message.type === "mask-ai-check") {
-      void aiStatus().then((status) =>
-        bobine.post({ type: "mask-ai-status", status }).catch(() => undefined),
-      );
-    }
+    if (message.type === "mask-ai-check") void postStatus();
+    if (message.type === "ai-fetch") void fetchAi(message.feature);
     if (message.type === "mask-ai-run") {
       void context()
         .then((ctx) => (ctx ? runMaskAi(ctx, message) : undefined))

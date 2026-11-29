@@ -15,6 +15,7 @@ import {
   MAX_COMMANDS,
   transformPath,
 } from "../maskTrack";
+import { type AiAvailability, type AiFeature, isAvailability } from "./resources";
 
 /** Sommet rendu par le programme natif : pixels du lot, origine au coin, poignées relatives. */
 export type AiPathPoint = { x: number; y: number; ix: number; iy: number; ox: number; oy: number };
@@ -152,7 +153,10 @@ export function aiMaskCommands(
 
 /**
  * - `mask-ai-check` (panneau → logique) : la logique répond par `mask-ai-status` (`status`, `null`
- *   si le programme natif ne répond pas).
+ *   si le programme natif ne répond pas ; `availability` : ce que l'espace peut dire de chaque usage
+ *   de l'IA, `src/ml/resources.ts`). Elle le renvoie aussi pendant et après un téléchargement.
+ * - `ai-fetch` (panneau → logique, sur un geste de l'utilisateur) : télécharger les fichiers d'un
+ *   usage par Bobine (accord demandé par Bobine) ; erreur dite par une notification.
  * - `mask-ai-run` : suivre le masque `mask` du clip `clip` par l'IA, de `from` à `to` (secondes du
  *   média ; fin du clip si absent), `points` sommets, `fps` images analysées par seconde.
  * - `mask-ai-done` (logique → panneau) : fin d'un suivi (`frames` analysées, `lost` perdues,
@@ -160,7 +164,12 @@ export function aiMaskCommands(
  */
 export type MaskAiMessage =
   | { type: "mask-ai-check" }
-  | { type: "mask-ai-status"; status: AiStatus | null }
+  | {
+      type: "mask-ai-status";
+      status: AiStatus | null;
+      availability: Record<AiFeature, AiAvailability> | null;
+    }
+  | { type: "ai-fetch"; feature: AiFeature }
   | {
       type: "mask-ai-run";
       clip: string;
@@ -184,7 +193,21 @@ export function asMaskAiMessage(data: unknown): MaskAiMessage | null {
   const m = data as Record<string, unknown>;
   if (m.type === "mask-ai-check") return { type: "mask-ai-check" };
   if (m.type === "mask-ai-status") {
-    return { type: "mask-ai-status", status: isAiStatus(m.status) ? m.status : null };
+    const a = m.availability as Record<string, unknown> | null | undefined;
+    const availability =
+      a && isAvailability(a.mask) && isAvailability(a.match)
+        ? { mask: a.mask, match: a.match }
+        : null;
+    return {
+      type: "mask-ai-status",
+      status: isAiStatus(m.status) ? m.status : null,
+      availability,
+    };
+  }
+  if (m.type === "ai-fetch") {
+    return m.feature === "mask" || m.feature === "match"
+      ? { type: "ai-fetch", feature: m.feature }
+      : null;
   }
   if (typeof m.clip !== "string" || typeof m.mask !== "string") return null;
   if (m.type === "mask-ai-run" && typeof m.from === "number" && Number.isFinite(m.from)) {

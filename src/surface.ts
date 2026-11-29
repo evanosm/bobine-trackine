@@ -20,6 +20,31 @@ export type SurfaceState = "set" | "reliable" | "doubtful";
 /** La surface à un instant du média (secondes), `c` = confiance de 0 à 1. */
 export type SurfaceSample = { t: number; q: Quad; c: number; state: SurfaceState };
 
+/**
+ * Ce que le moteur cherche d'une image à l'autre (`motion` de `track_surface`) : la position seule,
+ * plus l'échelle et la rotation, plus le cisaillement, ou toute la perspective (défaut).
+ */
+export type SurfaceMotion = "translation" | "similarity" | "affine" | "perspective";
+export const SURFACE_MOTIONS: SurfaceMotion[] = [
+  "translation",
+  "similarity",
+  "affine",
+  "perspective",
+];
+
+/** Recherche d'un grand mouvement, en % du plus grand côté de l'image (défaut du moteur : 6 %). */
+export const SURFACE_SEARCH = 6;
+export const SURFACE_SEARCH_MAX = 40;
+/** Zones exclues au plus (le moteur en accepte 32), sommets par zone. */
+export const MAX_EXCLUDE = 16;
+export const MAX_EXCLUDE_POINTS = 64;
+
+/**
+ * Une zone exclue : un polygone DANS la surface, en coordonnées de la surface (0 à 1 de son bord
+ * gauche à son bord droit, de son haut à son bas) : elle suit la surface d'une image à l'autre.
+ */
+export type ExcludeZone = Vec2[];
+
 /** Ce que Trackine garde d'un suivi de surface (programme natif, `track_save`). */
 export type SurfaceData = {
   version: typeof SURFACE_FORMAT;
@@ -27,13 +52,94 @@ export type SurfaceData = {
   media: string;
   source: Size;
   samples: SurfaceSample[];
+  /** Réglages du suivi (absents des suivis gardés avant la 2.2 : valeurs par défaut). */
+  motion: SurfaceMotion;
+  search: number;
+  exclude: ExcludeZone[];
 };
 
 /** Clé du suivi de surface : celle du suivi de points du même clip (`trackKey`), marquée. */
 export const surfaceKey = (trackKey: string): string => `${trackKey}|surface`;
 
 export function emptySurface(clip: string, media: string, source: Size): SurfaceData {
-  return { version: SURFACE_FORMAT, clip, media, source, samples: [] };
+  return {
+    version: SURFACE_FORMAT,
+    clip,
+    media,
+    source,
+    samples: [],
+    motion: "perspective",
+    search: SURFACE_SEARCH,
+    exclude: [],
+  };
+}
+
+/** Le quadrilatère unité : la surface dans ses propres coordonnées. */
+const UNIT: Quad = [
+  { x: 0, y: 0 },
+  { x: 1, y: 0 },
+  { x: 1, y: 1 },
+  { x: 0, y: 1 },
+];
+
+/** Une zone exclue posée sur la surface `q` (pixels de la source). */
+export function zoneOnQuad(zone: ExcludeZone, q: Quad): Vec2[] {
+  const h = homographyOf(UNIT, q);
+  return h ? zone.map((p) => applyHomography(h, p)) : [];
+}
+
+/** Un polygone dessiné sur la surface `q` (pixels de la source), en coordonnées de la surface. */
+export function zoneFromQuad(polygon: Vec2[], q: Quad): ExcludeZone | null {
+  const h = homographyOf(q, UNIT);
+  if (!h || polygon.length < 3) return null;
+  const r = (v: number) => Math.round(v * 10_000) / 10_000;
+  return polygon.map((p) => {
+    const u = applyHomography(h, p);
+    return { x: r(u.x), y: r(u.y) };
+  });
+}
+
+/** Zones bien formées (3 à `MAX_EXCLUDE_POINTS` sommets finis), `MAX_EXCLUDE` au plus. */
+export function asZones(value: unknown): ExcludeZone[] | null {
+  if (!Array.isArray(value) || value.length > MAX_EXCLUDE) return null;
+  const zones: ExcludeZone[] = [];
+  for (const z of value as unknown[]) {
+    if (!Array.isArray(z) || z.length < 3 || z.length > MAX_EXCLUDE_POINTS) return null;
+    const points = z.map(asVec);
+    if (!points.every((p): p is Vec2 => p !== null)) return null;
+    zones.push(points);
+  }
+  return zones;
+}
+
+const clampSearch = (v: number) => Math.min(SURFACE_SEARCH_MAX, Math.max(1, v));
+
+/**
+ * Paramètres facultatifs de `track_surface` pour la surface `q` (pixels de la source) analysée
+ * dans un lot (`k` : pixels du lot par pixel de la source) : modèle, rayon de recherche et zones
+ * exclues en pixels du lot.
+ */
+export function surfaceParams(
+  data: Pick<SurfaceData, "motion" | "search" | "exclude">,
+  q: Quad,
+  k: { x: number; y: number },
+  lot: Size,
+): { motion: SurfaceMotion; search: number; exclude?: number[][][] } {
+  const search = Math.round((clampSearch(data.search) / 100) * Math.max(lot.width, lot.height));
+  const exclude = data.exclude
+    .map((zone) => zoneOnQuad(zone, q).map((p) => toLot(p, k)))
+    .filter((poly) => poly.length >= 3)
+    .map((poly) => poly.map((p) => [p.x, p.y]));
+  return { motion: data.motion, search, ...(exclude.length > 0 ? { exclude } : {}) };
+}
+
+/** Réglages d'un suivi gardé ou d'une vue : ceux qui sont bien formés, les défauts sinon. */
+function surfaceSettings(
+  d: Record<string, unknown>,
+): Pick<SurfaceData, "motion" | "search" | "exclude"> {
+  const motion = SURFACE_MOTIONS.find((m) => m === d.motion) ?? "perspective";
+  const search = isNumber(d.search) ? clampSearch(d.search) : SURFACE_SEARCH;
+  return { motion, search, exclude: asZones(d.exclude ?? []) ?? [] };
 }
 
 /** Surface posée par défaut : un rectangle au milieu de l'image, la moitié de sa largeur. */
@@ -86,11 +192,9 @@ export function asSurfaceData(value: unknown): SurfaceData | null {
     samples.push({ t: r.t, q, c: r.c, state });
   }
   return {
-    version: SURFACE_FORMAT,
-    clip: d.clip,
-    media: d.media,
-    source: { width: source.width, height: source.height },
+    ...emptySurface(d.clip, d.media, { width: source.width, height: source.height }),
     samples,
+    ...surfaceSettings(d),
   };
 }
 
@@ -199,6 +303,10 @@ export type SurfaceView = {
   c: number[];
   /** Une lettre par image : `s` posée, `r` fiable, `d` douteuse. */
   s: string;
+  /** Réglages du suivi (`SurfaceData`). */
+  motion: SurfaceMotion;
+  search: number;
+  exclude: ExcludeZone[];
 };
 
 /** Images gardées au plus dans une vue (une sur `n` au-delà ; les surfaces posées restent). */
@@ -217,6 +325,9 @@ export function surfaceView(data: SurfaceData): SurfaceView {
     q: kept.flatMap((s) => s.q.flatMap((p) => [Math.round(p.x * 10), Math.round(p.y * 10)])),
     c: kept.map((s) => Math.round(s.c * 100)),
     s: kept.map((s) => LETTER[s.state]).join(""),
+    motion: data.motion,
+    search: data.search,
+    exclude: data.exclude,
   };
 }
 
@@ -249,7 +360,7 @@ export function asSurfaceView(value: unknown): SurfaceView | null {
   if ((v.q as number[]).length !== n * 8 || (v.c as number[]).length !== n || v.s.length !== n) {
     return null;
   }
-  return value as SurfaceView;
+  return { ...(value as SurfaceView), ...surfaceSettings(v) };
 }
 
 // ── Messages ─────────────────────────────────────────────────────────────────────────────────
@@ -268,6 +379,12 @@ export type SurfaceMessage =
   | { type: "surface-set"; clip: string; t: number; q: Quad }
   | { type: "surface-run"; clip: string; direction: Direction; steps: number | null; from: number }
   | { type: "surface-apply"; clip: string; output: SurfaceOutput; at: number }
+  /** Modèle et recherche du suivi (seuls ceux donnés changent). */
+  | { type: "surface-settings"; clip: string; motion?: SurfaceMotion; search?: number }
+  /** Toutes les zones exclues (la liste remplace la précédente). */
+  | { type: "surface-exclude"; clip: string; exclude: ExcludeZone[] }
+  /** Retrouver la surface après une perte (XFeat), à partir de la dernière image sûre avant `from`. */
+  | { type: "surface-recover"; clip: string; from: number }
   | { type: "surface"; view: SurfaceView };
 
 function asSurfaceOutput(value: unknown): SurfaceOutput | null {
@@ -309,6 +426,23 @@ export function asSurfaceMessage(data: unknown): SurfaceMessage | null {
       const output = asSurfaceOutput(m.output);
       return output && isNumber(m.at) ? { type: "surface-apply", clip, output, at: m.at } : null;
     }
+    case "surface-settings": {
+      const motion = SURFACE_MOTIONS.find((x) => x === m.motion);
+      const search = isNumber(m.search) ? clampSearch(m.search) : undefined;
+      if (!motion && search === undefined) return null;
+      return {
+        type: "surface-settings",
+        clip,
+        ...(motion ? { motion } : {}),
+        ...(search !== undefined ? { search } : {}),
+      };
+    }
+    case "surface-exclude": {
+      const exclude = asZones(m.exclude);
+      return exclude ? { type: "surface-exclude", clip, exclude } : null;
+    }
+    case "surface-recover":
+      return isNumber(m.from) ? { type: "surface-recover", clip, from: m.from } : null;
     default:
       return null;
   }
@@ -473,4 +607,92 @@ export function simplifyPaths(samples: Sample<BezierPath>[], max: number): Sampl
     if (last && kept[kept.length - 1] !== last) kept.push(last);
   }
   return kept;
+}
+
+// ── Retrouver une surface perdue (XFeat) ─────────────────────────────────────────────────────
+
+/** Correspondances cohérentes au moins pour croire une surface retrouvée. */
+export const RECOVER_MIN_INLIERS = 12;
+/** Part des correspondances de la surface que l'homographie doit expliquer. */
+export const RECOVER_MIN_RATIO = 0.3;
+
+/** La dernière surface sûre (posée ou suivie, pas portée par la prédiction) jusqu'à `from`. */
+export function recoverAnchor(
+  samples: SurfaceSample[],
+  from: number,
+  tolerance: number,
+): SurfaceSample | null {
+  let best: SurfaceSample | null = null;
+  for (const s of samples) {
+    if (s.state !== "doubtful" && s.t <= from + tolerance && (!best || s.t > best.t)) best = s;
+  }
+  return best;
+}
+
+/** Aire signée d'un quadrilatère (positive dans le sens des coins). */
+function signedArea(q: Quad): number {
+  return (
+    q.reduce((sum, a, i) => {
+      const b = q[(i + 1) % 4] as Vec2;
+      return sum + a.x * b.y - b.x * a.y;
+    }, 0) / 2
+  );
+}
+
+/** Quatre coins dans le même sens de rotation : le quadrilatère ne se croise pas. */
+function convex(q: Quad): boolean {
+  let sign = 0;
+  for (let i = 0; i < 4; i++) {
+    const a = q[i] as Vec2;
+    const b = q[(i + 1) % 4] as Vec2;
+    const c = q[(i + 2) % 4] as Vec2;
+    const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+    if (Math.abs(cross) < 1e-9) return false;
+    if (sign !== 0 && Math.sign(cross) !== sign) return false;
+    sign = Math.sign(cross);
+  }
+  return true;
+}
+
+/**
+ * La surface retrouvée par une paire de `ml_match` (avec `within`) : les coins `quad` de l'image
+ * `a` passés par l'homographie a → b, si assez de correspondances la portent et si la forme reste
+ * plausible (convexe, même sens, aire entre le quart et le quadruple).
+ */
+export function recoveredQuad(
+  pair: { homography?: number[]; inliers?: number; matches: unknown[] },
+  quad: Quad,
+): Quad | null {
+  const h = pair.homography;
+  const inliers = pair.inliers ?? 0;
+  if (h?.length !== 9 || !h.every(Number.isFinite)) return null;
+  if (inliers < RECOVER_MIN_INLIERS || inliers < RECOVER_MIN_RATIO * pair.matches.length) {
+    return null;
+  }
+  const s = h[8] || 1;
+  const moved = quad.map((p) =>
+    applyHomography(
+      h.map((v) => v / s),
+      p,
+    ),
+  ) as Quad;
+  if (!moved.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)) || !convex(moved)) {
+    return null;
+  }
+  const before = signedArea(quad);
+  const after = signedArea(moved);
+  if (Math.sign(before) !== Math.sign(after)) return null;
+  const ratio = Math.abs(after / (before || 1));
+  return ratio >= 0.25 && ratio <= 4 ? moved : null;
+}
+
+/** La première image où la surface est retrouvée, parmi les paires rangées dans l'ordre du temps. */
+export function firstRecovery<
+  P extends { b: number; tb: number; homography?: number[]; inliers?: number; matches: unknown[] },
+>(pairs: P[], quad: Quad): { pair: P; quad: Quad } | null {
+  for (const pair of [...pairs].sort((x, y) => x.b - y.b)) {
+    const found = recoveredQuad(pair, quad);
+    if (found) return { pair, quad: found };
+  }
+  return null;
 }

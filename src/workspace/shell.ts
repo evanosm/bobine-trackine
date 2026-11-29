@@ -83,7 +83,7 @@ import {
   undoStep,
 } from "../undo";
 import { asWorkspaceMessage, type SummaryItem, WORKSPACE } from "../workspaceMessages";
-import type { PanelTool } from "./tool";
+import type { PanelTool, SubLayer } from "./tool";
 
 // ── Outils ───────────────────────────────────────────────────────────────────────────────────
 let tools: PanelTool[] = [];
@@ -306,6 +306,7 @@ const MODE_TEXT: Record<EditMode, TextKey> = {
   select: "modeSelect",
   point: "modePoint",
   surface: "modeSurface",
+  exclude: "modeExclude",
   hand: "modeHand",
   zoom: "modeZoom",
 };
@@ -389,13 +390,18 @@ function setupCommon(): void {
   setupKeys();
 }
 
+/** L'outil ne suit que d'un coup jusqu'au bout du clip (`PanelTool.wholeClip`). */
+function isWhole(tool: PanelTool): boolean {
+  return typeof tool.wholeClip === "function" ? tool.wholeClip() : tool.wholeClip === true;
+}
+
 function analyze(direction: Direction, steps: number | null): void {
   const tool = activeTool();
   if (!tool?.analyze || state.busy || layerLocked()) return;
-  if (tool.wholeClip && (direction !== "forward" || steps !== null)) return;
+  if (isWhole(tool) && (direction !== "forward" || steps !== null)) return;
   if (tool.canAnalyze && !tool.canAnalyze()) return;
   // Le résultat d'une analyse s'annule d'un bloc ; celle de tout le clip (caméra, plan), pas du tout.
-  if (tool.wholeClip) noStep();
+  if (isWhole(tool)) noStep();
   else recordStep(say("stepAnalyze"));
   tool.analyze(direction, steps);
 }
@@ -431,11 +437,14 @@ function setupFormSteps(): void {
 
 // ── Outils d'édition ─────────────────────────────────────────────────────────────────────────
 /** Outil d'édition : poser un point ou dessiner une surface amène sur le calque qui va avec. */
-function setMode(mode: EditMode): void {
+export function setMode(mode: EditMode): void {
   const t = state.target;
-  if ((mode === "point" || mode === "surface") && t?.action !== "stabilize") return;
+  const onVideo = mode === "point" || mode === "surface" || mode === "exclude";
+  if (onVideo && t?.action !== "stabilize") return;
   if (mode === "point" && state.tool !== "track") chooseLayer(layerId("track"));
-  if (mode === "surface" && state.tool !== "surface") chooseLayer(layerId("surface"));
+  if ((mode === "surface" || mode === "exclude") && state.tool !== "surface") {
+    chooseLayer(layerId("surface"));
+  }
   state.mode = mode;
   draw();
 }
@@ -446,7 +455,8 @@ function drawModes(): void {
   for (const button of root.querySelectorAll<HTMLButtonElement>("#modes [data-mode]")) {
     const mode = button.dataset.mode;
     button.setAttribute("aria-pressed", String(mode === state.mode));
-    button.disabled = !state.target || ((mode === "point" || mode === "surface") && !video);
+    const onVideo = mode === "point" || mode === "surface" || mode === "exclude";
+    button.disabled = !state.target || (onVideo && !video);
   }
 }
 
@@ -600,7 +610,7 @@ function chooseLayer(id: string): void {
   // Poser un point ou dessiner une surface n'a de sens que sur leur calque.
   if (
     (state.mode === "point" && tool.id !== "track") ||
-    (state.mode === "surface" && tool.id !== "surface")
+    ((state.mode === "surface" || state.mode === "exclude") && tool.id !== "surface")
   ) {
     state.mode = "select";
   }
@@ -868,7 +878,10 @@ function layerRow(layer: Layer, active: boolean, span: Span): HTMLDivElement {
   const range = document.createElement("span");
   range.className = "layer-range";
   range.textContent = rangeText(layer, span);
-  if (layer.doubtful > 0 || layer.status === "failed" || layer.status === "rotation_only") {
+  // Une surface « douteuse » est portée par la prédiction (cachée), pas mal mesurée : dit à part.
+  if (layer.kind === "surface" && layer.doubtful > 0) {
+    range.title = say("stateCarried", { count: layer.doubtful });
+  } else if (layer.doubtful > 0 || layer.status === "failed" || layer.status === "rotation_only") {
     range.dataset.tone = "warn";
     if (layer.doubtful > 0) range.title = say("stateDoubtful", { count: layer.doubtful });
   }
@@ -904,6 +917,34 @@ function layerRow(layer: Layer, active: boolean, span: Span): HTMLDivElement {
   return li;
 }
 
+const REMOVE = '<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>';
+
+/** Ligne d'un calque enfant (zone exclue) : en retrait, sa couleur en creux, « Retirer ». */
+function subRow(sub: SubLayer, parent: Layer): HTMLDivElement {
+  const li = document.createElement("div");
+  li.className = "layer sub";
+  li.role = "option";
+  li.tabIndex = -1;
+  li.setAttribute("aria-selected", String(sub.selected));
+  li.style.setProperty("--swatch", `var(--layer-${LAYER_COLORS[parent.color] ?? "blue"})`);
+  if (!parent.visible) li.dataset.hidden = "";
+  const swatch = document.createElement("span");
+  swatch.className = "swatch";
+  const label = document.createElement("span");
+  label.className = "layer-name";
+  label.textContent = sub.name;
+  const remove = iconButton(REMOVE, say("excludeRemove"), false);
+  remove.disabled = parent.locked || state.busy;
+  remove.addEventListener("click", (e) => {
+    e.stopPropagation();
+    recordStep(say("excludeRemove"));
+    sub.remove();
+  });
+  li.append(swatch, label, document.createElement("span"), document.createElement("span"), remove);
+  li.addEventListener("click", () => sub.select());
+  return li;
+}
+
 /** Ligne unique d'un texte posé sur la vidéo : « Accrocher le texte ». */
 function textRow(): HTMLDivElement {
   const li = document.createElement("div");
@@ -928,7 +969,15 @@ function drawLayers(): void {
   const current = activeLayerId();
   if (!t || !span) layerList.replaceChildren();
   else if (!video) layerList.replaceChildren(textRow());
-  else layerList.replaceChildren(...layers.map((l) => layerRow(l, l.id === current, span)));
+  else {
+    const subs = activeTool()?.subLayers?.() ?? [];
+    layerList.replaceChildren(
+      ...layers.flatMap((l) => {
+        const row = layerRow(l, l.id === current, span);
+        return l.id === current ? [row, ...subs.map((s) => subRow(s, l))] : [row];
+      }),
+    );
+  }
   const addable = video ? addableLayers(layers, clipMasks()) : [];
   const masks = clipMasks();
   fillSelect(addEl, [
@@ -1046,7 +1095,7 @@ export function draw(): void {
     Boolean(t && tool?.analyze) && !state.busy && !layerLocked() && (tool?.canAnalyze?.() ?? true);
   for (const [id, , direction, steps] of ANALYZE) {
     const whole = direction === "forward" && steps === null;
-    $<HTMLButtonElement>(id).disabled = !can || (Boolean(tool?.wholeClip) && !whole);
+    $<HTMLButtonElement>(id).disabled = !can || (tool !== undefined && isWhole(tool) && !whole);
   }
   $<HTMLButtonElement>("stop").disabled = !state.busy;
   for (const id of ["zoom-out", "zoom-in", "fit"]) $<HTMLButtonElement>(id).disabled = !t;
@@ -1503,18 +1552,32 @@ function renderTimebar(): void {
     const top = (RULER + 3 + i * LANE) * r;
     const color = themeColor(layer.color);
     const active = layer.id === current;
+    // Images portées par la prédiction : à part, en trait creux (rien n'y a été mesuré).
+    const carried = active && timeline ? (timeline.carried ?? []) : [];
+    const measured = (timeline?.tracked ?? []).filter(
+      (t) => !carried.some((c) => Math.abs(c - t) < 1e-6),
+    );
     const ranges =
-      active && timeline
-        ? trackedRanges(timeline.tracked, span.fps)
-        : layer.range
-          ? [layer.range]
-          : [];
+      active && timeline ? trackedRanges(measured, span.fps) : layer.range ? [layer.range] : [];
     // Calque choisi : un trait plein de 4 px ; les autres, 2 px.
     const thick = (active ? 4 : 2) * r;
     ctx.fillStyle = color;
     for (const range of ranges) {
       const w = Math.max(frameW, x(range.to) - x(range.from) + frameW);
       ctx.fillRect(x(range.from), top + 4 * r - thick / 2, w, thick);
+    }
+    if (carried.length > 0) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = r;
+      for (const range of trackedRanges(carried, span.fps)) {
+        const w = Math.max(frameW, x(range.to) - x(range.from) + frameW);
+        ctx.strokeRect(
+          Math.round(x(range.from)) + 0.5 * r,
+          Math.round(top + 4 * r - thick / 2) + 0.5 * r,
+          Math.max(r, Math.round(w) - r),
+          thick - r,
+        );
+      }
     }
     ctx.globalAlpha = 1;
     if (active && timeline) {
@@ -1573,6 +1636,11 @@ function renderTimebar(): void {
     ctx.fillStyle = cssColor("--warn", "#e5b53d");
     for (const t of timeline.doubtful) {
       ctx.fillRect(x(t), curveBottom - 3 * r, Math.max(r, frameW), 3 * r);
+    }
+    // Portées par la prédiction : un trait discret, ce n'est pas une mesure douteuse.
+    ctx.fillStyle = muted;
+    for (const t of timeline.carried ?? []) {
+      ctx.fillRect(x(t), curveBottom - r, Math.max(r, frameW), r);
     }
   }
 

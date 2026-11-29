@@ -12,6 +12,8 @@ import { cornerPinSupported, quadPinCommands } from "../cornerPin";
 import { formatNumber, say } from "../i18n";
 import type { Sample } from "../keyframes";
 import { bobineEngines, scriptUrl } from "../manifest";
+import { aiMatch } from "../ml/match";
+import { aiAvailability, fetchAi } from "../ml/run";
 import {
   type Found,
   fileName,
@@ -32,13 +34,17 @@ import {
   asSurfaceData,
   asSurfaceMessage,
   emptySurface,
+  firstRecovery,
+  fromLot,
   hasSurfaceAfter,
   homographyOf,
   lotScale,
   mergeSurface,
   nearestSurface,
+  type Quad,
   quadCenter,
   quadMotion,
+  recoverAnchor,
   type SurfaceData,
   type SurfaceMessage,
   type SurfaceOutput,
@@ -47,6 +53,7 @@ import {
   simplifyPaths,
   surfaceAt,
   surfaceKey,
+  surfaceParams,
   surfaceView,
   toLot,
   warpPath,
@@ -216,6 +223,7 @@ async function surfaceRun(
         const l = toLot(p, k);
         return [l.x, l.y];
       }),
+      ...surfaceParams(session.data, here.q, k, frames),
     });
     setBusy(false);
     const samples = mergeSurface(
@@ -364,6 +372,93 @@ async function surfaceApply(
   if (applied) await bobine.ui.notify("ok", say("cornersDone"));
 }
 
+/** Fenêtre où l'on cherche la surface perdue, après la dernière image sûre (secondes). */
+const RECOVER_SECONDS = 4;
+
+/** Fichiers de XFeat prêts, téléchargés au besoin (le clic sur « Retrouver » vaut geste). */
+async function matchReady(): Promise<boolean> {
+  const { match } = await aiAvailability();
+  if (match.state === "ready") return true;
+  if (match.state === "unsupported") {
+    await bobine.ui.notify("info", say("recoverUnsupported"));
+    return false;
+  }
+  if (!(await fetchAi("match"))) return false;
+  return (await aiAvailability()).match.state === "ready";
+}
+
+/**
+ * Retrouve la surface après une perte : la dernière surface sûre jusqu'à `from` est cherchée dans
+ * les images qui suivent (correspondances XFeat dans la surface, homographie par RANSAC), la
+ * première image où elle se retrouve est posée, puis le suivi classique repart de là.
+ */
+async function surfaceRecover(ctx: Context, clipId: string, from: number): Promise<void> {
+  if (isBusy()) return bobine.ui.notify("info", say("busy"));
+  const found = await sessionFor(ctx, clipId);
+  if ("reason" in found) return bobine.ui.notify("info", say(found.reason));
+  const { session, video, media } = found;
+  const { fps: mediaFps, tolerance } = mediaRate(media);
+  const range = clipRange(video);
+  const anchor = recoverAnchor(session.data.samples, from, tolerance);
+  if (!anchor) return bobine.ui.notify("info", say("noSurfaceHere"));
+  const end = Math.min(range.end, anchor.t + RECOVER_SECONDS);
+  if (end - anchor.t < 1.5 / mediaFps) return bobine.ui.notify("info", say("nothingToTrack"));
+  if (!(await matchReady())) return;
+  const plan = trackPlan(session.data.source, end - anchor.t, Math.min(mediaFps, 30));
+  // 64 paires au plus par appel : la cadence baisse sur la fenêtre si besoin.
+  const fps = Math.min(plan.fps, Math.floor(64 / (end - anchor.t)));
+  beginJob({
+    clip: clipId,
+    name: fileName(media.path) || clipId,
+    action: "surface",
+    progress: null,
+    started: Date.now(),
+    cancelling: false,
+  });
+  let at: number | null = null;
+  try {
+    const frames = await bobine.media.frames({
+      media: media.id,
+      from: anchor.t,
+      to: end,
+      width: plan.box,
+      height: plan.box,
+      format: "gray",
+      fps,
+    });
+    computing();
+    const k = lotScale(session.data.source, frames);
+    const quad = anchor.q.map((p) => toLot(p, k)) as Quad;
+    const pairs: [number, number][] = [];
+    for (let i = 1; i < Math.min(frames.count, 65); i++) pairs.push([0, i]);
+    const matched = await aiMatch({ frames: frames.header, pairs, within: quad });
+    setBusy(false);
+    const hit = firstRecovery(matched, quad);
+    if (!hit) {
+      await bobine.ui.notify("info", say("recoverNotFound", { seconds: RECOVER_SECONDS }));
+      return;
+    }
+    at = snapTime(hit.pair.tb, mediaFps);
+    const q = hit.quad.map((p) => fromLot(p, k)) as Quad;
+    const c = Math.min(1, (hit.pair.inliers ?? 0) / Math.max(1, hit.pair.matches.length));
+    const kept = session.data.samples.filter((s) => Math.abs(s.t - (at ?? 0)) > tolerance);
+    const samples = [...kept, { t: at, q, c, state: "reliable" as const }].sort(
+      (a, b) => a.t - b.t,
+    );
+    change(session, { ...session.data, samples });
+  } catch (error) {
+    if (isCancelled() || error instanceof Cancelled) {
+      await bobine.ui.notify("info", say("runCancelled"));
+    } else if (error instanceof BobineError && error.code === "ml_missing") {
+      await bobine.ui.notify("info", say("recoverUnsupported"));
+    } else await explain(error);
+  } finally {
+    if (isBusy()) setBusy(false);
+  }
+  // Retrouvée : le suivi classique reprend de cette image, affiné au sous-pixel.
+  if (at !== null) await surfaceRun(ctx, clipId, "forward", null, at);
+}
+
 async function onSurfaceMessage(message: SurfaceMessage): Promise<void> {
   if (message.type === "surface") return;
   const ctx = await context();
@@ -374,10 +469,18 @@ async function onSurfaceMessage(message: SurfaceMessage): Promise<void> {
   if (message.type === "surface-apply") {
     return surfaceApply(ctx, message.clip, message.output, message.at);
   }
+  if (message.type === "surface-recover") return surfaceRecover(ctx, message.clip, message.from);
   const found = await sessionFor(ctx, message.clip);
   if ("reason" in found) return;
   const { session, media } = found;
   if (message.type === "surface-open") return show(session);
+  if (message.type === "surface-settings") {
+    const { motion = session.data.motion, search = session.data.search } = message;
+    return change(session, { ...session.data, motion, search });
+  }
+  if (message.type === "surface-exclude") {
+    return change(session, { ...session.data, exclude: message.exclude });
+  }
   // Surface posée ou corrigée à une image : si elle avait été suivie après, le suivi repart de là.
   const { fps, tolerance } = mediaRate(media);
   const t = snapTime(message.t, fps);

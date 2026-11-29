@@ -7,6 +7,7 @@ import {
   asSurfaceMessage,
   defaultQuad,
   emptySurface,
+  firstRecovery,
   fromLot,
   hasSurfaceAfter,
   homographyOf,
@@ -15,15 +16,20 @@ import {
   type Quad,
   quadCenter,
   quadMotion,
+  recoverAnchor,
+  recoveredQuad,
   type SurfaceSample,
   samplesOfView,
   setSurface,
   simplifyPaths,
   surfaceAt,
   surfaceKey,
+  surfaceParams,
   surfaceView,
   toLot,
   warpPath,
+  zoneFromQuad,
+  zoneOnQuad,
 } from "../src/surface";
 import { sequence, videoClip } from "./fixtures";
 
@@ -264,5 +270,107 @@ describe("suivre une surface : géométrie des sorties", () => {
       typeof k.prop === "object" && "effect" in k.prop ? k.prop.effect.param : "";
     expect(keys.filter((k) => param(k) === "tl_x").map((k) => k.value)).toEqual([0, 30]);
     expect(keys.filter((k) => param(k) === "br_y").map((k) => k.value)).toEqual([0, 0]);
+  });
+});
+
+describe("suivre une surface : réglages, zones exclues, surface retrouvée", () => {
+  it("relit un suivi gardé avant la 2.2 avec le modèle perspective et rien d'exclu", () => {
+    const old = { version: 1, clip: "c1", media: "m1", source: SOURCE, samples: [] };
+    expect(asSurfaceData(old)).toMatchObject({ motion: "perspective", search: 6, exclude: [] });
+    const set = { ...old, motion: "affine", search: 99, exclude: [[{ x: 0, y: 0 }]] };
+    // Recherche bornée, zone de moins de trois sommets écartée.
+    expect(asSurfaceData(set)).toMatchObject({ motion: "affine", search: 40, exclude: [] });
+  });
+
+  it("garde une zone exclue attachée à la surface quand elle bouge", () => {
+    const q = square(100, 100, 200);
+    const drawn = [
+      { x: 150, y: 150 },
+      { x: 250, y: 150 },
+      { x: 200, y: 250 },
+    ];
+    const zone = zoneFromQuad(drawn, q);
+    expect(zone).toEqual([
+      { x: 0.25, y: 0.25 },
+      { x: 0.75, y: 0.25 },
+      { x: 0.5, y: 0.75 },
+    ]);
+    const moved = zoneOnQuad(zone ?? [], square(300, 120, 400));
+    expect(moved[0]?.x).toBeCloseTo(400);
+    expect(moved[2]?.y).toBeCloseTo(420);
+  });
+
+  it("passe modèle, recherche et zones au programme natif en pixels du lot", () => {
+    const q = square(0, 0, 1000);
+    const data = {
+      motion: "similarity" as const,
+      search: 10,
+      exclude: [
+        [
+          { x: 0, y: 0 },
+          { x: 0.5, y: 0 },
+          { x: 0.5, y: 0.5 },
+        ],
+      ],
+    };
+    const params = surfaceParams(data, q, { x: 0.5, y: 0.5 }, { width: 960, height: 540 });
+    expect(params.motion).toBe("similarity");
+    expect(params.search).toBe(96);
+    expect(params.exclude?.[0]?.[1]?.[0]).toBeCloseTo(249.75);
+    expect(surfaceParams({ ...data, exclude: [] }, q, { x: 1, y: 1 }, SOURCE)).not.toHaveProperty(
+      "exclude",
+    );
+  });
+
+  it("lit les messages de réglage, de zones et de reprise, et refuse le reste", () => {
+    expect(asSurfaceMessage({ type: "surface-settings", clip: "c", motion: "affine" })).toEqual({
+      type: "surface-settings",
+      clip: "c",
+      motion: "affine",
+    });
+    expect(asSurfaceMessage({ type: "surface-settings", clip: "c", motion: "fish" })).toBeNull();
+    expect(asSurfaceMessage({ type: "surface-exclude", clip: "c", exclude: [] })).toEqual({
+      type: "surface-exclude",
+      clip: "c",
+      exclude: [],
+    });
+    expect(asSurfaceMessage({ type: "surface-recover", clip: "c", from: 2 })).toEqual({
+      type: "surface-recover",
+      clip: "c",
+      from: 2,
+    });
+  });
+
+  it("repart de la dernière surface sûre, pas de celle portée par la prédiction", () => {
+    const samples = [
+      sample(0, square(0, 0, 10), "set"),
+      sample(1, square(1, 0, 10)),
+      sample(2, square(2, 0, 10), "doubtful"),
+    ];
+    expect(recoverAnchor(samples, 3, 0.01)?.t).toBe(1);
+    expect(recoverAnchor(samples, 0.5, 0.01)?.t).toBe(0);
+    expect(recoverAnchor([], 3, 0.01)).toBeNull();
+  });
+
+  it("croit une surface retrouvée seulement si assez de correspondances la portent", () => {
+    const q = square(100, 100, 100);
+    const shift = [1, 0, 50, 0, 1, 20, 0, 0, 1];
+    const matches = new Array(40).fill(0);
+    const found = recoveredQuad({ homography: shift, inliers: 30, matches }, q);
+    expect(found?.[0]).toEqual({ x: 150, y: 120 });
+    expect(recoveredQuad({ homography: shift, inliers: 8, matches }, q)).toBeNull();
+    const many = new Array(60).fill(0);
+    expect(recoveredQuad({ homography: shift, inliers: 13, matches: many }, q)).toBeNull();
+    // Retournée (miroir) ou écrasée : refusée.
+    const mirror = [-1, 0, 400, 0, 1, 0, 0, 0, 1];
+    expect(recoveredQuad({ homography: mirror, inliers: 30, matches }, q)).toBeNull();
+    const crush = [0.1, 0, 0, 0, 0.1, 0, 0, 0, 1];
+    expect(recoveredQuad({ homography: crush, inliers: 30, matches }, q)).toBeNull();
+    const pairs = [
+      { b: 3, tb: 0.3, homography: shift, inliers: 30, matches },
+      { b: 1, tb: 0.1, inliers: 0, matches },
+      { b: 2, tb: 0.2, homography: shift, inliers: 30, matches },
+    ];
+    expect(firstRecovery(pairs, q)?.pair.b).toBe(2);
   });
 });

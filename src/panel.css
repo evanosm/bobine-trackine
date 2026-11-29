@@ -445,6 +445,24 @@ svg .dot {
   color: var(--warn);
 }
 
+/* Calque enfant (zone exclue) : en retrait, sa couleur en creux. */
+.layer.sub {
+  padding-left: 30px;
+  color: var(--muted);
+}
+
+.layer.sub .swatch {
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--swatch);
+  background: transparent;
+  cursor: default;
+}
+
+.layer.sub[aria-selected="true"] {
+  color: var(--fg);
+}
+
 .layer[data-hidden] .layer-name,
 .layer[data-hidden] .swatch {
   opacity: 0.45;
@@ -469,7 +487,8 @@ svg .dot {
 }
 
 .ws[data-mode="point"] .frame,
-.ws[data-mode="surface"] .frame {
+.ws[data-mode="surface"] .frame,
+.ws[data-mode="exclude"] .frame {
   cursor: crosshair;
 }
 

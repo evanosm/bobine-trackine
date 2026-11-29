@@ -200,8 +200,8 @@ export type KeyAction =
   | { type: "redo" };
 
 /** Outils d'édition de la barre du haut : ce que fait un clic sur l'image. */
-export type EditMode = "select" | "point" | "surface" | "hand" | "zoom";
-export const EDIT_MODES: EditMode[] = ["select", "point", "surface", "hand", "zoom"];
+export type EditMode = "select" | "point" | "surface" | "exclude" | "hand" | "zoom";
+export const EDIT_MODES: EditMode[] = ["select", "point", "surface", "exclude", "hand", "zoom"];
 
 /**
  * Raccourcis à une lettre, libres dans Bobine (V y choisit aussi l'outil de sélection) : la lettre
@@ -211,6 +211,7 @@ export const MODE_KEYS: Record<EditMode, string> = {
   select: "v",
   point: "a",
   surface: "s",
+  exclude: "c",
   hand: "h",
   zoom: "z",
 };

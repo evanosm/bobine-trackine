@@ -19,6 +19,11 @@ export type Timeline = {
   tracked: number[];
   /** Instants douteux (marqués sous la courbe). */
   doubtful: number[];
+  /**
+   * Instants portés par la prédiction (surface cachée, aucune mesure) : sur la ligne du calque en
+   * trait creux, pas en plein. Ils restent dans `tracked`.
+   */
+  carried?: number[];
   /** Instants posés ou corrigés à la main (losanges sur la ligne du calque). */
   keys: number[];
 };
@@ -28,8 +33,11 @@ export interface PanelTool {
   id: Action;
   /** L'outil a des préréglages (`PRESETS[id]`) : la coquille remplit son champ « Préréglage ». */
   presets?: boolean;
-  /** Le suivi part d'un coup sur tout le clip (caméra, stabilisation) : seul « en avant » sert. */
-  wholeClip?: boolean;
+  /**
+   * Le suivi part d'un coup jusqu'au bout du clip, sans étape d'annulation (caméra, stabilisation,
+   * masque par IA) : seul « en avant » sert. Une fonction quand cela dépend d'un réglage.
+   */
+  wholeClip?: boolean | (() => boolean);
   /** Une fois : textes fixes, listes, écouteurs de ses champs et du pointeur sur l'image. */
   setup(): void;
   /** Les capacités de Bobine sont connues (`state.canNull`). */
@@ -42,6 +50,8 @@ export interface PanelTool {
   chosen?(): void;
   /** L'espace s'ouvre sur cet outil (commande, calque choisi) : un masque précis, par exemple. */
   focus?(focus: Focus): void;
+  /** Lignes sous le calque de l'outil quand il est choisi (zones exclues de la surface). */
+  subLayers?(): SubLayer[];
   /** Id du calque montré (`layerId`), s'il dépend de l'outil (un masque précis) ; `null` : aucun. */
   layer?(): string | null;
   /** Pose les champs et le bouton principal pour l'outil actif (cible dans `state.target`). */
@@ -70,3 +80,12 @@ export interface PanelTool {
   /** Message de la logique ; vrai si l'outil l'a traité. */
   onMessage?(data: unknown): boolean;
 }
+
+/** Une ligne sous le calque choisi, tenue par son outil (une zone exclue de la surface). */
+export type SubLayer = {
+  id: string;
+  name: string;
+  selected: boolean;
+  select(): void;
+  remove(): void;
+};
