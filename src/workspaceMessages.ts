@@ -44,7 +44,11 @@ export type WorkspaceMessage =
   | { type: "focus"; focus: Focus }
   | { type: "summary-get"; clip: string }
   | { type: "summary"; clip: string; items: SummaryItem[] }
-  | { type: "layer-clear"; clip: string; tool: KeptTool; mask: string | null };
+  | { type: "layer-clear"; clip: string; tool: KeptTool; mask: string | null }
+  /** Une étape d'annulation commence (`null` : ce qui suit ne s'annule pas). */
+  | { type: "history-step"; id: string | null }
+  /** Annuler ou refaire l'étape `id` dans les suivis gardés par la logique. */
+  | { type: "history"; op: "undo" | "redo"; id: string };
 
 const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const isAction = (v: unknown): v is Action => ACTIONS.includes(v as Action);
@@ -93,6 +97,17 @@ export function asWorkspaceMessage(data: unknown): WorkspaceMessage | null {
   if (m.type === "summary" && typeof m.clip === "string" && Array.isArray(m.items)) {
     const items = m.items.map(asItem).filter((i) => i !== null);
     return { type: "summary", clip: m.clip, items };
+  }
+  if (m.type === "history-step" && (m.id === null || (typeof m.id === "string" && m.id))) {
+    return { type: "history-step", id: m.id };
+  }
+  if (
+    m.type === "history" &&
+    (m.op === "undo" || m.op === "redo") &&
+    typeof m.id === "string" &&
+    m.id
+  ) {
+    return { type: "history", op: m.op, id: m.id };
   }
   if (m.type === "layer-clear" && typeof m.clip === "string") {
     const tool = KEPT.find((k) => k === m.tool);

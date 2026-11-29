@@ -8,6 +8,7 @@
 import {
   activeSequence,
   applyTheme,
+  BobineError,
   bobine,
   type Project,
   type Selection,
@@ -72,6 +73,15 @@ import {
 } from "../stageGeometry";
 import { panelTarget, type Target } from "../target";
 import type { Direction } from "../trackMessages";
+import {
+  EMPTY_STACK,
+  merges,
+  pushStep,
+  redoStep,
+  type Step,
+  type UndoStack,
+  undoStep,
+} from "../undo";
 import { asWorkspaceMessage, type SummaryItem, WORKSPACE } from "../workspaceMessages";
 import type { PanelTool } from "./tool";
 
@@ -350,8 +360,11 @@ function setupCommon(): void {
     });
   }
   $("form").addEventListener("submit", (e) => e.preventDefault());
+  setupFormSteps();
   runEl.addEventListener("click", () => {
     if (!state.target || state.busy) return;
+    // Une proposition va dans l'historique de Bobine, pas dans celui de l'espace.
+    noStep();
     activeTool()?.run();
   });
   $("time-prev").addEventListener("click", () => step(-1));
@@ -362,7 +375,9 @@ function setupCommon(): void {
   addEl.addEventListener("change", () => {
     const id = addEl.value;
     addEl.value = "";
-    if (id) chooseLayer(id);
+    if (!id) return;
+    recordStep(say("layerAdd"));
+    chooseLayer(id);
   });
   removeEl.addEventListener("click", removeLayerAsked);
   // La taille affichée change (scène redimensionnée) : on redessine à la bonne résolution.
@@ -379,7 +394,39 @@ function analyze(direction: Direction, steps: number | null): void {
   if (!tool?.analyze || state.busy || layerLocked()) return;
   if (tool.wholeClip && (direction !== "forward" || steps !== null)) return;
   if (tool.canAnalyze && !tool.canAnalyze()) return;
+  // Le résultat d'une analyse s'annule d'un bloc ; celle de tout le clip (caméra, plan), pas du tout.
+  if (tool.wholeClip) noStep();
+  else recordStep(say("stepAnalyze"));
   tool.analyze(direction, steps);
+}
+
+/**
+ * Les champs des onglets : chaque changement est une étape (une saisie dans un même champ n'en fait
+ * qu'une), notée AVANT que l'outil ne le traite (écoute en capture). Un champ `data-local` (choix
+ * de sortie, gardé par l'outil seulement) n'en fait pas ; un bouton `data-nostep` lance ce qui ne
+ * s'annule pas.
+ */
+function setupFormSteps(): void {
+  const form = $("form");
+  const onField = (e: Event) => {
+    const el = e.target;
+    if (!(el instanceof HTMLInputElement || el instanceof HTMLSelectElement)) return;
+    if (el.closest("[data-local]")) return;
+    const label = el.closest(".row")?.querySelector(".label")?.textContent ?? say("stepSetting");
+    recordStep(label, el.id);
+  };
+  form.addEventListener("input", onField, { capture: true });
+  form.addEventListener("change", onField, { capture: true });
+  form.addEventListener(
+    "click",
+    (e) => {
+      const button = e.target instanceof Element ? e.target.closest("button") : null;
+      if (!button || button.disabled || button.closest("[data-local]")) return;
+      if (button.hasAttribute("data-nostep")) noStep();
+      else recordStep(button.textContent ?? say("stepSetting"));
+    },
+    { capture: true },
+  );
 }
 
 // ── Outils d'édition ─────────────────────────────────────────────────────────────────────────
@@ -563,11 +610,131 @@ function chooseLayer(id: string): void {
 }
 
 function setPrefs(id: string, patch: Parameters<typeof setLayerPrefs>[2]): void {
+  recordStep(say("stepLayer"));
   storeSaved(setLayerPrefs(saved, id, patch));
   draw();
   drawFrame();
 }
 
+// ── Annuler, refaire ─────────────────────────────────────────────────────────────────────────
+/**
+ * État local d'une étape : calques, réglages communs, calque choisi. Les suivis eux-mêmes sont
+ * gardés par la logique (`src/undo.ts`) : l'espace lui dit seulement quelle étape annuler.
+ */
+type Local = { saved: SavedLayers; options: Options; layer: string | null };
+
+let undoStack: UndoStack<Local> = EMPTY_STACK;
+/** Étape commencée (un glissé sur l'image) : ajoutée à la fin si quelque chose a changé. */
+let pending: { step: Step<Local>; touched: boolean } | null = null;
+/** Ids d'étape uniques d'un chargement à l'autre de l'espace (la logique, elle, reste). */
+const stepPrefix = Math.random().toString(36).slice(2, 8);
+let stepCount = 0;
+/** Bobine ne sait pas encore annuler pour un panneau (avant la 0.6.6) : dit une fois. */
+let bobineHistory = true;
+
+function localState(): Local {
+  return { saved, options: state.options, layer: activeLayerId() };
+}
+
+function newStep(label: string, key: string | null = null): Step<Local> {
+  stepCount += 1;
+  return {
+    id: `${stepPrefix}:${stepCount}`,
+    label,
+    key,
+    at: Date.now(),
+    before: localState(),
+    after: null,
+  };
+}
+
+function markStep(id: string | null): void {
+  void bobine.post({ type: "history-step", id }).catch(() => undefined);
+}
+
+/** Commence une étape ; elle n'est gardée que si un outil dit avoir changé quelque chose. */
+function beginStep(label: string): void {
+  pending = { step: newStep(label), touched: false };
+  markStep(pending.step.id);
+}
+
+/** Un outil vient de changer l'état de l'espace pendant l'étape en cours. */
+export function touched(): void {
+  if (pending) pending.touched = true;
+}
+
+function endStep(): void {
+  const p = pending;
+  pending = null;
+  if (p?.touched) undoStack = pushStep(undoStack, p.step);
+}
+
+/**
+ * Une étape, juste avant le changement qu'elle couvre. `key` : les changements rapprochés d'un
+ * même champ (une saisie) n'en font qu'une.
+ */
+function recordStep(label: string, key: string | null = null): void {
+  if (pending) {
+    pending.touched = true;
+    return;
+  }
+  const at = Date.now();
+  if (merges(undoStack, key, at)) {
+    const top = undoStack.done[undoStack.done.length - 1];
+    if (top) markStep(top.id);
+    undoStack = pushStep(undoStack, { ...newStep(label, key), at });
+    return;
+  }
+  const step = newStep(label, key);
+  markStep(step.id);
+  undoStack = pushStep(undoStack, step);
+}
+
+/** Ce qui suit ne s'annule pas (analyse de toute la caméra, proposition à Bobine). */
+function noStep(): void {
+  markStep(null);
+}
+
+function restoreLocal(local: Local): void {
+  storeSaved(local.saved);
+  state.options = local.options;
+  if (local.layer && local.layer !== activeLayerId()) chooseLayer(local.layer);
+  draw();
+  drawFrame();
+}
+
+function undo(): void {
+  if (state.busy) return;
+  endStep();
+  const result = undoStep(undoStack, localState());
+  if (!result) return void relayHistory("undo");
+  undoStack = result.stack;
+  void bobine.post({ type: "history", op: "undo", id: result.step.id }).catch(() => undefined);
+  restoreLocal(result.step.before);
+}
+
+function redo(): void {
+  if (state.busy) return;
+  endStep();
+  const result = redoStep(undoStack, localState());
+  if (!result) return void relayHistory("redo");
+  undoStack = result.stack;
+  void bobine.post({ type: "history", op: "redo", id: result.step.id }).catch(() => undefined);
+  if (result.step.after) restoreLocal(result.step.after);
+}
+
+/** Rien à annuler ici : l'historique de Bobine (le montage), si cette version le permet. */
+async function relayHistory(op: "undo" | "redo"): Promise<void> {
+  if (!bobineHistory) return;
+  try {
+    await (op === "undo" ? bobine.history.undo() : bobine.history.redo());
+  } catch (error) {
+    if (error instanceof BobineError && error.code === "unknown_method") {
+      bobineHistory = false;
+      await bobine.ui.notify("info", say("historyNeedsUpdate")).catch(() => undefined);
+    } else console.error(error);
+  }
+}
 let confirmTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** « − » : un premier appui demande confirmation, le second supprime le calque et son suivi. */
@@ -583,6 +750,8 @@ function removeLayerAsked(): void {
     return;
   }
   resetRemove();
+  // Annuler remet le calque et son suivi (la logique garde ses données d'avant l'étape).
+  recordStep(say("layerRemove"));
   if (layer.kind !== "stabilize") {
     void bobine
       .post({ type: "layer-clear", clip: t.video.clip.id, tool: layer.kind, mask: layer.mask })
@@ -846,6 +1015,9 @@ function update(): void {
       camera = null;
       renaming = null;
       renameInput = null;
+      // Les étapes valent pour un clip : un autre clip repart d'une pile vide.
+      undoStack = EMPTY_STACK;
+      pending = null;
       summary = null;
       saved = found.action === "stabilize" ? loadSaved(found.video.clip.id) : NO_LAYERS;
       state.time = startTime(found, span);
@@ -1166,7 +1338,10 @@ function setupStage(): void {
         if (left && layer && (layer.locked || !layer.visible)) {
           e.preventDefault();
           e.stopPropagation();
+          return;
         }
+        // Un geste sur l'image (poser, glisser) est une étape, gardée s'il a changé quelque chose.
+        if (left) beginStep(say("stepImage"));
         return;
       }
       e.preventDefault();
@@ -1205,6 +1380,9 @@ function setupStage(): void {
   };
   stage.addEventListener("pointerup", endPan, { capture: true });
   stage.addEventListener("pointercancel", endPan, { capture: true });
+  // Fin du geste, après les outils (ils ont dit s'ils ont changé quelque chose).
+  window.addEventListener("pointerup", () => endStep());
+  window.addEventListener("pointercancel", () => endStep());
   stage.addEventListener("pointerleave", () => {
     pointer = null;
   });
@@ -1450,8 +1628,13 @@ function setupKeys(): void {
     if (action.type === "step") step(action.frames);
     else if (action.type === "mode") setMode(action.mode);
     else if (action.type === "track") analyze(action.direction, action.steps);
+    else if (action.type === "undo") undo();
+    else if (action.type === "redo") redo();
     else if (action.type === "remove") {
-      if (!layerLocked()) activeTool()?.removeSelected?.();
+      if (layerLocked()) return;
+      beginStep(say("stepRemove"));
+      activeTool()?.removeSelected?.();
+      endStep();
     } else if (action.type === "fit") setCamera(null);
     else if (pan) {
       pan = null;

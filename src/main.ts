@@ -9,6 +9,7 @@
 
 import { cameraClear, cameraSummary, registerCamera } from "./tools/camera";
 import { registerFollow } from "./tools/follow";
+import { registerHistory } from "./tools/history";
 import { registerJob } from "./tools/job";
 import { maskClear, maskSummary, registerMask } from "./tools/mask";
 import { pointsClear, pointsSummary, registerPoints } from "./tools/points";
@@ -17,6 +18,8 @@ import { registerStabilize } from "./tools/stabilize";
 import { registerSurface, surfaceClear, surfaceSummary } from "./tools/surface";
 import { registerWorkspace } from "./tools/workspace";
 
+// L'annulation d'abord : elle note l'étape avant que les outils ne lisent le message.
+registerHistory();
 registerJob();
 registerRunMessage();
 registerWorkspace([pointsSummary, maskSummary, surfaceSummary, cameraSummary], {

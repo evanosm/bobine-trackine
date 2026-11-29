@@ -16,7 +16,7 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     env:
-      SDK_COMMIT: 37916907ea33934874d213dde9f168be9b617c1d
+      SDK_COMMIT: 0bfa34fce8edde3e19a80b6151f34b0ef0d2ee8d
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: evanosm/bobine-plugin-sdk
-          ref: 37916907ea33934874d213dde9f168be9b617c1d
+          ref: 0bfa34fce8edde3e19a80b6151f34b0ef0d2ee8d
           path: bobine-plugin-sdk
       - name: Programme natif
         working-directory: trackine/worker

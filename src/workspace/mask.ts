@@ -34,6 +34,7 @@ import {
   runEl,
   state,
   tips,
+  touched,
 } from "./shell";
 import type { PanelTool, Timeline } from "./tool";
 
@@ -198,6 +199,7 @@ function endDrag(): void {
     drawFrame();
     return;
   }
+  touched();
   // Décalage en pixels de la source → pixels du calque (repère du masque).
   void bobine
     .post({

@@ -183,11 +183,24 @@ describe("clavier de l'espace de suivi", () => {
     expect(key("Escape")).toEqual({ type: "close" });
   });
 
-  it("Ctrl+Z et Cmd+Z ne sont jamais retenus (l'historique est celui de Bobine)", () => {
-    expect(key("z", { ctrlKey: true })).toBeNull();
-    expect(key("z", { metaKey: true })).toBeNull();
-    expect(key("z", { metaKey: true, shiftKey: true })).toBeNull();
+  it("Ctrl/Cmd+Z annule, Ctrl/Cmd+Maj+Z et Ctrl+Y refont", () => {
+    expect(key("z", { ctrlKey: true })).toEqual({ type: "undo" });
+    expect(key("z", { metaKey: true })).toEqual({ type: "undo" });
+    expect(key("Z", { metaKey: true, shiftKey: true })).toEqual({ type: "redo" });
+    expect(key("Z", { ctrlKey: true, shiftKey: true })).toEqual({ type: "redo" });
+    expect(key("y", { ctrlKey: true })).toEqual({ type: "redo" });
+  });
+
+  it("dans un champ de saisie, Ctrl/Cmd+Z reste l'annulation du champ", () => {
+    expect(key("z", { ctrlKey: true, editing: true })).toBeNull();
+    expect(key("z", { metaKey: true, shiftKey: true, editing: true })).toBeNull();
+  });
+
+  it("les autres raccourcis avec Ctrl, Cmd ou Alt ne sont pas retenus", () => {
     expect(key("ArrowRight", { metaKey: true })).toBeNull();
+    expect(key("s", { metaKey: true })).toBeNull();
+    expect(key("y", { metaKey: true })).toBeNull();
+    expect(key("z", { ctrlKey: true, altKey: true })).toBeNull();
   });
 
   it("dans un champ de saisie, les touches restent au champ", () => {
@@ -233,9 +246,8 @@ describe("raccourcis des outils et du suivi", () => {
     });
   });
 
-  it("Maj avec une lettre d'outil, Cmd+Z ou un champ de saisie ne déclenchent rien", () => {
+  it("Maj avec une lettre d'outil, Alt ou un champ de saisie ne déclenchent rien", () => {
     expect(key("V", { shiftKey: true })).toBeNull();
-    expect(key("z", { metaKey: true })).toBeNull();
     expect(key("t", { editing: true })).toBeNull();
     expect(key("t", { altKey: true })).toBeNull();
   });

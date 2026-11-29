@@ -195,7 +195,9 @@ export type KeyAction =
   | { type: "fit" }
   | { type: "close" }
   | { type: "mode"; mode: EditMode }
-  | { type: "track"; direction: "forward" | "backward"; steps: number | null };
+  | { type: "track"; direction: "forward" | "backward"; steps: number | null }
+  | { type: "undo" }
+  | { type: "redo" };
 
 /** Outils d'édition de la barre du haut : ce que fait un clic sur l'image. */
 export type EditMode = "select" | "point" | "surface" | "hand" | "zoom";
@@ -215,7 +217,8 @@ export const MODE_KEYS: Record<EditMode, string> = {
 
 /**
  * Ce que fait une touche dans l'espace. Rien dans un champ de saisie (le curseur y garde ses
- * flèches, Échap n'y ferme rien) ; rien avec Ctrl, Cmd ou Alt : Ctrl/Cmd+Z n'est jamais retenu.
+ * flèches, Échap n'y ferme rien, Ctrl/Cmd+Z y annule la saisie) ; avec Ctrl ou Cmd, seuls Ctrl/Cmd+Z
+ * (annuler), Ctrl/Cmd+Maj+Z et Ctrl+Y (refaire) ; rien avec Alt.
  * T suit en avant (Maj : en arrière), G une seule image (Maj : en arrière).
  */
 export function keyAction(e: {
@@ -226,7 +229,13 @@ export function keyAction(e: {
   altKey: boolean;
   editing: boolean;
 }): KeyAction | null {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.editing) return null;
+  if (e.altKey || e.editing) return null;
+  if (e.ctrlKey || e.metaKey) {
+    const letter = e.key.toLowerCase();
+    if (letter === "z") return { type: e.shiftKey ? "redo" : "undo" };
+    if (letter === "y" && e.ctrlKey && !e.shiftKey) return { type: "redo" };
+    return null;
+  }
   if (e.key === "Escape") return { type: "close" };
   if (e.key === "ArrowRight") return { type: "step", frames: e.shiftKey ? 10 : 1 };
   if (e.key === "ArrowLeft") return { type: "step", frames: e.shiftKey ? -10 : -1 };

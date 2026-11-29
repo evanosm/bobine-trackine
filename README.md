@@ -1,7 +1,8 @@
 # Trackine
 
 Plugin de suivi et de stabilisation 2D pour [Bobine](https://genez.app/bobine), l'éditeur vidéo de Genez.
-Identifiant : `genez.trackine`. Demande Bobine 0.6.5 ou plus récente (panneau sur la scène, `ui.openPanel` ; effet
+Identifiant : `genez.trackine`. Demande Bobine 0.6.6 ou plus récente (`history.undo` pour les panneaux ; panneau sur la
+scène, `ui.openPanel` ; effet
 `corner_pin`, masques, `media.thumbnail`, `plugin.post`, `native.stop`, progression).
 
 ## Ce qu'il fait
@@ -115,19 +116,31 @@ suit. Il s'inspire des logiciels de suivi professionnels (un suivi = un calque, 
 
 Clavier, quand l'espace a le focus :
 
-| Touche             | Effet                                                                   |
-| ------------------ | ----------------------------------------------------------------------- |
-| V, A, S, H, Z      | Choisir, Ajouter un point, Dessiner une surface, Déplacer l'image, Zoom |
-| T, Maj+T           | Suivre en avant, en arrière, jusqu'au bout du clip                      |
-| G, Maj+G           | Suivre une seule image en avant, en arrière                             |
-| ←, →, Maj+←, Maj+→ | Image précédente, suivante ; dix images                                 |
-| 0                  | Ajuster l'image à la vue                                                |
-| Espace tenue       | Déplacer l'image                                                        |
-| Suppr              | Retirer le point choisi (ou les points pris au lasso)                   |
-| Échap              | Abandonner ce qui est en cours, puis revenir au montage                 |
+| Touche                 | Effet                                                                   |
+| ---------------------- | ----------------------------------------------------------------------- |
+| V, A, S, H, Z          | Choisir, Ajouter un point, Dessiner une surface, Déplacer l'image, Zoom |
+| T, Maj+T               | Suivre en avant, en arrière, jusqu'au bout du clip                      |
+| G, Maj+G               | Suivre une seule image en avant, en arrière                             |
+| ←, →, Maj+←, Maj+→     | Image précédente, suivante ; dix images                                 |
+| 0                      | Ajuster l'image à la vue                                                |
+| Espace tenue           | Déplacer l'image                                                        |
+| Suppr                  | Retirer le point choisi (ou les points pris au lasso)                   |
+| Échap                  | Abandonner ce qui est en cours, puis revenir au montage                 |
+| Ctrl/Cmd+Z             | Annuler la dernière étape de l'espace, sinon celle du montage           |
+| Ctrl/Cmd+Maj+Z, Ctrl+Y | Refaire                                                                 |
 
-Ces lettres sont libres dans Bobine (V y choisit aussi l'outil de sélection) ; Ctrl/Cmd avec une touche n'est jamais
+Ces lettres sont libres dans Bobine (V y choisit aussi l'outil de sélection) ; Ctrl/Cmd avec une autre touche n'est jamais
 retenu. La caméra et le stabilisateur s'analysent d'un coup sur tout le clip : seul « Suivre en avant » (T) sert.
+
+Annuler, refaire : l'espace a sa propre pile d'étapes (100 au plus, par clip). Une étape : un geste sur l'image
+(poser, glisser ou supprimer un point, un coin de surface, un tracé de masque corrigé ; un glissé compte pour une
+seule étape, avec la réanalyse qu'il relance), un calque ajouté, supprimé (avec son suivi), renommé, recoloré,
+caché ou verrouillé, un réglage changé (une saisie dans un même champ fait une étape), une analyse (son résultat
+s'annule d'un bloc). L'analyse de toute la caméra ou de tout le plan (stabilisateur) et « Appliquer » ne font pas
+d'étape : la proposition appliquée est dans l'historique de Bobine. Les choix de sortie des points, de la surface et
+de la caméra non plus. Quand la pile est vide, Ctrl/Cmd+Z passe à Bobine (`history.undo`, Bobine 0.6.6) : on annule
+le montage sans quitter l'espace ; une Bobine plus ancienne le dit une fois. Dans un champ (nom d'un calque,
+nombre), Ctrl/Cmd+Z reste l'annulation de la saisie.
 
 L'espace part de la tête de lecture si elle est sur le clip (du début sinon) et la suit quand elle bouge sur ce
 clip ; choisir un autre clip dans la timeline le montre, désélectionner ne change rien. Un réglage sans effet
@@ -197,8 +210,9 @@ Limites connues :
   seconde près. L'espace en demande à la taille affichée (jusqu'à 2160 px) et à l'image près : tant que Bobine
   garde ces bornes, l'image en grand est floue de près et passer d'une image à la suivante peut montrer la même
   vignette (trois images de suite à 30 im./s). L'analyse, elle, travaille sur les vraies images, à l'image près.
-- Ctrl/Cmd+Z frappé dans l'espace de suivi n'annule rien : une touche frappée dans l'iframe ne remonte pas à Bobine
-  et le SDK n'a pas de méthode pour l'historique. Cliquer dans la timeline, puis Ctrl/Cmd+Z.
+- L'espace annule ce qu'on y fait, et relaie Ctrl/Cmd+Z à Bobine quand il n'a plus rien à annuler. Un résultat
+  d'analyse s'annule d'un bloc ; l'analyse de toute la caméra, celle du stabilisateur et « Appliquer » ne font pas
+  d'étape dans l'espace (la proposition appliquée s'annule dans l'historique de Bobine).
 - La barre de temps de l'espace ne déplace pas la tête de lecture de Bobine (le SDK ne sait pas la déplacer) ;
   l'inverse marche : la tête de lecture posée sur le clip y amène l'espace.
 - Seul le calque choisi est tracé sur l'image ; les autres montrent leur plage dans la barre de temps. L'œil cache
@@ -272,6 +286,8 @@ src/workspace/     espace de suivi : coquille (shell.ts : barre d'outils, calque
                    barre de temps, onglets, clavier, événements), interface d'un outil (tool.ts), un fichier par
                    outil (points, mask, surface, camera, stabilize, follow)
 src/layers.ts      calques d'un clip : liste, ordre, nom, couleur, œil, cadenas, ajout et suppression (pur, testé)
+src/undo.ts        annuler, refaire : pile des étapes de l'espace, mémoire des suivis de la logique (pur, testé)
+src/tools/history.ts  logique : étapes marquées par l'espace, annuler et refaire les suivis gardés
 src/jobCard.ts     calcul en cours dans la barre d'outils (progression, temps restant, Annuler)
 src/stageGeometry.ts  zoom, déplacement, taille des vignettes, loupe, barre de temps, clavier (pur, testé)
 src/workspaceMessages.ts  messages `open`, `focus`, `summary-get`, `summary`, `layer-clear` et résumé d'un suivi
@@ -308,8 +324,15 @@ voulue attend), gardées (48 au plus) ; l'image d'avant reste jusqu'à l'arrivé
 
 Clavier : l'iframe de l'espace garde les touches frappées quand elle a le focus, Bobine ne les reçoit jamais.
 L'espace gère donc Échap lui-même (il abandonne ce qui est en cours, sinon il ferme l'espace par `ui.closePanel`). Il
-ne retient jamais Ctrl/Cmd avec une autre touche (aucun `preventDefault`), mais Ctrl/Cmd+Z frappé dans l'espace
-n'atteint pas l'historique de Bobine : cliquer dans la timeline d'abord (voir les limites).
+ne retient avec Ctrl/Cmd que Z (annuler, avec Maj : refaire) et Ctrl+Y (refaire), jamais dans un champ de saisie.
+
+Annuler (`src/undo.ts`, pur et testé) : la pile de l'espace garde l'état local de chaque étape (calques, réglages,
+calque choisi). Les suivis restent à la logique : avant d'envoyer un changement, l'espace marque l'étape
+(`history-step`, un id unique) ; la logique (`src/tools/history.ts`) garde, à la première modification de chaque
+suivi pendant cette étape, ses données complètes (les vues envoyées à l'espace sont allégées, on ne restaure jamais
+depuis elles). Annuler (`history`, `undo`) remet ces données, les réécrit chez le programme natif (`track_save`)
+et renvoie la vue ; refaire remet celles d'après. Un glissé et la réanalyse qu'il relance, ou une analyse et son
+résultat, tombent dans la même étape. Une étape `null` (analyse de tout le clip, « Appliquer ») ne garde rien.
 
 Le plugin demande les images à Bobine (`media.frames`, niveaux de gris), qui les décode et les écrit dans le dossier
 de travail du programme natif. Le plugin passe ensuite le nom du lot au programme natif (`native.call`), reçoit de
