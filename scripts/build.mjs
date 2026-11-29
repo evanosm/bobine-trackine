@@ -8,7 +8,15 @@
 // le binaire est présent : un dossier de développement n'a que celui de sa machine. Le programme
 // natif est compilé dans $CARGO_TARGET_DIR (sinon worker/target), jamais dans package/.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -48,6 +56,10 @@ for (const file of ["panel.html", "panel.css"]) {
 // Icône du plugin (menus, onglet de la bibliothèque), citée par `icon` dans le manifeste.
 mkdirSync(join(out, "assets"), { recursive: true });
 copyFileSync(join(root, "assets/icon.svg"), join(out, "assets/icon.svg"));
+// Avis de tiers et textes des licences (IA locale : modèles et ONNX Runtime téléchargés, docs/ia.md).
+copyFileSync(join(root, "THIRD_PARTY_NOTICES.md"), join(out, "THIRD_PARTY_NOTICES.md"));
+rmSync(join(out, "licenses"), { recursive: true, force: true });
+cpSync(join(root, "licenses"), join(out, "licenses"), { recursive: true });
 
 // 2. Programme natif de cette machine, compilé hors de package/ (un dossier target/ y
 // dépasserait les plafonds d'un paquet).

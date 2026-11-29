@@ -31,7 +31,7 @@ Mesuré sur ce Mac (M1 Pro, 8 cœurs de performance, 16 Go), EdgeTAM en entrée 
 
 | Moteur                                                          | Encodeur     | Attention mémoire | Décodeur | Mémoire | **Total**                      | Ajout au paquet                                  | GPU                    |
 | --------------------------------------------------------------- | ------------ | ----------------- | -------- | ------- | ------------------------------ | ------------------------------------------------ | ---------------------- |
-| **ONNX Runtime 1.32, processeur (`ort`, chargement dynamique)** | 232 à 280 ms | 280 à 330 ms      | 24 ms    | 61 ms   | **~620 ms**                    | +0,5 Mo par programme (bibliothèque téléchargée) | non (voir plus bas)    |
+| **ONNX Runtime 1.32, processeur (`ort`, chargement dynamique)** | 232 à 280 ms | 280 à 330 ms      | 24 ms    | 61 ms   | **~620 ms**                    | +0,6 Mo par programme (bibliothèque téléchargée) | non (voir plus bas)    |
 | ONNX Runtime + CoreML                                           | 469 ms       | échec             | échec    | 147 ms  | —                              |                                                  | Mac seulement, fragile |
 | `tract` 0.23 (pur Rust, processeur)                             | 494 ms       | 300 ms            | 48 ms    | 84 ms   | ~925 ms                        | +17 Mo par programme (×4 plateformes)            | non                    |
 | PyTorch 2.15 processeur (référence)                             | 385 ms       | 195 ms            |          |         | ~1 050 ms (prédicteur complet) |                                                  |                        |
@@ -40,7 +40,7 @@ Mesuré sur ce Mac (M1 Pro, 8 cœurs de performance, 16 Go), EdgeTAM en entrée 
 Comparaison :
 
 - **`ort` en chargement dynamique : retenu.** Couvre tous les opérateurs des trois familles de modèles (le graphe
-  exporté de PyTorch passe tel quel), sorties identiques à PyTorch (IoU ≥ 0,999), 0,5 Mo de plus par programme
+  exporté de PyTorch passe tel quel), sorties identiques à PyTorch (IoU ≥ 0,999), 0,6 Mo de plus par programme
   natif. Le prix : la bibliothèque (22 à 35 Mo par plateforme, 8 à 13 Mo compressée) se télécharge comme les
   poids, et rien ne tourne sur le GPU pour l'instant. CoreML échoue sur l'attention (formes dynamiques) et n'est
   pas plus rapide sur l'encodeur ; DirectML (Windows) demande une autre construction d'ONNX Runtime, non essayée.
@@ -73,8 +73,9 @@ image de 60.
 | XFeat + LighterGlue (poids du dépôt, f32)                    | 6,2 + 10,8 Mo  |           |
 | ALIKED-n16 + LightGlue (f32)                                 | 2,7 + ~45 Mo   |           |
 
-Paquet `.bobine-ext` : 1,9 Mo avant ce lot (programme natif macOS arm64 de 1,5 Mo, zip de 0,78 Mo), +0,5 Mo
-par programme natif après (le code de l'IA, sans ONNX Runtime). Rien de lourd n'entre dans le paquet.
+Paquet (`pnpm build`, dossier `package/`, macOS arm64 seul) : 1,9 Mo avant ce lot (programme natif de 1,5 Mo,
+zip de 0,78 Mo), 2,5 Mo après (programme natif de 2,1 Mo : le code de l'IA et `ort`, sans ONNX Runtime ; zip de
+0,89 Mo). Pour quatre plateformes, environ +2,4 Mo en tout. Rien de lourd n'entre dans le paquet.
 
 ## 4. Vitesse et qualité d'EdgeTAM (mesures)
 

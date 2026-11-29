@@ -7,6 +7,7 @@
 // Un outil = un fichier de `src/tools/` avec sa fonction `register…` : un nouvel outil s'ajoute ici
 // d'une ligne (voir « Comment c'est fait » dans le README).
 
+import { registerMaskAi } from "./ml/run";
 import { cameraSummary, registerCamera } from "./tools/camera";
 import { registerFollow } from "./tools/follow";
 import { registerJob } from "./tools/job";
@@ -26,3 +27,5 @@ registerPoints();
 registerMask();
 registerSurface();
 registerCamera();
+// IA locale (docs/ia.md) : « Masque (IA) », piloté par messages depuis l'espace de suivi.
+registerMaskAi();
