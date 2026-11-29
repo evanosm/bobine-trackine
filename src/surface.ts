@@ -611,8 +611,13 @@ export function simplifyPaths(samples: Sample<BezierPath>[], max: number): Sampl
 
 // ── Retrouver une surface perdue (XFeat) ─────────────────────────────────────────────────────
 
-/** Correspondances cohérentes au moins pour croire une surface retrouvée. */
-export const RECOVER_MIN_INLIERS = 12;
+/**
+ * Correspondances cohérentes au moins pour croire une surface retrouvée. Banc sur plans réels
+ * (`worker/examples/recover_quality.rs`) : au-dessus de 90, le pire coin reste sous 8 px de la
+ * surface suivie ; sous 60, il monte jusqu'à 170 px (panneau presque uni, porte derrière une
+ * rambarde). Mieux vaut ne rien retrouver qu'une surface fausse.
+ */
+export const RECOVER_MIN_INLIERS = 60;
 /** Part des correspondances de la surface que l'homographie doit expliquer. */
 export const RECOVER_MIN_RATIO = 0.3;
 

@@ -355,21 +355,21 @@ describe("suivre une surface : réglages, zones exclues, surface retrouvée", ()
   it("croit une surface retrouvée seulement si assez de correspondances la portent", () => {
     const q = square(100, 100, 100);
     const shift = [1, 0, 50, 0, 1, 20, 0, 0, 1];
-    const matches = new Array(40).fill(0);
-    const found = recoveredQuad({ homography: shift, inliers: 30, matches }, q);
+    const matches = new Array(200).fill(0);
+    const found = recoveredQuad({ homography: shift, inliers: 150, matches }, q);
     expect(found?.[0]).toEqual({ x: 150, y: 120 });
-    expect(recoveredQuad({ homography: shift, inliers: 8, matches }, q)).toBeNull();
-    const many = new Array(60).fill(0);
-    expect(recoveredQuad({ homography: shift, inliers: 13, matches: many }, q)).toBeNull();
+    expect(recoveredQuad({ homography: shift, inliers: 40, matches }, q)).toBeNull();
+    const many = new Array(300).fill(0);
+    expect(recoveredQuad({ homography: shift, inliers: 61, matches: many }, q)).toBeNull();
     // Retournée (miroir) ou écrasée : refusée.
     const mirror = [-1, 0, 400, 0, 1, 0, 0, 0, 1];
-    expect(recoveredQuad({ homography: mirror, inliers: 30, matches }, q)).toBeNull();
+    expect(recoveredQuad({ homography: mirror, inliers: 150, matches }, q)).toBeNull();
     const crush = [0.1, 0, 0, 0, 0.1, 0, 0, 0, 1];
-    expect(recoveredQuad({ homography: crush, inliers: 30, matches }, q)).toBeNull();
+    expect(recoveredQuad({ homography: crush, inliers: 150, matches }, q)).toBeNull();
     const pairs = [
-      { b: 3, tb: 0.3, homography: shift, inliers: 30, matches },
+      { b: 3, tb: 0.3, homography: shift, inliers: 150, matches },
       { b: 1, tb: 0.1, inliers: 0, matches },
-      { b: 2, tb: 0.2, homography: shift, inliers: 30, matches },
+      { b: 2, tb: 0.2, homography: shift, inliers: 150, matches },
     ];
     expect(firstRecovery(pairs, q)?.pair.b).toBe(2);
   });
